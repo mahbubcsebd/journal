@@ -1,0 +1,266 @@
+import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { BacktestResult, Candle, Dir, Emotion, Grade, JournalTrade, TF, TradeStatus } from './types.js';
+
+export function defaultDataDir(): string {
+  return process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
+}
+
+function initSchema(db: DatabaseSync) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS journal_trades (
+      id TEXT PRIMARY KEY,
+      symbol TEXT NOT NULL,
+      tf TEXT NOT NULL,
+      dir TEXT NOT NULL,
+      grade TEXT,
+      entry REAL NOT NULL,
+      stop REAL NOT NULL,
+      target REAL NOT NULL,
+      rr REAL NOT NULL,
+      digits INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      filled_at INTEGER,
+      closed_at INTEGER,
+      status TEXT NOT NULL,
+      result_r REAL,
+      emotion TEXT NOT NULL,
+      note TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS candles (
+      symbol TEXT NOT NULL,
+      tf TEXT NOT NULL,
+      time INTEGER NOT NULL,
+      open REAL NOT NULL,
+      high REAL NOT NULL,
+      low REAL NOT NULL,
+      close REAL NOT NULL,
+      volume INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (symbol, tf, time)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_candles_lookup ON candles(symbol, tf, time);
+
+    CREATE TABLE IF NOT EXISTS backtest_runs (
+      cache_key TEXT PRIMARY KEY,
+      symbol TEXT NOT NULL,
+      tf TEXT NOT NULL,
+      last_candle_time INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      result_json TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_backtest_runs_time ON backtest_runs(created_at);
+  `);
+}
+
+export function runInTx<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const out = fn();
+    db.exec('COMMIT');
+    return out;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+/** Import legacy flat-file journal.json once when SQLite journal_trades is empty. */
+export function migrateLegacyJournal(db: DatabaseSync, jsonPath: string) {
+  const row = db.prepare('SELECT COUNT(*) AS count FROM journal_trades').get() as { count: number } | undefined;
+  if ((row?.count ?? 0) > 0 || !existsSync(jsonPath)) return;
+  try {
+    const parsed = JSON.parse(readFileSync(jsonPath, 'utf8')) as JournalTrade[];
+    if (!Array.isArray(parsed) || parsed.length === 0) return;
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO journal_trades (
+        id, symbol, tf, dir, grade, entry, stop, target, rr, digits,
+        created_at, filled_at, closed_at, status, result_r, emotion, note
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    runInTx(db, () => {
+      for (const t of parsed) {
+        insert.run(
+          t.id,
+          t.symbol,
+          t.tf,
+          t.dir,
+          t.grade ?? null,
+          t.entry,
+          t.stop,
+          t.target,
+          t.rr,
+          t.digits,
+          t.createdAt,
+          t.filledAt ?? null,
+          t.closedAt ?? null,
+          t.status,
+          t.resultR ?? null,
+          t.emotion,
+          t.note ?? '',
+        );
+      }
+    });
+    renameSync(jsonPath, `${jsonPath}.migrated`);
+  } catch (err) {
+    console.warn('[DB] Failed to migrate legacy journal.json:', err);
+  }
+}
+
+export function openDatabase(dbPath?: string): DatabaseSync {
+  const target = dbPath ?? path.join(defaultDataDir(), 'smc-desk.db');
+  if (target !== ':memory:') {
+    mkdirSync(path.dirname(target), { recursive: true });
+  }
+  const db = new DatabaseSync(target);
+  if (target !== ':memory:') {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+  }
+  initSchema(db);
+  if (target !== ':memory:') {
+    migrateLegacyJournal(db, path.join(path.dirname(target), 'journal.json'));
+  }
+  return db;
+}
+
+let singleton: DatabaseSync | null = null;
+
+export function getDb(): DatabaseSync {
+  if (!singleton) singleton = openDatabase();
+  return singleton;
+}
+
+// ---- Candles cache ---------------------------------------------------------
+export function saveCandles(symbol: string, tf: TF, list: readonly Candle[], db = getDb()): void {
+  if (list.length === 0) return;
+  const upsert = db.prepare(`
+    INSERT INTO candles (symbol, tf, time, open, high, low, close, volume)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(symbol, tf, time) DO UPDATE SET
+      open = excluded.open,
+      high = excluded.high,
+      low = excluded.low,
+      close = excluded.close,
+      volume = excluded.volume
+  `);
+  runInTx(db, () => {
+    for (const c of list) {
+      upsert.run(symbol, tf, c.time, c.open, c.high, c.low, c.close, c.volume ?? 0);
+    }
+  });
+}
+
+export function loadCandles(symbol: string, tf: TF, limit = 5000, db = getDb()): Candle[] {
+  const rows = db
+    .prepare(
+      `SELECT time, open, high, low, close, volume FROM (
+        SELECT time, open, high, low, close, volume
+        FROM candles
+        WHERE symbol = ? AND tf = ?
+        ORDER BY time DESC
+        LIMIT ?
+      ) ORDER BY time ASC`,
+    )
+    .all(symbol, tf, limit) as Array<{
+    time: number;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+  }>;
+  return rows.map((r) => ({
+    time: Number(r.time),
+    open: Number(r.open),
+    high: Number(r.high),
+    low: Number(r.low),
+    close: Number(r.close),
+    volume: Number(r.volume),
+  }));
+}
+
+/** Merge cached history with fresh candles (fresh overrides any overlapping timestamps), sorted ascending. */
+export function mergeCandles(cached: readonly Candle[], fresh: readonly Candle[], limit: number): Candle[] {
+  const byTime = new Map<number, Candle>();
+  for (const c of cached) byTime.set(c.time, c);
+  for (const c of fresh) byTime.set(c.time, c);
+  const merged = [...byTime.values()].sort((a, b) => a.time - b.time);
+  return merged.length > limit ? merged.slice(-limit) : merged;
+}
+
+// ---- Backtest runs cache ---------------------------------------------------
+export function getBacktestRun(cacheKey: string, db = getDb()): BacktestResult | null {
+  const row = db.prepare('SELECT result_json FROM backtest_runs WHERE cache_key = ?').get(cacheKey) as
+    | { result_json: string }
+    | undefined;
+  if (!row) return null;
+  try {
+    return JSON.parse(row.result_json) as BacktestResult;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBacktestRun(cacheKey: string, result: BacktestResult, db = getDb()): void {
+  const lastTime = result.to;
+  runInTx(db, () => {
+    db.prepare(
+      `INSERT INTO backtest_runs (cache_key, symbol, tf, last_candle_time, created_at, result_json)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(cache_key) DO UPDATE SET
+         created_at = excluded.created_at,
+         result_json = excluded.result_json`,
+    ).run(cacheKey, result.symbol, result.tf, lastTime, Math.floor(Date.now() / 1000), JSON.stringify(result));
+    db.prepare(
+      `DELETE FROM backtest_runs WHERE cache_key NOT IN (
+         SELECT cache_key FROM backtest_runs ORDER BY created_at DESC LIMIT 200
+       )`,
+    ).run();
+  });
+}
+
+// ---- Journal trade row mapping ---------------------------------------------
+export interface TradeRow {
+  id: string;
+  symbol: string;
+  tf: string;
+  dir: string;
+  grade: string | null;
+  entry: number;
+  stop: number;
+  target: number;
+  rr: number;
+  digits: number;
+  created_at: number;
+  filled_at: number | null;
+  closed_at: number | null;
+  status: string;
+  result_r: number | null;
+  emotion: string;
+  note: string;
+}
+
+export function rowToTrade(r: TradeRow): JournalTrade {
+  return {
+    id: r.id,
+    symbol: r.symbol,
+    tf: r.tf as TF,
+    dir: r.dir as Dir,
+    grade: (r.grade as Grade | null) ?? null,
+    entry: Number(r.entry),
+    stop: Number(r.stop),
+    target: Number(r.target),
+    rr: Number(r.rr),
+    digits: Number(r.digits),
+    createdAt: Number(r.created_at),
+    ...(r.filled_at !== null ? { filledAt: Number(r.filled_at) } : {}),
+    ...(r.closed_at !== null ? { closedAt: Number(r.closed_at) } : {}),
+    status: r.status as TradeStatus,
+    ...(r.result_r !== null ? { resultR: Number(r.result_r) } : {}),
+    emotion: r.emotion as Emotion,
+    note: r.note,
+  };
+}

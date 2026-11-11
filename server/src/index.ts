@@ -4,141 +4,21 @@ import cors from 'cors';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
-import { notify, notifyFeed, telegramEnabled, watchList } from './alerts.js';
+import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { backtest } from './backtest.js';
+import { getBacktestRun, saveBacktestRun } from './db.js';
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { getEconomicNews } from './news.js';
 import { createProvider } from './providers/index.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
-import type { Analysis, BacktestResult, Bias, Candle, ScanRow, ServerMessage, TF, Trend } from './types.js';
-import { TF_SECONDS, TIMEFRAMES } from './types.js';
+import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
+import type { ScanRow, ServerMessage, TF } from './types.js';
+import { TIMEFRAMES } from './types.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
-const HISTORY = Number(process.env.HISTORY ?? 3000);
-const HTF: Record<TF, TF | null> = { M1: 'M15', M5: 'H1', M15: 'H4', H1: 'H4', H4: 'D1', D1: null };
-
 const provider = createProvider();
-
-// ---- Multi-timeframe bias (cached) -----------------------------------------
-const trendCache = new Map<string, { trend: Trend; at: number }>();
-
-async function getTrend(symbol: string, tf: TF): Promise<Trend> {
-  const key = `${symbol}:${tf}`;
-  const ttl = Math.min(300, Math.max(20, TF_SECONDS[tf] / 2)) * 1000;
-  const hit = trendCache.get(key);
-  if (hit && Date.now() - hit.at < ttl) return hit.trend;
-  try {
-    const candles = await provider.getCandles(symbol, tf, 800);
-    const trend = analyze(candles.slice(0, -1), { symbol, tf }).trend;
-    trendCache.set(key, { trend, at: Date.now() });
-    return trend;
-  } catch {
-    return hit?.trend ?? 'neutral';
-  }
-}
-
-async function getBias(symbol: string): Promise<Bias> {
-  const trends = await Promise.all(TIMEFRAMES.map((tf) => getTrend(symbol, tf)));
-  return Object.fromEntries(TIMEFRAMES.map((tf, i) => [tf, trends[i]])) as Bias;
-}
-
-// ---- One stream per symbol + timeframe -------------------------------------
-class Stream {
-  candles: Candle[] = [];
-  analysis!: Analysis;
-  bias!: Bias;
-  digits = 2;
-  clients = new Set<WebSocket>();
-  /** kept alive without clients (Telegram watch list) */
-  pinned = false;
-  /** wall-clock time of the last candle from the provider (feed watchdog) */
-  lastCandleAt = Date.now();
-  /** history loaded and live subscription running */
-  started = false;
-  ready: Promise<void>;
-  private unsub?: () => void;
-
-  constructor(
-    readonly symbol: string,
-    readonly tf: TF,
-  ) {
-    this.ready = this.start();
-  }
-
-  private async start() {
-    this.candles = await provider.getCandles(this.symbol, this.tf, HISTORY);
-    this.lastCandleAt = Date.now();
-    this.digits = await provider.getDigits(this.symbol);
-    await this.recompute();
-    this.unsub = provider.subscribe(this.symbol, this.tf, (c) => this.onCandle(c));
-    this.started = true;
-  }
-
-  /** Structure is read from closed candles only, so marks never repaint. */
-  private async recompute() {
-    this.bias = await getBias(this.symbol);
-    const htf = HTF[this.tf];
-    const prev = this.analysis;
-    const closed = this.candles.slice(0, -1);
-    this.analysis = analyze(closed, {
-      symbol: this.symbol,
-      tf: this.tf,
-      htf,
-      htfTrend: htf ? this.bias[htf] : null,
-    });
-    notify(prev, this.analysis, this.digits, closed);
-  }
-
-  private onCandle(k: Candle) {
-    this.lastCandleAt = Date.now();
-    const last = this.candles[this.candles.length - 1];
-    if (last && k.time < last.time) return;
-    if (last && k.time === last.time) {
-      this.candles[this.candles.length - 1] = k;
-      this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
-      return;
-    }
-    this.candles.push(k);
-    if (this.candles.length > HISTORY + 500) this.candles.splice(0, 500);
-    this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
-    void this.recompute().then(() =>
-      this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias }),
-    );
-  }
-
-  broadcast(msg: ServerMessage) {
-    if (!this.clients.size) return;
-    const data = JSON.stringify(msg);
-    for (const ws of this.clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
-  }
-
-  stop() {
-    this.unsub?.();
-  }
-}
-
-const streams = new Map<string, Stream>();
-
-function getStream(symbol: string, tf: TF) {
-  const key = `${symbol}:${tf}`;
-  let s = streams.get(key);
-  if (!s) {
-    s = new Stream(symbol, tf);
-    streams.set(key, s);
-    s.ready.catch(() => streams.delete(key));
-  }
-  return s;
-}
-
-function leave(ws: WebSocket, stream: Stream | undefined) {
-  if (!stream) return;
-  stream.clients.delete(ws);
-  if (stream.clients.size === 0 && !stream.pinned) {
-    stream.stop();
-    streams.delete(`${stream.symbol}:${stream.tf}`);
-  }
-}
+const hub = new MarketHub(provider);
 
 // ---- HTTP ------------------------------------------------------------------
 const app = express();
@@ -174,11 +54,11 @@ app.get('/api/analysis', async (req, res) => {
   if (!q.ok) return fail(res, 400, q.error);
   const { symbol, tf, until } = q.data;
   try {
-    const all = await provider.getCandles(symbol, tf, HISTORY);
+    const all = await syncCandles(provider, symbol, tf, HISTORY);
     if (until !== undefined) {
       return res.json({ analysis: analyze(all.filter((c) => c.time <= until), { symbol, tf }) });
     }
-    const bias = await getBias(symbol);
+    const bias = await hub.getBias(symbol);
     const htf = HTF[tf];
     res.json({ analysis: analyze(all.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null }), bias });
   } catch (err) {
@@ -186,22 +66,19 @@ app.get('/api/analysis', async (req, res) => {
   }
 });
 
-const backtestCache = new Map<string, { at: number; result: BacktestResult }>();
-
 app.get('/api/backtest', async (req, res) => {
   const q = parseInput(schemas.backtestQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);
   const { symbol, tf } = q.data;
   try {
-    const candles = (await provider.getCandles(symbol, tf, HISTORY)).slice(0, -1);
+    const candles = (await syncCandles(provider, symbol, tf, HISTORY)).slice(0, -1);
     const key = `${symbol}:${tf}:${candles[candles.length - 1]?.time}`;
-    let hit = backtestCache.get(key);
-    if (!hit) {
-      hit = { at: Date.now(), result: await backtest(candles, symbol, tf, await provider.getDigits(symbol)) };
-      backtestCache.set(key, hit);
-      if (backtestCache.size > 40) backtestCache.delete(backtestCache.keys().next().value!);
+    let result = getBacktestRun(key);
+    if (!result) {
+      result = await backtest(candles, symbol, tf, await provider.getDigits(symbol));
+      saveBacktestRun(key, result);
     }
-    res.json(hit.result);
+    res.json(result);
   } catch (err) {
     fail(res, 502, err);
   }
@@ -219,7 +96,7 @@ app.get('/api/scan', async (req, res) => {
   try {
     const rows: ScanRow[] = [];
     for (const symbol of provider.symbols) {
-      const bias = await getBias(symbol);
+      const bias = await hub.getBias(symbol);
       const digits = await provider.getDigits(symbol);
       for (const tf of tfs) {
         const candles = await provider.getCandles(symbol, tf, 800);
@@ -319,9 +196,9 @@ wss.on('connection', (ws) => {
     const msg = parsed.data;
 
     const mine = ++request;
-    leave(ws, current);
+    hub.leave(ws, current);
     current = undefined;
-    const stream = getStream(msg.symbol, msg.tf);
+    const stream = hub.getStream(msg.symbol, msg.tf);
     try {
       await stream.ready;
     } catch (err) {
@@ -343,7 +220,7 @@ wss.on('connection', (ws) => {
     });
   });
 
-  ws.on('close', () => leave(ws, current));
+  ws.on('close', () => hub.leave(ws, current));
 });
 
 // ---- Telegram watch list + feed watchdog -----------------------------------
@@ -360,12 +237,12 @@ const watched = () => watchList.filter((w) => provider.symbols.includes(w.symbol
 /** Starts (or restarts, after a failed start) the stream behind a watch-list entry. */
 function pinStream(symbol: string, tf: TF) {
   const key = `${symbol}:${tf}`;
-  const existing = streams.get(key);
+  const existing = hub.streams.get(key);
   if (existing) {
     existing.pinned = true;
     return existing;
   }
-  const s = getStream(symbol, tf);
+  const s = hub.getStream(symbol, tf);
   s.pinned = true;
   s.ready.catch((err) => console.warn(`Alert watch ${symbol} ${tf} could not start: ${err.message}`));
   return s;

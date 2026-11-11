@@ -1,78 +1,71 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { getDb, rowToTrade, runInTx, type TradeRow } from './db.js';
 import type { Provider } from './providers/index.js';
 import type { Candle, JournalTrade } from './types.js';
 
 /**
- * Paper-trade journal, stored as one JSON file (server/data/journal.json).
+ * Paper-trade journal stored in SQLite (`journal_trades` table).
  * Open trades are settled by replaying M1 candles since they were saved, so
  * results stay correct even when the app was closed in between.
  */
 
-const DIR = process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
-const FILE = path.join(DIR, 'journal.json');
 const PENDING_EXPIRY = 48 * 3600;
 const MAX_M1 = 20000;
 
-let cache: JournalTrade[] | null = null;
+/** Advance one trade through M1 candles without mutating the input object. */
+export function settle(input: JournalTrade, m1: readonly Candle[]): { trade: JournalTrade; changed: boolean } {
+  let trade: JournalTrade = { ...input };
+  const long = trade.dir === 'bull';
 
-async function load(): Promise<JournalTrade[]> {
-  if (cache) return cache;
-  try {
-    cache = JSON.parse(await readFile(FILE, 'utf8')) as JournalTrade[];
-  } catch {
-    cache = [];
-  }
-  return cache;
-}
-
-async function save() {
-  await mkdir(DIR, { recursive: true });
-  await writeFile(FILE, JSON.stringify(cache, null, 2));
-}
-
-/** Advance one trade through M1 candles. Returns true when something changed. */
-export function settle(t: JournalTrade, m1: Candle[]): boolean {
-  const long = t.dir === 'bull';
-  const before = t.status;
   for (const k of m1) {
-    if (k.time < t.createdAt) continue;
-    if (t.status === 'pending') {
-      if (long ? k.low <= t.entry : k.high >= t.entry) {
-        t.status = 'open';
-        t.filledAt = k.time;
+    if (k.time < trade.createdAt) continue;
+    if (trade.status === 'pending') {
+      if (long ? k.low <= trade.entry : k.high >= trade.entry) {
+        trade = { ...trade, status: 'open', filledAt: k.time };
         // Filled and stopped inside the same minute.
-        if (long ? k.low <= t.stop : k.high >= t.stop) {
-          t.status = 'lost';
-          t.closedAt = k.time;
-          t.resultR = -1;
+        if (long ? k.low <= trade.stop : k.high >= trade.stop) {
+          trade = { ...trade, status: 'lost', closedAt: k.time, resultR: -1 };
           break;
         }
-      } else if ((long ? k.high >= t.target : k.low <= t.target) || k.time - t.createdAt > PENDING_EXPIRY) {
-        t.status = 'cancelled';
-        t.closedAt = k.time;
+      } else if ((long ? k.high >= trade.target : k.low <= trade.target) || k.time - trade.createdAt > PENDING_EXPIRY) {
+        trade = { ...trade, status: 'cancelled', closedAt: k.time };
         break;
       }
-    } else if (t.status === 'open') {
-      if (k.time === t.filledAt) continue;
-      const stopHit = long ? k.low <= t.stop : k.high >= t.stop;
-      const targetHit = long ? k.high >= t.target : k.low <= t.target;
+    } else if (trade.status === 'open') {
+      if (k.time === trade.filledAt) continue;
+      const stopHit = long ? k.low <= trade.stop : k.high >= trade.stop;
+      const targetHit = long ? k.high >= trade.target : k.low <= trade.target;
       if (stopHit || targetHit) {
-        t.status = stopHit ? 'lost' : 'won';
-        t.closedAt = k.time;
-        t.resultR = stopHit ? -1 : t.rr;
+        trade = {
+          ...trade,
+          status: stopHit ? 'lost' : 'won',
+          closedAt: k.time,
+          resultR: stopHit ? -1 : trade.rr,
+        };
         break;
       }
     } else break;
   }
-  return t.status !== before;
+
+  const changed =
+    trade.status !== input.status ||
+    trade.filledAt !== input.filledAt ||
+    trade.closedAt !== input.closedAt ||
+    trade.resultR !== input.resultR;
+  return { trade, changed };
 }
 
-export async function listTrades(provider: Provider): Promise<JournalTrade[]> {
-  const trades = await load();
-  let changed = false;
+function readAllTrades(db: DatabaseSync): JournalTrade[] {
+  const rows = db.prepare('SELECT * FROM journal_trades ORDER BY created_at DESC').all() as unknown as TradeRow[];
+  return rows.map((r) => rowToTrade({ ...r }));
+}
+
+export async function listTrades(provider: Provider, db = getDb()): Promise<JournalTrade[]> {
+  const trades = readAllTrades(db);
+  const updates: JournalTrade[] = [];
   const live = trades.filter((t) => t.status === 'pending' || t.status === 'open');
+
   for (const symbol of new Set(live.map((t) => t.symbol))) {
     try {
       const mine = live.filter((t) => t.symbol === symbol);
@@ -80,19 +73,35 @@ export async function listTrades(provider: Provider): Promise<JournalTrade[]> {
       const oldest = Math.min(...mine.map((t) => t.createdAt));
       const count = Math.min(MAX_M1, Math.ceil((now - oldest) / 60) + 5);
       const m1 = await provider.getCandles(symbol, 'M1', Math.max(count, 5));
-      for (const t of mine) changed = settle(t, m1) || changed;
+      for (const t of mine) {
+        const res = settle(t, m1);
+        if (res.changed) updates.push(res.trade);
+      }
     } catch {
       // Data source unavailable: leave these trades as they are.
     }
   }
-  if (changed) await save();
-  return [...trades].sort((a, b) => b.createdAt - a.createdAt);
+
+  if (updates.length > 0) {
+    const stmt = db.prepare(`
+      UPDATE journal_trades
+      SET status = ?, filled_at = ?, closed_at = ?, result_r = ?
+      WHERE id = ?
+    `);
+    runInTx(db, () => {
+      for (const t of updates) {
+        stmt.run(t.status, t.filledAt ?? null, t.closedAt ?? null, t.resultR ?? null, t.id);
+      }
+    });
+    const byId = new Map(updates.map((u) => [u.id, u]));
+    return trades.map((t) => byId.get(t.id) ?? t);
+  }
+  return trades;
 }
 
 type NewTrade = Pick<JournalTrade, 'symbol' | 'tf' | 'dir' | 'grade' | 'entry' | 'stop' | 'target' | 'emotion' | 'note'>;
 
-export async function addTrade(provider: Provider, input: NewTrade): Promise<JournalTrade> {
-  const trades = await load();
+export async function addTrade(provider: Provider, input: NewTrade, db = getDb()): Promise<JournalTrade> {
   const { entry, stop, target } = input;
   if (![entry, stop, target].every(Number.isFinite) || entry === stop) throw new Error('Entry, stop and target must be numbers');
   const long = input.dir === 'bull';
@@ -115,32 +124,63 @@ export async function addTrade(provider: Provider, input: NewTrade): Promise<Jou
     emotion: input.emotion ?? 'calm',
     note: String(input.note ?? '').slice(0, 2000),
   };
-  trades.push(trade);
-  await save();
+  db.prepare(
+    `INSERT INTO journal_trades (
+       id, symbol, tf, dir, grade, entry, stop, target, rr, digits,
+       created_at, filled_at, closed_at, status, result_r, emotion, note
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?, ?)`,
+  ).run(
+    trade.id,
+    trade.symbol,
+    trade.tf,
+    trade.dir,
+    trade.grade,
+    trade.entry,
+    trade.stop,
+    trade.target,
+    trade.rr,
+    trade.digits,
+    trade.createdAt,
+    trade.status,
+    trade.emotion,
+    trade.note,
+  );
   return trade;
 }
 
-export async function updateTrade(id: string, patch: Partial<Pick<JournalTrade, 'note' | 'emotion' | 'status' | 'resultR'>>) {
-  const trades = await load();
-  const t = trades.find((x) => x.id === id);
-  if (!t) throw new Error('Trade not found');
-  if (typeof patch.note === 'string') t.note = patch.note.slice(0, 2000);
-  if (patch.emotion) t.emotion = patch.emotion;
+export async function updateTrade(
+  id: string,
+  patch: Partial<Pick<JournalTrade, 'note' | 'emotion' | 'status' | 'resultR'>>,
+  db = getDb(),
+): Promise<JournalTrade> {
+  const row = db.prepare('SELECT * FROM journal_trades WHERE id = ?').get(id) as TradeRow | undefined;
+  if (!row) throw new Error('Trade not found');
+  const current = rowToTrade({ ...row });
+
+  let next: JournalTrade = {
+    ...current,
+    ...(typeof patch.note === 'string' ? { note: patch.note.slice(0, 2000) } : {}),
+    ...(patch.emotion ? { emotion: patch.emotion } : {}),
+  };
+
   // Manual close: the trader ends it early and records the result in R.
-  if (patch.status === 'closed' && (t.status === 'pending' || t.status === 'open')) {
-    const wasOpen = t.status === 'open';
-    t.status = wasOpen ? 'closed' : 'cancelled';
-    t.closedAt = Math.floor(Date.now() / 1000);
-    if (wasOpen) t.resultR = Number.isFinite(patch.resultR) ? Number(patch.resultR) : 0;
+  if (patch.status === 'closed' && (current.status === 'pending' || current.status === 'open')) {
+    const wasOpen = current.status === 'open';
+    next = {
+      ...next,
+      status: wasOpen ? 'closed' : 'cancelled',
+      closedAt: Math.floor(Date.now() / 1000),
+      ...(wasOpen ? { resultR: Number.isFinite(patch.resultR) ? Number(patch.resultR) : 0 } : {}),
+    };
   }
-  await save();
-  return t;
+
+  db.prepare(
+    `UPDATE journal_trades SET note = ?, emotion = ?, status = ?, closed_at = ?, result_r = ? WHERE id = ?`,
+  ).run(next.note, next.emotion, next.status, next.closedAt ?? null, next.resultR ?? null, id);
+  return next;
 }
 
-export async function deleteTrade(id: string) {
-  const trades = await load();
-  const i = trades.findIndex((x) => x.id === id);
-  if (i < 0) throw new Error('Trade not found');
-  trades.splice(i, 1);
-  await save();
+export async function deleteTrade(id: string, db = getDb()): Promise<void> {
+  const info = db.prepare('DELETE FROM journal_trades WHERE id = ?').run(id);
+  if (Number(info.changes) === 0) throw new Error('Trade not found');
 }

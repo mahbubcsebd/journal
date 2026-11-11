@@ -1,0 +1,146 @@
+import { WebSocket } from 'ws';
+import { notify } from './alerts.js';
+import { analyze } from './analysis/engine.js';
+import { loadCandles, mergeCandles, saveCandles } from './db.js';
+import type { Provider } from './providers/index.js';
+import type { Analysis, Bias, Candle, ServerMessage, TF, Trend } from './types.js';
+import { TF_SECONDS, TIMEFRAMES } from './types.js';
+
+export const HISTORY = Number(process.env.HISTORY ?? 3000);
+export const HTF: Record<TF, TF | null> = { M1: 'M15', M5: 'H1', M15: 'H4', H1: 'H4', H4: 'D1', D1: null };
+
+export async function syncCandles(
+  provider: Provider,
+  symbol: string,
+  tf: TF,
+  limit = HISTORY,
+): Promise<Candle[]> {
+  const cached = loadCandles(symbol, tf, limit);
+  const fresh = await provider.getCandles(symbol, tf, limit);
+  if (fresh.length > 1) saveCandles(symbol, tf, fresh.slice(0, -1));
+  return mergeCandles(cached, fresh, limit);
+}
+
+export class MarketHub {
+  readonly streams = new Map<string, Stream>();
+  private readonly trendCache = new Map<string, { trend: Trend; at: number }>();
+
+  constructor(private readonly provider: Provider) {}
+
+  async getTrend(symbol: string, tf: TF): Promise<Trend> {
+    const key = `${symbol}:${tf}`;
+    const ttl = Math.min(300, Math.max(20, TF_SECONDS[tf] / 2)) * 1000;
+    const hit = this.trendCache.get(key);
+    if (hit && Date.now() - hit.at < ttl) return hit.trend;
+    try {
+      const candles = await this.provider.getCandles(symbol, tf, 800);
+      const trend = analyze(candles.slice(0, -1), { symbol, tf }).trend;
+      this.trendCache.set(key, { trend, at: Date.now() });
+      return trend;
+    } catch {
+      return hit?.trend ?? 'neutral';
+    }
+  }
+
+  async getBias(symbol: string): Promise<Bias> {
+    const trends = await Promise.all(TIMEFRAMES.map((tf) => this.getTrend(symbol, tf)));
+    return Object.fromEntries(TIMEFRAMES.map((tf, i) => [tf, trends[i]])) as Bias;
+  }
+
+  getStream(symbol: string, tf: TF): Stream {
+    const key = `${symbol}:${tf}`;
+    let s = this.streams.get(key);
+    if (!s) {
+      s = new Stream(this.provider, (sym) => this.getBias(sym), symbol, tf);
+      this.streams.set(key, s);
+      s.ready.catch(() => this.streams.delete(key));
+    }
+    return s;
+  }
+
+  leave(ws: WebSocket, stream: Stream | undefined): void {
+    if (!stream) return;
+    stream.clients.delete(ws);
+    if (stream.clients.size === 0 && !stream.pinned) {
+      stream.stop();
+      this.streams.delete(`${stream.symbol}:${stream.tf}`);
+    }
+  }
+}
+
+export class Stream {
+  candles: Candle[] = [];
+  analysis!: Analysis;
+  bias!: Bias;
+  digits = 2;
+  clients = new Set<WebSocket>();
+  /** kept alive without clients (Telegram watch list) */
+  pinned = false;
+  /** wall-clock time of the last candle from the provider (feed watchdog) */
+  lastCandleAt = Date.now();
+  /** history loaded and live subscription running */
+  started = false;
+  ready: Promise<void>;
+  private unsub?: () => void;
+
+  constructor(
+    private readonly provider: Provider,
+    private readonly readBias: (symbol: string) => Promise<Bias>,
+    readonly symbol: string,
+    readonly tf: TF,
+  ) {
+    this.ready = this.start();
+  }
+
+  private async start() {
+    this.candles = await syncCandles(this.provider, this.symbol, this.tf, HISTORY);
+    this.lastCandleAt = Date.now();
+    this.digits = await this.provider.getDigits(this.symbol);
+    await this.recompute();
+    this.unsub = this.provider.subscribe(this.symbol, this.tf, (c) => this.onCandle(c));
+    this.started = true;
+  }
+
+  /** Structure is read from closed candles only, so marks never repaint. */
+  private async recompute() {
+    this.bias = await this.readBias(this.symbol);
+    const htf = HTF[this.tf];
+    const prev = this.analysis;
+    const closed = this.candles.slice(0, -1);
+    this.analysis = analyze(closed, {
+      symbol: this.symbol,
+      tf: this.tf,
+      htf,
+      htfTrend: htf ? this.bias[htf] : null,
+    });
+    notify(prev, this.analysis, this.digits, closed);
+  }
+
+  private onCandle(k: Candle) {
+    this.lastCandleAt = Date.now();
+    const last = this.candles[this.candles.length - 1];
+    if (last && k.time < last.time) return;
+    if (last && k.time === last.time) {
+      this.candles[this.candles.length - 1] = k;
+      this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
+      return;
+    }
+    if (last) saveCandles(this.symbol, this.tf, [last]);
+    this.candles.push(k);
+    if (this.candles.length > HISTORY + 500) this.candles.splice(0, 500);
+    this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
+    void this.recompute().then(() =>
+      this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias }),
+    );
+  }
+
+  broadcast(msg: ServerMessage) {
+    if (!this.clients.size) return;
+    const data = JSON.stringify(msg);
+    for (const ws of this.clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
+  }
+
+  stop() {
+    this.unsub?.();
+  }
+}
