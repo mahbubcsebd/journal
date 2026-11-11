@@ -169,6 +169,13 @@ export function makeServerSchemas(symbols: readonly string[]) {
     endpoint: z.string().url().max(2000),
   });
 
+  const explainBody = z.strictObject({
+    symbol: symbolSchema,
+    tf: tfSchema,
+    lang: z.enum(['en', 'bn']).default('en'),
+    until: z.coerce.number().int().positive().optional(),
+  });
+
   return {
     accountQuery,
     newsQuery,
@@ -186,6 +193,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     patchAlertBody,
     pushSubscribeBody,
     pushUnsubscribeBody,
+    explainBody,
   };
 }
 

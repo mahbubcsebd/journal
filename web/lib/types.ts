@@ -735,3 +735,13 @@ export interface ReactionBrief {
   touches: number;
   builtAt: number;
 }
+
+export type ExplainLang = 'en' | 'bn';
+
+export interface ExplainResponse {
+  configured: boolean;
+  lang: ExplainLang;
+  model: string | null;
+  text: string | null;
+  generatedAt: number;
+}

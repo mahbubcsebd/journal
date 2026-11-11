@@ -255,3 +255,19 @@ test('strengthQuerySchema enforces valid timeframes and lookback bounds', () => 
   assert.deepEqual(strengthQuerySchema.safeParse({}).data, { tf: 'H1', lookback: 24 });
   assert.equal(strengthQuerySchema.safeParse({ lookback: '999' }).success, false);
 });
+
+test('explainBody enforces symbol, timeframe, EN/BN language and optional replay timestamp', () => {
+  assert.deepEqual(schemas.explainBody.safeParse({ symbol: 'XAUUSD', tf: 'M15', lang: 'bn' }).data, {
+    symbol: 'XAUUSD',
+    tf: 'M15',
+    lang: 'bn',
+  });
+  assert.deepEqual(schemas.explainBody.safeParse({ symbol: 'XAUUSD', tf: 'H1', until: '1794387300' }).data, {
+    symbol: 'XAUUSD',
+    tf: 'H1',
+    lang: 'en',
+    until: 1794387300,
+  });
+  assert.equal(schemas.explainBody.safeParse({ symbol: 'UNKNOWN', tf: 'M15', lang: 'en' }).success, false);
+  assert.equal(schemas.explainBody.safeParse({ symbol: 'XAUUSD', tf: 'M15', lang: 'fr' }).success, false);
+});

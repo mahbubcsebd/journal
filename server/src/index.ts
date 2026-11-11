@@ -14,6 +14,8 @@ import { riskGuardHandler } from './riskGuard.js';
 import { strengthHandler } from './strength.js';
 import { listActiveAlertPairs } from './priceAlerts.js';
 import { registerAlertRoutes } from './routesAlerts.js';
+import { registerChatRoutes } from './routesChat.js';
+import { registerExplainRoutes } from './routesExplain.js';
 import { registerReactionRoutes } from './routesReaction.js';
 import { createProvider } from './providers/index.js';
 import { calculatePositionSize } from './risk.js';
@@ -235,7 +237,9 @@ app.delete('/api/journal/:id', async (req, res) => {
 
 // ---- Price/zone alerts & Web Push ------------------------------------------
 registerAlertRoutes({ app, provider, schemas, pinStream: (sym, tf) => pinStream(sym, tf) });
+registerExplainRoutes({ app, provider, hub, schemas });
 registerReactionRoutes({ app, provider, hub, schemas });
+registerChatRoutes({ app, symbols: provider.symbols, port: PORT });
 
 // ---- Price/zone alerts & Web Push ------------------------------------------
 registerAlertRoutes({ app, provider, schemas, pinStream: (sym, tf) => pinStream(sym, tf) });

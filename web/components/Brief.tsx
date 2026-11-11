@@ -17,6 +17,7 @@ import { lightOf, type Light } from "@/lib/useAlerts";
 import { useSymbolInfo } from "@/lib/useSymbolInfo";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
 import ReactionZones from "./ReactionZones";
+import SetupExplain from "./SetupExplain";
 import { buttonClass } from "./ui";
 
 interface Props {
@@ -66,6 +67,14 @@ function SetupBlock({
   const symbolInfo = useSymbolInfo(analysis.symbol);
   const s = analysis.setup;
   const { light, inside, gone } = lightOf(analysis, price);
+  const explain = (
+    <SetupExplain
+      key={`${analysis.symbol}:${analysis.tf}:${settings.lang}:${replay ? analysis.lastTime : "live"}`}
+      symbol={analysis.symbol}
+      tf={analysis.tf}
+      until={replay ? analysis.lastTime : undefined}
+    />
+  );
 
   const lightRow = (
     <p className="flex items-center gap-2 text-[13px] font-semibold">
@@ -82,6 +91,7 @@ function SetupBlock({
         <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">{t("setup.none")}</h1>
         <p className="mt-2 max-w-[40ch] text-mute">{t(`note.${analysis.setupNote || "no_zone"}`, { dir: t(`word.${analysis.trend}`) })}</p>
         <p className="mt-4 max-w-[44ch] text-[13px] text-mute">{summary(analysis, price, digits, t)}</p>
+        {explain}
       </div>
     );
   }
@@ -149,6 +159,7 @@ function SetupBlock({
         </button>
       )}
       <p className="mt-5 max-w-[44ch] text-[13px] text-mute">{summary(analysis, price, digits, t)}</p>
+      {explain}
     </div>
   );
 }

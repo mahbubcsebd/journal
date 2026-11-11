@@ -360,6 +360,12 @@ const en: Record<string, string> = {
   'grid.paneTf': 'Pane timeframe',
   'grid.open': 'Open',
   'grid.hint': 'Live charts across your watchlist with active overlays, drawings, and open positions.',
+  'explain.button': 'Explain setup',
+  'explain.loading': 'Reading levels…',
+  'explain.title': 'AI breakdown',
+  'explain.refresh': 'Refresh',
+  'explain.unconfigured': 'Add GEMINI_API_KEY in server/.env to enable AI explanations in English and Bangla.',
+  'explain.error': 'Could not generate explanation right now.',
 
   'bt.title': 'Backtest',
   'bt.lede':
@@ -985,6 +991,12 @@ const bn: Record<string, string> = {
   'grid.paneTf': 'চার্ট টাইমফ্রেম',
   'grid.open': 'খুলুন',
   'grid.hint': 'ওয়াচলিস্টের সব মার্কেটের লাইভ চার্ট, ওভারলে, ড্রইং ও চলমান পজিশন।',
+  'explain.button': 'সেটআপ ব্যাখ্যা করুন',
+  'explain.loading': 'লেভেল বিশ্লেষণ চলছে…',
+  'explain.title': 'AI বিশ্লেষণ',
+  'explain.refresh': 'আবার দেখুন',
+  'explain.unconfigured': 'ইংরেজি ও বাংলায় AI ব্যাখ্যা চালু করতে server/.env ফাইলে GEMINI_API_KEY যোগ করুন।',
+  'explain.error': 'এই মুহূর্তে ব্যাখ্যা তৈরি করা যায়নি।',
 
   'bt.title': 'ব্যাকটেস্ট',
   'bt.lede':
