@@ -40,6 +40,12 @@ async function post(method: 'sendMessage' | 'sendPhoto', init: RequestInit, time
 const sendText = (text: string) =>
   post('sendMessage', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT, text }) }, SEND_TIMEOUT_MS);
 
+/** Send a plain alert message to Telegram if bot credentials are configured. */
+export async function sendAlertMessage(text: string): Promise<boolean> {
+  if (!telegramEnabled) return false;
+  return sendText(text);
+}
+
 function sendPhoto(caption: string, png: Buffer) {
   const form = new FormData();
   form.append('chat_id', CHAT);

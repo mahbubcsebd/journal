@@ -16,7 +16,7 @@ export function lightOf(analysis: Analysis | null, price: number | null): { ligh
   return { light: gone ? "avoid" : inside ? "ready" : "wait", inside, gone };
 }
 
-function beep() {
+export function beep() {
   try {
     const ctx = new AudioContext();
     const osc = ctx.createOscillator();

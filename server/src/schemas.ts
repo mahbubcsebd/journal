@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { TIMEFRAMES, type Dir, type Emotion, type Grade, type TF } from './types.js';
+import { TIMEFRAMES, type AlertCondition, type Dir, type Emotion, type Grade, type TF } from './types.js';
 
 export const tfSchema = z.enum(TIMEFRAMES as [TF, ...TF[]]);
 export const dirSchema = z.enum(['bull', 'bear'] as const satisfies readonly Dir[]);
 export const gradeSchema = z.enum(['A', 'B', 'C'] as const satisfies readonly Grade[]);
 export const emotionSchema = z.enum(['calm', 'confident', 'fomo', 'revenge', 'fear', 'bored'] as const satisfies readonly Emotion[]);
+export const alertConditionSchema = z.enum(['above', 'below', 'zone_ob', 'zone_fvg'] as const satisfies readonly AlertCondition[]);
 
 const optionalPositiveNumber = z
   .string()
@@ -127,6 +128,42 @@ export function makeServerSchemas(symbols: readonly string[]) {
     days: z.coerce.number().int().min(1).max(90).optional(),
   });
 
+  const createAlertBody = z
+    .strictObject({
+      symbol: symbolSchema,
+      tf: tfSchema,
+      condition: alertConditionSchema,
+      targetPrice: z.number().finite().positive().nullable().optional().default(null),
+      note: z.string().max(300).optional().default(''),
+    })
+    .superRefine((v, ctx) => {
+      if ((v.condition === 'above' || v.condition === 'below') && (v.targetPrice === null || !Number.isFinite(v.targetPrice))) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Price alert requires a targetPrice',
+        });
+      }
+    });
+
+  const patchAlertBody = z
+    .strictObject({
+      active: z.boolean().optional(),
+      note: z.string().max(300).optional(),
+    })
+    .refine((b) => Object.keys(b).length > 0, { message: 'Provide at least one field to update' });
+
+  const pushSubscribeBody = z.strictObject({
+    endpoint: z.string().url().max(2000),
+    keys: z.strictObject({
+      p256dh: z.string().min(10).max(500),
+      auth: z.string().min(6).max(200),
+    }),
+  });
+
+  const pushUnsubscribeBody = z.strictObject({
+    endpoint: z.string().url().max(2000),
+  });
+
   return {
     accountQuery,
     newsQuery,
@@ -138,6 +175,10 @@ export function makeServerSchemas(symbols: readonly string[]) {
     createTradeBody,
     patchTradeBody,
     wsSubscribe,
+    createAlertBody,
+    patchAlertBody,
+    pushSubscribeBody,
+    pushUnsubscribeBody,
   };
 }
 

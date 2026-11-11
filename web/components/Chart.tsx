@@ -19,7 +19,7 @@ import {
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { COLORS, fmtClock, rgba } from "@/lib/format";
 import type { Layers } from "@/lib/settings";
-import type { Analysis, Candle, OpenPosition } from "@/lib/types";
+import type { Analysis, Candle, OpenPosition, PriceAlert } from "@/lib/types";
 import { matchesSymbol } from "@/lib/useAccount";
 import { SmcOverlay } from "./overlay";
 
@@ -39,12 +39,13 @@ interface Props {
   selectedId: string | null;
   localTime: boolean;
   positions?: OpenPosition[];
+  alerts?: PriceAlert[];
   onSelect(id: string | null): void;
 }
 
 const toBar = (c: Candle) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close });
 
-export default function Chart({ ref, symbol, analysis, layers, minScore, selectedId, localTime, positions, onSelect }: Props) {
+export default function Chart({ ref, symbol, analysis, layers, minScore, selectedId, localTime, positions, alerts, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -52,6 +53,7 @@ export default function Chart({ ref, symbol, analysis, layers, minScore, selecte
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLines = useRef<IPriceLine[]>([]);
   const positionLines = useRef<IPriceLine[]>([]);
+  const alertLines = useRef<IPriceLine[]>([]);
   const firstTime = useRef(0);
   const lastTime = useRef(0);
   // Latest props for chart callbacks that are registered once.
@@ -289,6 +291,26 @@ export default function Chart({ ref, symbol, analysis, layers, minScore, selecte
       }
     }
   }, [positions, symbol]);
+
+  useEffect(() => {
+    const s = series.current;
+    if (!s) return;
+    for (const line of alertLines.current) s.removePriceLine(line);
+    alertLines.current = [];
+    for (const a of alerts ?? []) {
+      if (!a.active || a.targetPrice === null || a.symbol !== symbol) continue;
+      alertLines.current.push(
+        s.createPriceLine({
+          price: a.targetPrice,
+          title: `Alert ${a.condition === "above" ? "↑" : "↓"}`,
+          color: COLORS.gold,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+        }),
+      );
+    }
+  }, [alerts, symbol]);
 
   return <div ref={box} className="absolute inset-0" />;
 }

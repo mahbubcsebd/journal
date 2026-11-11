@@ -2,11 +2,12 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import { apiBase } from "./format";
-import type { Analysis, Bias, Candle, ServerMessage, TF } from "./types";
+import type { Analysis, Bias, Candle, PriceAlert, ServerMessage, TF } from "./types";
 
 export interface FeedHandlers {
   onSnapshot(candles: Candle[], digits: number): void;
   onTick(candle: Candle): void;
+  onAlert?(alert: PriceAlert, message: string): void;
 }
 
 export interface FeedState {
@@ -64,6 +65,10 @@ export function useFeed(symbol: string, tf: TF, handlers: RefObject<FeedHandlers
               ws.send(JSON.stringify({ type: "subscribe", symbol, tf }));
             }
           }, 4000);
+          return;
+        }
+        if (msg.type === "alert") {
+          handlers.current?.onAlert?.(msg.alert, msg.message);
           return;
         }
         if (msg.symbol !== symbol || msg.tf !== tf) return;

@@ -223,3 +223,19 @@ test('bridgeAccountResponseSchema validates MT5 account snapshot and errors', ()
   assert.equal(schemas.accountQuery.safeParse({ days: '14' }).success, true);
   assert.equal(schemas.accountQuery.safeParse({ days: '120' }).success, false);
 });
+
+test('alert and push schemas enforce price requirements and subscription keys', () => {
+  assert.equal(schemas.createAlertBody.safeParse({ symbol: 'XAUUSD', tf: 'M15', condition: 'zone_ob' }).success, true);
+  assert.equal(schemas.createAlertBody.safeParse({ symbol: 'XAUUSD', tf: 'M15', condition: 'above', targetPrice: 2700 }).success, true);
+  assert.equal(schemas.createAlertBody.safeParse({ symbol: 'XAUUSD', tf: 'M15', condition: 'above' }).success, false);
+  assert.equal(schemas.patchAlertBody.safeParse({ active: true }).success, true);
+  assert.equal(schemas.patchAlertBody.safeParse({}).success, false);
+  assert.equal(
+    schemas.pushSubscribeBody.safeParse({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      keys: { p256dh: 'BOr7fakeKey12345', auth: 'auth12345' },
+    }).success,
+    true,
+  );
+  assert.equal(schemas.pushSubscribeBody.safeParse({ endpoint: 'not-a-url', keys: { p256dh: 'short', auth: 'x' } }).success, false);
+});

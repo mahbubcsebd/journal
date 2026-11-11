@@ -66,6 +66,33 @@ function initSchema(db: DatabaseSync) {
       external_id TEXT PRIMARY KEY,
       dismissed_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS app_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS price_alerts (
+      id TEXT PRIMARY KEY,
+      symbol TEXT NOT NULL,
+      tf TEXT NOT NULL,
+      condition TEXT NOT NULL,
+      target_price REAL,
+      digits INTEGER NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      triggered_at INTEGER,
+      last_message TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_price_alerts_active ON price_alerts(symbol, tf, active);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      subscription_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
   `);
 
   const cols = new Set(

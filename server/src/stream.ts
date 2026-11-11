@@ -2,6 +2,7 @@ import { WebSocket } from 'ws';
 import { notify } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { loadCandles, loadCheckWeights, mergeCandles, saveCandles } from './db.js';
+import { checkAndDispatchAlerts } from './priceAlerts.js';
 import type { Provider } from './providers/index.js';
 import type { Analysis, Bias, Candle, ServerMessage, TF, Trend } from './types.js';
 import { HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
@@ -117,6 +118,13 @@ export class Stream {
     notify(prev, this.analysis, this.digits, closed);
   }
 
+  private evalAlerts(k: Candle) {
+    const fired = checkAndDispatchAlerts(this.symbol, this.tf, k, this.analysis);
+    for (const ev of fired) {
+      this.broadcast({ type: 'alert', alert: ev.alert, message: ev.message });
+    }
+  }
+
   private onCandle(k: Candle) {
     this.lastCandleAt = Date.now();
     const last = this.candles[this.candles.length - 1];
@@ -124,15 +132,17 @@ export class Stream {
     if (last && k.time === last.time) {
       this.candles[this.candles.length - 1] = k;
       this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
+      this.evalAlerts(k);
       return;
     }
     if (last) saveCandles(this.symbol, this.tf, [last]);
     this.candles.push(k);
     if (this.candles.length > HISTORY + 500) this.candles.splice(0, 500);
     this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
-    void this.recompute().then(() =>
-      this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias }),
-    );
+    void this.recompute().then(() => {
+      this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias });
+      this.evalAlerts(k);
+    });
   }
 
   broadcast(msg: ServerMessage) {

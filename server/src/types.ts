@@ -467,6 +467,23 @@ export interface ScanRow {
   setup: { dir: Dir; grade: Grade; entry: number; rr: number; distance: number; tapped: boolean } | null;
 }
 
+// ---- Price & Zone Alerts -----------------------------------------------------
+export type AlertCondition = 'above' | 'below' | 'zone_ob' | 'zone_fvg';
+
+export interface PriceAlert {
+  id: string;
+  symbol: string;
+  tf: TF;
+  condition: AlertCondition;
+  targetPrice: number | null;
+  digits: number;
+  note: string;
+  active: boolean;
+  createdAt: number;
+  triggeredAt: number | null;
+  lastMessage?: string;
+}
+
 // ---- WebSocket ---------------------------------------------------------------
 export type ServerMessage =
   | {
@@ -481,6 +498,7 @@ export type ServerMessage =
     }
   | { type: 'tick'; symbol: string; tf: TF; candle: Candle }
   | { type: 'analysis'; symbol: string; tf: TF; analysis: Analysis; bias: Bias }
+  | { type: 'alert'; alert: PriceAlert; message: string }
   | { type: 'error'; message: string };
 
 export type ClientMessage = { type: 'subscribe'; symbol: string; tf: TF };

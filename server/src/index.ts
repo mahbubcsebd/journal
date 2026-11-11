@@ -10,6 +10,14 @@ import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } f
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { analyzeJournal } from './journalAnalytics.js';
 import { getEconomicNews } from './news.js';
+import {
+  createPriceAlert,
+  deletePriceAlert,
+  listActiveAlertPairs,
+  listPriceAlerts,
+  updatePriceAlert,
+} from './priceAlerts.js';
+import { countPushSubscriptions, deletePushSubscription, getVapidConfig, savePushSubscription } from './push.js';
 import { createProvider } from './providers/index.js';
 import { calculatePositionSize } from './risk.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
@@ -210,6 +218,68 @@ app.delete('/api/journal/:id', async (req, res) => {
   }
 });
 
+// ---- Price/zone alerts & Web Push ------------------------------------------
+app.get('/api/alerts', (_req, res) => {
+  res.json({ alerts: listPriceAlerts() });
+});
+
+app.post('/api/alerts', async (req, res) => {
+  const body = parseInput(schemas.createAlertBody, req.body);
+  if (!body.ok) return fail(res, 400, body.error);
+  try {
+    const digits = await provider.getDigits(body.data.symbol);
+    const alert = createPriceAlert({ ...body.data, digits });
+    pinStream(alert.symbol, alert.tf);
+    res.json({ alert });
+  } catch (err) {
+    fail(res, 400, err);
+  }
+});
+
+app.patch('/api/alerts/:id', (req, res) => {
+  const params = parseInput(schemas.tradeIdParams, req.params);
+  if (!params.ok) return fail(res, 400, params.error);
+  const body = parseInput(schemas.patchAlertBody, req.body);
+  if (!body.ok) return fail(res, 400, body.error);
+  try {
+    const alert = updatePriceAlert(params.data.id, body.data);
+    if (alert.active) pinStream(alert.symbol, alert.tf);
+    res.json({ alert });
+  } catch (err) {
+    fail(res, 404, err);
+  }
+});
+
+app.delete('/api/alerts/:id', (req, res) => {
+  const params = parseInput(schemas.tradeIdParams, req.params);
+  if (!params.ok) return fail(res, 400, params.error);
+  try {
+    deletePriceAlert(params.data.id);
+    res.json({ ok: true });
+  } catch (err) {
+    fail(res, 404, err);
+  }
+});
+
+app.get('/api/push/public-key', (_req, res) => {
+  const { publicKey } = getVapidConfig();
+  res.json({ publicKey, subscribedCount: countPushSubscriptions() });
+});
+
+app.post('/api/push/subscribe', (req, res) => {
+  const body = parseInput(schemas.pushSubscribeBody, req.body);
+  if (!body.ok) return fail(res, 400, body.error);
+  savePushSubscription(body.data);
+  res.json({ ok: true });
+});
+
+app.delete('/api/push/subscribe', (req, res) => {
+  const body = parseInput(schemas.pushUnsubscribeBody, req.body);
+  if (!body.ok) return fail(res, 400, body.error);
+  deletePushSubscription(body.data.endpoint);
+  res.json({ ok: true });
+});
+
 // ---- WebSocket -------------------------------------------------------------
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -310,6 +380,9 @@ function checkFeeds() {
 
 server.listen(PORT, () => {
   console.log(`SMC desk server on http://localhost:${PORT}  (data: ${provider.name})`);
+  for (const pair of listActiveAlertPairs()) {
+    if (provider.symbols.includes(pair.symbol)) pinStream(pair.symbol, pair.tf);
+  }
   if (telegramEnabled) {
     for (const w of watched()) pinStream(w.symbol, w.tf);
     setInterval(checkFeeds, FEED_CHECK_MS).unref();

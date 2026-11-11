@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fmt } from "@/lib/format";
 import { SettingsProvider, useSettings, useT } from "@/lib/settings";
-import { TF_SECONDS, type TF } from "@/lib/types";
+import { TF_SECONDS, type PriceAlert, type TF } from "@/lib/types";
 import { useAccount } from "@/lib/useAccount";
-import { useAlerts } from "@/lib/useAlerts";
+import { beep, useAlerts } from "@/lib/useAlerts";
 import { useFeed, type FeedHandlers } from "@/lib/useFeed";
 import { useNews } from "@/lib/useNews";
+import { usePriceAlerts } from "@/lib/usePriceAlerts";
+import { usePush } from "@/lib/usePush";
+import AlertsSheet from "./AlertsSheet";
 import BacktestView from "./BacktestView";
 import ChartScreen from "./ChartScreen";
 import JournalView from "./JournalView";
@@ -46,22 +49,34 @@ function Shell() {
   const [tab, setTab] = useState<Tab>("chart");
   const [meta, setMeta] = useState<Meta>({ symbols: ["XAUUSD"], telegram: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const nextToast = useRef(1);
-
-  const handlers = useRef<FeedHandlers | null>(null);
-  const setFeedHandlers = useCallback((h: FeedHandlers | null) => {
-    handlers.current = h;
-  }, []);
-  const feed = useFeed(s.symbol, s.tf, handlers);
-  const account = useAccount(meta.source === "mt5" || feed.source === "mt5");
-  const { news, activeAlert, dismiss } = useNews(s.symbol);
 
   const toast = useCallback((text: string) => {
     const id = nextToast.current++;
     setToasts((list) => [...list.slice(-3), { id, text }]);
     setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), 9000);
   }, []);
+
+  const { alerts, reload: reloadAlerts, create: createAlert, rearm: rearmAlert, remove: removeAlert } = usePriceAlerts();
+  const push = usePush();
+  const onAlertRef = useRef<(alert: PriceAlert, message: string) => void>(() => {});
+  useEffect(() => {
+    onAlertRef.current = (_alert, message) => {
+      if (s.alertToast) toast(message);
+      if (s.alertSound) beep();
+      reloadAlerts();
+    };
+  }, [reloadAlerts, s.alertSound, s.alertToast, toast]);
+
+  const handlers = useRef<FeedHandlers | null>(null);
+  const setFeedHandlers = useCallback((h: FeedHandlers | null) => {
+    handlers.current = h ? { ...h, onAlert: (alert, message) => onAlertRef.current(alert, message) } : null;
+  }, []);
+  const feed = useFeed(s.symbol, s.tf, handlers);
+  const account = useAccount(meta.source === "mt5" || feed.source === "mt5");
+  const { news, activeAlert, dismiss } = useNews(s.symbol);
 
   useAlerts(feed.analysis, feed.price, feed.digits, toast);
 
@@ -165,6 +180,18 @@ function Shell() {
           <NewsPill events={news?.events ?? []} nextEvent={news?.nextEvent} />
           <button
             type="button"
+            onClick={() => setAlertsOpen(true)}
+            className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-[13px] font-semibold hover:border-mute"
+          >
+            <span>{t("alerts.button")}</span>
+            {alerts.filter((a) => a.active).length > 0 && (
+              <span className="rounded-full bg-gold/20 px-1.5 text-[11px] font-bold tabular-nums text-gold">
+                {alerts.filter((a) => a.active).length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => set({ lang: s.lang === "en" ? "bn" : "en" })}
             className="rounded-md border border-line px-2.5 py-1 text-[13px] font-semibold hover:border-mute"
           >
@@ -192,7 +219,7 @@ function Shell() {
         </p>
       )}
 
-      <ChartScreen active={tab === "chart"} feed={feed} positions={account?.positions ?? []} onHandlers={setFeedHandlers} toast={toast} />
+      <ChartScreen active={tab === "chart"} feed={feed} positions={account?.positions ?? []} alerts={alerts} onHandlers={setFeedHandlers} toast={toast} />
       {tab === "scanner" && <ScannerView onOpen={openMarket} />}
       {tab === "backtest" && <BacktestView />}
       {tab === "journal" && <JournalView toast={toast} />}
@@ -221,6 +248,22 @@ function Shell() {
       </div>
 
       {settingsOpen && <SettingsSheet telegram={meta.telegram} onClose={() => setSettingsOpen(false)} />}
+      {alertsOpen && (
+        <AlertsSheet
+          symbols={meta.symbols}
+          currentSymbol={s.symbol}
+          currentTf={s.tf}
+          currentPrice={feed.price}
+          telegram={meta.telegram}
+          alerts={alerts}
+          push={push}
+          onCreate={createAlert}
+          onRearm={rearmAlert}
+          onDelete={removeAlert}
+          onCreatedToast={() => toast(t("alerts.created"))}
+          onClose={() => setAlertsOpen(false)}
+        />
+      )}
     </div>
   );
 }
