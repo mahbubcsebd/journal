@@ -4,7 +4,6 @@ import {
   CandlestickSeries,
   ColorType,
   CrosshairMode,
-  LineStyle,
   createChart,
   createSeriesMarkers,
   type AutoscaleInfo,
@@ -12,15 +11,16 @@ import {
   type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
-  type SeriesMarker,
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { hitTestDrawing, newDrawingId, type ChartDrawing, type DrawingAnchor, type DrawingTool } from "@/lib/drawings";
 import { COLORS, fmtClock, rgba } from "@/lib/format";
 import type { Layers } from "@/lib/settings";
 import type { Analysis, Candle, OpenPosition, PriceAlert, ReactionBrief } from "@/lib/types";
-import { matchesSymbol } from "@/lib/useAccount";
+import { buildChartMarkers, syncAlertLines, syncPositionLines, syncSetupLines } from "./chartLines";
+import { DrawingOverlay } from "./DrawingOverlay";
 import { SmcOverlay } from "./overlay";
 
 export interface ChartHandle {
@@ -41,27 +41,81 @@ interface Props {
   localTime: boolean;
   positions?: OpenPosition[];
   alerts?: PriceAlert[];
+  drawings?: readonly ChartDrawing[];
+  drawingTool?: DrawingTool;
+  selectedDrawingId?: string | null;
   onSelect(id: string | null): void;
+  onSelectDrawing?(id: string | null): void;
+  onAddDrawing?(drawing: ChartDrawing): void;
+  onDraftChange?(hasDraft: boolean): void;
 }
 
 const toBar = (c: Candle) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close });
 
-export default function Chart({ ref, symbol, analysis, reaction, layers, minScore, selectedId, localTime, positions, alerts, onSelect }: Props) {
+export default function Chart({
+  ref,
+  symbol,
+  analysis,
+  reaction,
+  layers,
+  minScore,
+  selectedId,
+  localTime,
+  positions,
+  alerts,
+  drawings = [],
+  drawingTool = "select",
+  selectedDrawingId = null,
+  onSelect,
+  onSelectDrawing,
+  onAddDrawing,
+  onDraftChange,
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const overlay = useRef<SmcOverlay | null>(null);
+  const drawingOverlay = useRef<DrawingOverlay | null>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLines = useRef<IPriceLine[]>([]);
   const positionLines = useRef<IPriceLine[]>([]);
   const alertLines = useRef<IPriceLine[]>([]);
   const firstTime = useRef(0);
   const lastTime = useRef(0);
+  const lastIndex = useRef(0);
+  const barStep = useRef(60);
+  const digitsRef = useRef(2);
+  const draftStart = useRef<DrawingAnchor | null>(null);
+  const draftEnd = useRef<DrawingAnchor | null>(null);
   // Latest props for chart callbacks that are registered once.
-  const live = useRef({ analysis, layers, minScore, selectedId, onSelect });
+  const live = useRef({
+    analysis,
+    layers,
+    minScore,
+    selectedId,
+    drawings,
+    drawingTool,
+    selectedDrawingId,
+    onSelect,
+    onSelectDrawing,
+    onAddDrawing,
+    onDraftChange,
+  });
   useEffect(() => {
-    live.current = { analysis, layers, minScore, selectedId, onSelect };
-  }, [analysis, layers, minScore, selectedId, onSelect]);
+    live.current = {
+      analysis,
+      layers,
+      minScore,
+      selectedId,
+      drawings,
+      drawingTool,
+      selectedDrawingId,
+      onSelect,
+      onSelectDrawing,
+      onAddDrawing,
+      onDraftChange,
+    };
+  }, [analysis, layers, minScore, selectedId, drawings, drawingTool, selectedDrawingId, onSelect, onSelectDrawing, onAddDrawing, onDraftChange]);
 
   useEffect(() => {
     if (!box.current) return;
@@ -109,13 +163,91 @@ export default function Chart({ ref, symbol, analysis, reaction, layers, minScor
     });
     const o = new SmcOverlay();
     s.attachPrimitive(o);
+    const d = new DrawingOverlay();
+    s.attachPrimitive(d);
 
-    // Tap a zone on the chart to open its explanation.
+    const pushDrawings = () => {
+      const { drawings: ds, drawingTool: tool, selectedDrawingId: sel } = live.current;
+      d.set({
+        drawings: ds,
+        selectedId: sel,
+        draft: draftStart.current && draftEnd.current && (tool === "rect" || tool === "fib") ? { kind: tool, a: draftStart.current, b: draftEnd.current } : null,
+        digits: digitsRef.current,
+        firstTime: firstTime.current,
+        lastTime: lastTime.current,
+        lastIndex: lastIndex.current,
+        barStep: barStep.current,
+      });
+    };
+
+    const pointToAnchor = (point: { x: number; y: number }, paramTime?: Time): DrawingAnchor | null => {
+      const price = s.coordinateToPrice(point.y);
+      if (price === null || !Number.isFinite(price)) return null;
+      if (typeof paramTime === "number") return { time: paramTime, price };
+      const mapped = c.timeScale().coordinateToTime(point.x);
+      if (typeof mapped === "number") return { time: mapped, price };
+      const logical = c.timeScale().coordinateToLogical(point.x);
+      if (logical === null) return null;
+      return { time: Math.round(lastTime.current + (logical - lastIndex.current) * barStep.current), price };
+    };
+
+    c.subscribeCrosshairMove((param) => {
+      const { drawingTool: tool } = live.current;
+      if (!draftStart.current || !param.point || (tool !== "rect" && tool !== "fib")) return;
+      const anchor = pointToAnchor(param.point, param.time);
+      if (!anchor) return;
+      draftEnd.current = anchor;
+      pushDrawings();
+    });
+
+    // Click to place/select drawings or inspect an SMC order block.
     c.subscribeClick((param) => {
-      const { analysis: a, layers: l, minScore: min, selectedId: cur, onSelect: select } = live.current;
-      if (!a || !param.point || !l.blocks) return;
+      if (!param.point) return;
+      const curLive = live.current;
+      const tool = curLive.drawingTool;
+
+      if (tool === "hline") {
+        const price = s.coordinateToPrice(param.point.y);
+        if (price !== null && Number.isFinite(price)) {
+          curLive.onAddDrawing?.({ id: newDrawingId(), kind: "hline", price });
+        }
+        return;
+      }
+
+      if (tool === "rect" || tool === "fib") {
+        const anchor = pointToAnchor(param.point, param.time);
+        if (!anchor) return;
+        if (!draftStart.current) {
+          draftStart.current = anchor;
+          draftEnd.current = anchor;
+          curLive.onDraftChange?.(true);
+          pushDrawings();
+        } else {
+          const next: ChartDrawing = { id: newDrawingId(), kind: tool, a: draftStart.current, b: anchor };
+          draftStart.current = null;
+          draftEnd.current = null;
+          curLive.onDraftChange?.(false);
+          curLive.onAddDrawing?.(next);
+        }
+        return;
+      }
+
       const price = s.coordinateToPrice(param.point.y);
       if (price === null) return;
+      const pTop = s.coordinateToPrice(Math.max(0, param.point.y - 7));
+      const pBot = s.coordinateToPrice(param.point.y + 7);
+      const tol = pTop !== null && pBot !== null ? Math.abs(pTop - pBot) / 2 : 0;
+      const anchorTime = pointToAnchor(param.point, param.time)?.time ?? null;
+      const hitDrawing = hitTestDrawing(curLive.drawings, anchorTime, price, tol);
+      if (hitDrawing) {
+        curLive.onSelectDrawing?.(hitDrawing.id);
+        curLive.onSelect(null);
+        return;
+      }
+      curLive.onSelectDrawing?.(null);
+
+      const { analysis: a, layers: l, minScore: min, selectedId: cur, onSelect: select } = curLive;
+      if (!a || !l.blocks) return;
       const time = typeof param.time === "number" ? param.time : Infinity;
       const hit = a.orderBlocks.find(
         (ob) =>
@@ -131,12 +263,14 @@ export default function Chart({ ref, symbol, analysis, reaction, layers, minScor
     chart.current = c;
     series.current = s;
     overlay.current = o;
+    drawingOverlay.current = d;
     markers.current = createSeriesMarkers(s, []);
     return () => {
       c.remove();
       chart.current = null;
       series.current = null;
       overlay.current = null;
+      drawingOverlay.current = null;
       markers.current = null;
       priceLines.current = [];
     };
@@ -167,8 +301,21 @@ export default function Chart({ ref, symbol, analysis, reaction, layers, minScor
       if (!s || !c || !candles.length) return;
       s.applyOptions({ priceFormat: { type: "price", precision: digits, minMove: 1 / 10 ** digits } });
       s.setData(candles.map(toBar));
+      digitsRef.current = digits;
       firstTime.current = candles[0].time;
       lastTime.current = candles[candles.length - 1].time;
+      lastIndex.current = candles.length - 1;
+      barStep.current = candles.length >= 2 ? Math.max(1, candles[candles.length - 1].time - candles[candles.length - 2].time) : 60;
+      drawingOverlay.current?.set({
+        drawings: live.current.drawings,
+        selectedId: live.current.selectedDrawingId,
+        draft: null,
+        digits,
+        firstTime: firstTime.current,
+        lastTime: lastTime.current,
+        lastIndex: lastIndex.current,
+        barStep: barStep.current,
+      });
       if (fit) {
         const bars = Math.max(40, Math.round((box.current?.clientWidth ?? 800) / 8));
         c.timeScale().setVisibleLogicalRange({ from: candles.length - bars, to: candles.length + 14 });
@@ -189,129 +336,43 @@ export default function Chart({ ref, symbol, analysis, reaction, layers, minScor
     if (!s || !overlay.current || !markers.current) return;
     overlay.current.set({ analysis, reaction: reaction ?? null, layers, minScore, firstTime: firstTime.current, selectedId });
     chart.current?.priceScale("right").applyOptions({ autoScale: true });
-
-    const marks: SeriesMarker<Time>[] = [];
-    if (analysis) {
-      if (layers.swings) {
-        for (const sw of analysis.swings) {
-          if (sw.time < firstTime.current || sw.time > lastTime.current) continue;
-          marks.push({
-            time: sw.time as UTCTimestamp,
-            position: sw.kind === "high" ? "aboveBar" : "belowBar",
-            shape: "circle",
-            size: 0,
-            color: COLORS.mute,
-            text: sw.label,
-          });
-        }
-      }
-      if (layers.liquidity) {
-        for (const sw of analysis.sweeps) {
-          if (sw.time < firstTime.current || sw.time > lastTime.current) continue;
-          marks.push({
-            time: sw.time as UTCTimestamp,
-            position: sw.side === "buy" ? "aboveBar" : "belowBar",
-            shape: sw.side === "buy" ? "arrowDown" : "arrowUp",
-            color: COLORS.gold,
-            text: "Sweep",
-          });
-        }
-      }
-      const judas = analysis.judas;
-      if (layers.sessions && judas && judas.time >= firstTime.current && judas.time <= lastTime.current) {
-        marks.push({
-          time: judas.time as UTCTimestamp,
-          position: judas.side === "high" ? "aboveBar" : "belowBar",
-          shape: judas.side === "high" ? "arrowDown" : "arrowUp",
-          color: judas.dir === "bull" ? COLORS.jade : COLORS.coral,
-          text: "Judas",
-        });
-      }
-    }
-    marks.sort((a, b) => (a.time as number) - (b.time as number));
-    markers.current.setMarkers(marks);
-
-    for (const line of priceLines.current) s.removePriceLine(line);
-    priceLines.current = [];
-    const setup = analysis?.setup;
-    if (setup) {
-      const add = (price: number, title: string, color: string) =>
-        priceLines.current.push(
-          s.createPriceLine({ price, title, color, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true }),
-        );
-      add(setup.entry, "Entry", COLORS.ink);
-      add(setup.stop, "Stop", COLORS.coral);
-      add(setup.target, "Target", COLORS.jade);
-    }
+    markers.current.setMarkers(buildChartMarkers(analysis, layers, firstTime.current, lastTime.current));
+    priceLines.current = syncSetupLines(s, priceLines.current, analysis);
   }, [analysis, reaction, layers, minScore, selectedId]);
 
   useEffect(() => {
     const s = series.current;
     if (!s) return;
-    for (const line of positionLines.current) s.removePriceLine(line);
-    positionLines.current = [];
-    for (const p of positions ?? []) {
-      if (!matchesSymbol(p.symbol, symbol)) continue;
-      const net = p.profit + p.swap;
-      const sign = net >= 0 ? "+" : "";
-      const side = p.dir === "bull" ? "BUY" : "SELL";
-      const color = p.dir === "bull" ? COLORS.jade : COLORS.coral;
-      positionLines.current.push(
-        s.createPriceLine({
-          price: p.priceOpen,
-          title: `${side} ${p.volume.toFixed(2)} (${sign}$${net.toFixed(2)})`,
-          color,
-          lineWidth: 2,
-          lineStyle: LineStyle.Solid,
-          axisLabelVisible: true,
-        }),
-      );
-      if (p.sl !== null && p.sl > 0) {
-        positionLines.current.push(
-          s.createPriceLine({
-            price: p.sl,
-            title: `SL #${p.ticket}`,
-            color: COLORS.coral,
-            lineWidth: 1,
-            lineStyle: LineStyle.Dashed,
-            axisLabelVisible: true,
-          }),
-        );
-      }
-      if (p.tp !== null && p.tp > 0) {
-        positionLines.current.push(
-          s.createPriceLine({
-            price: p.tp,
-            title: `TP #${p.ticket}`,
-            color: COLORS.jade,
-            lineWidth: 1,
-            lineStyle: LineStyle.Dashed,
-            axisLabelVisible: true,
-          }),
-        );
-      }
-    }
+    positionLines.current = syncPositionLines(s, positionLines.current, positions ?? [], symbol);
   }, [positions, symbol]);
 
   useEffect(() => {
     const s = series.current;
     if (!s) return;
-    for (const line of alertLines.current) s.removePriceLine(line);
-    alertLines.current = [];
-    for (const a of alerts ?? []) {
-      if (!a.active || a.targetPrice === null || a.symbol !== symbol) continue;
-      alertLines.current.push(
-        s.createPriceLine({
-          price: a.targetPrice,
-          title: `Alert ${a.condition === "above" ? "↑" : "↓"}`,
-          color: COLORS.gold,
-          lineWidth: 1,
-          lineStyle: LineStyle.Dotted,
-          axisLabelVisible: true,
-        }),
-      );
-    }
+    alertLines.current = syncAlertLines(s, alertLines.current, alerts ?? [], symbol);
   }, [alerts, symbol]);
 
-  return <div ref={box} className="absolute inset-0" />;
+  useEffect(() => {
+    const d = drawingOverlay.current;
+    if (!d) return;
+    if (drawingTool === "select" || drawingTool === "hline") {
+      draftStart.current = null;
+      draftEnd.current = null;
+    }
+    d.set({
+      drawings,
+      selectedId: selectedDrawingId,
+      draft:
+        draftStart.current && draftEnd.current && (drawingTool === "rect" || drawingTool === "fib")
+          ? { kind: drawingTool, a: draftStart.current, b: draftEnd.current }
+          : null,
+      digits: digitsRef.current,
+      firstTime: firstTime.current,
+      lastTime: lastTime.current,
+      lastIndex: lastIndex.current,
+      barStep: barStep.current,
+    });
+  }, [drawings, selectedDrawingId, drawingTool]);
+
+  return <div ref={box} className={`absolute inset-0 ${drawingTool === "select" ? "" : "cursor-crosshair"}`} />;
 }

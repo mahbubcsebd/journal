@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { captureChartBlob, captureChartDataUrl } from "@/lib/chartImage";
+import type { DrawingTool } from "@/lib/drawings";
 import { api, downloadFile, fmtTime } from "@/lib/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/settings";
 import { TIMEFRAMES, type Analysis, type Candle, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF } from "@/lib/types";
+import { useSymbolDrawings } from "@/lib/useDrawings";
 import type { FeedHandlers, FeedState } from "@/lib/useFeed";
 import Brief from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
+import DrawingToolbar from "./DrawingToolbar";
 import HtfPane, { higherTimeframes, htfFor } from "./HtfPane";
 import SaveTradeDialog from "./SaveTradeDialog";
 import { buttonClass, Segmented } from "./ui";
@@ -40,9 +43,13 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const candles = useRef<Candle[]>([]);
   const replayOn = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drawingTool, setDrawingTool] = useState<DrawingTool>("select");
+  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
+  const [hasDraft, setHasDraft] = useState(false);
   const [full, setFull] = useState(false);
   const [savingShot, setSavingShot] = useState<{ open: boolean; chartImage: string | null }>({ open: false, chartImage: null });
   const [replay, setReplay] = useState<Replay | null>(null);
+  const { drawings, addDrawing, deleteDrawing, clearDrawings } = useSymbolDrawings(s.symbol);
 
   // Live candles go straight into the chart; replay freezes the chart but keeps collecting them.
   useEffect(() => {
@@ -131,11 +138,19 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       const n = Number(e.key);
       if (n >= 1 && n <= TIMEFRAMES.length) setTf(TIMEFRAMES[n - 1]);
       else if (e.key === "f") setFull((v) => !v);
-      else if (e.key === "Escape") setFull(false);
+      else if ((e.key === "Delete" || e.key === "Backspace") && selectedDrawingId) {
+        deleteDrawing(selectedDrawingId);
+        setSelectedDrawingId(null);
+      } else if (e.key === "Escape") {
+        setFull(false);
+        setDrawingTool("select");
+        setHasDraft(false);
+        setSelectedDrawingId(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, setTf]);
+  }, [active, setTf, selectedDrawingId, deleteDrawing]);
 
   const analysis = replay ? replay.analysis : feed.analysis;
   const price = replay ? (replay.candles[replay.index]?.close ?? null) : feed.price;
@@ -214,6 +229,28 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           </div>
         </div>
 
+        <DrawingToolbar
+          tool={drawingTool}
+          hasDraft={hasDraft}
+          selectedId={selectedDrawingId}
+          count={drawings.length}
+          onTool={(next) => {
+            setDrawingTool(next);
+            setHasDraft(false);
+            if (next !== "select") setSelectedDrawingId(null);
+          }}
+          onDelete={() => {
+            if (!selectedDrawingId) return;
+            deleteDrawing(selectedDrawingId);
+            setSelectedDrawingId(null);
+          }}
+          onClear={() => {
+            clearDrawings();
+            setSelectedDrawingId(null);
+            setHasDraft(false);
+          }}
+        />
+
         {replay && (
           <div className="flex flex-wrap items-center gap-2 border-y border-line bg-hull px-4 py-2 lg:px-5">
             <span className="text-[13px] font-semibold text-gold">{t("replay.on")}</span>
@@ -260,7 +297,17 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
               localTime={s.localTime}
               positions={replay ? [] : positions}
               alerts={replay ? [] : alerts}
+              drawings={drawings}
+              drawingTool={drawingTool}
+              selectedDrawingId={selectedDrawingId}
               onSelect={setSelectedId}
+              onSelectDrawing={setSelectedDrawingId}
+              onAddDrawing={(d) => {
+                addDrawing(d);
+                setDrawingTool("select");
+                setSelectedDrawingId(d.id);
+              }}
+              onDraftChange={setHasDraft}
             />
             {showSplit && (
               <span className="absolute left-3 top-2 z-10 rounded-md border border-line bg-hull/90 px-2.5 py-1 text-[13px] font-semibold shadow-md shadow-black/30">
