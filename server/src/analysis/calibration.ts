@@ -15,15 +15,18 @@ const PRIOR_SAMPLES = 8;
 const MIN_WEIGHT = 0.25;
 const MAX_WEIGHT = 2.5;
 
+/** New Phase 3 rules remain 0-weighted in default grading until calibrated from backtest contrast. */
+export const EXPERIMENTAL_CHECK_KEYS: ReadonlySet<CheckKey> = new Set(['nyo']);
+
 export const DEFAULT_CHECK_WEIGHTS: CheckWeights = Object.fromEntries(
-  CHECK_KEYS.map((k) => [k, 1]),
+  CHECK_KEYS.map((k) => [k, EXPERIMENTAL_CHECK_KEYS.has(k) ? 0 : 1]),
 ) as CheckWeights;
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const round4 = (v: number) => Math.round(v * 10000) / 10000;
 const clamp = (lo: number, hi: number, v: number) => Math.min(hi, Math.max(lo, v));
 
-/** Score a checklist using calibrated weights (defaults to equal 1.0 weights). */
+/** Score a checklist using calibrated weights (defaults to equal 1.0 core weights, 0 experimental). */
 export function scoreChecks(
   checks: readonly SetupCheck[],
   weights?: Partial<CheckWeights>,
@@ -31,7 +34,7 @@ export function scoreChecks(
   let score = 0;
   let maxScore = 0;
   for (const c of checks) {
-    const w = weights?.[c.key] ?? 1;
+    const w = weights?.[c.key] ?? DEFAULT_CHECK_WEIGHTS[c.key];
     maxScore += w;
     if (c.ok) score += w;
   }
@@ -57,7 +60,9 @@ export function calibrateWeights(byCheck: Record<CheckKey, CheckBreakdown>): {
     const winLift = hasContrast ? p.winRate - f.winRate : 0;
     const minSample = Math.min(p.trades, f.trades);
     const confidence = hasContrast ? minSample / (minSample + PRIOR_SAMPLES) : 0;
-    const weight = clamp(MIN_WEIGHT, MAX_WEIGHT, round2(1 + confidence * (rawLift + 0.5 * winLift)));
+    const weight = hasContrast
+      ? clamp(MIN_WEIGHT, MAX_WEIGHT, round2(1 + confidence * (rawLift + 0.5 * winLift)))
+      : DEFAULT_CHECK_WEIGHTS[key];
     weights[key] = weight;
     return {
       key,

@@ -15,7 +15,7 @@ import {
   saveCandles,
   saveCheckWeights,
 } from './db.js';
-import type { BacktestResult, BacktestStats, Candle, JournalTrade } from './types.js';
+import { CHECK_KEYS, type BacktestResult, type BacktestStats, type Candle, type CheckBreakdown, type CheckKey, type JournalTrade } from './types.js';
 
 function makeCandles(times: number[], base = 2600): Candle[] {
   return times.map((time, i) => ({
@@ -105,17 +105,9 @@ test('saveBacktestRun and getBacktestRun round-trip JSON snapshots', () => {
         sat: emptyStats(),
         sun: emptyStats(),
       },
-      byCheck: {
-        structure: { passed: emptyStats(), failed: emptyStats() },
-        htf: { passed: emptyStats(), failed: emptyStats() },
-        location: { passed: emptyStats(), failed: emptyStats() },
-        displacement: { passed: emptyStats(), failed: emptyStats() },
-        fvg: { passed: emptyStats(), failed: emptyStats() },
-        sweep: { passed: emptyStats(), failed: emptyStats() },
-        fresh: { passed: emptyStats(), failed: emptyStats() },
-        killzone: { passed: emptyStats(), failed: emptyStats() },
-        judas: { passed: emptyStats(), failed: emptyStats() },
-      },
+      byCheck: Object.fromEntries(
+        CHECK_KEYS.map((k) => [k, { passed: emptyStats(), failed: emptyStats() }]),
+      ) as Record<CheckKey, CheckBreakdown>,
       calibration: [],
       weights: DEFAULT_CHECK_WEIGHTS,
       trades: [],

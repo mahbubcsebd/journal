@@ -47,6 +47,12 @@ test('scoreChecks equals simple pass ratio by default and shifts grade when weig
   const uniform = scoreChecks(checks);
   assert.equal(uniform.grade, 'B');
 
+  // Experimental rule (nyo) starts at weight 0 so failing/passing it does not alter Grade B yet
+  assert.equal(DEFAULT_CHECK_WEIGHTS.nyo, 0);
+  const withNyoFail = scoreChecks([...checks, { key: 'nyo', ok: false }]);
+  assert.equal(withNyoFail.grade, 'B');
+  assert.equal(withNyoFail.maxScore, uniform.maxScore);
+
   // Heavily downweight weak missing checks -> boosted ratio >= 0.85 -> grade A
   const tilted = scoreChecks(checks, { fvg: 0.25, sweep: 0.25, htf: 2 });
   assert.equal(tilted.grade, 'A');

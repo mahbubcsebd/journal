@@ -23,6 +23,7 @@ import type {
 } from '../types.js';
 import { TF_SECONDS } from '../types.js';
 import { findJudas, type AsiaRead } from './judas.js';
+import { findNewYorkMidnightOpen, isAlignedWithNyo, type NyoLevel } from './nyo.js';
 import { scoreChecks } from './calibration.js';
 import { SESSIONS, inSession, isKillzone, openHourUtc, sessionDay, sessionRule } from './sessions.js';
 
@@ -487,6 +488,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
 
   // Previous day / previous week highs and lows, and the current opens.
   const levels: KeyLevel[] = [];
+  let nyo: NyoLevel | null = null;
   if (TF_SECONDS[ctx.tf] < 86400) {
     const d = periods(c, dayOf);
     if (d) {
@@ -496,6 +498,8 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         liquidity.push({ id: `pdl-${d.key}`, side: 'sell', kind: 'PDL', price: d.low, fromTime: c[d.first].time, swept: d.curLow < d.low });
       }
     }
+    nyo = findNewYorkMidnightOpen(c);
+    if (nyo) levels.push({ kind: 'NYO', price: nyo.price, fromTime: nyo.fromTime });
   }
   {
     const w = periods(c, weekOf);
@@ -682,6 +686,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         ...(intraday ? [{ key: 'killzone' as const, ok: isKillzone(c[n - 1].time + TF_SECONDS[ctx.tf]) }] : []),
         // Only on days that have a Judas swing; no swing is not a mark against the setup.
         ...(asiaRead.judas ? [{ key: 'judas' as const, ok: asiaRead.judas.dir === dir }] : []),
+        ...(intraday && nyo ? [{ key: 'nyo' as const, ok: isAlignedWithNyo(dir, entry, nyo.price) }] : []),
       ];
       const { grade } = scoreChecks(checks, ctx.checkWeights);
       setup = {

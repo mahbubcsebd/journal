@@ -27,7 +27,7 @@ const FONT = '500 11px "Schibsted Grotesk Variable", system-ui, sans-serif';
 const LABEL_INSET = 64;
 const LIQUIDITY_LABEL = { EQH: "EQH", EQL: "EQL", PDH: "PDH", PDL: "PDL", PWH: "PWH", PWL: "PWL" } as const;
 const SESSION_LABEL = { asia: "Asia", london: "London KZ", newyork: "New York KZ" } as const;
-const LEVEL_LABEL = { DO: "Day open", WO: "Week open", ROUND: "" } as const;
+const LEVEL_LABEL = { DO: "Day open", NYO: "NY open", WO: "Week open", ROUND: "" } as const;
 
 type Ctx = CanvasRenderingContext2D;
 

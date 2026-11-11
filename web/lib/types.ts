@@ -132,8 +132,8 @@ export interface JudasSwing {
 }
 
 export interface KeyLevel {
-  /** DO = daily open, WO = weekly open, ROUND = round number */
-  kind: 'DO' | 'WO' | 'ROUND';
+  /** DO = UTC daily open, NYO = New York 00:00 open, WO = weekly open, ROUND = round number */
+  kind: 'DO' | 'NYO' | 'WO' | 'ROUND';
   price: number;
   fromTime: number;
 }
@@ -145,7 +145,7 @@ export interface OteZone {
   fromTime: number;
 }
 
-export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas';
+export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas' | 'nyo';
 export const CHECK_KEYS: readonly CheckKey[] = [
   'structure',
   'htf',
@@ -156,6 +156,7 @@ export const CHECK_KEYS: readonly CheckKey[] = [
   'fresh',
   'killzone',
   'judas',
+  'nyo',
 ];
 export type TargetKind = LiquidityKind | 'RANGE' | 'FIXED';
 export type NoteCode = '' | 'few_candles' | 'no_structure' | 'weak_zones' | 'no_zone';
