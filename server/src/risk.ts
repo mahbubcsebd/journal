@@ -60,3 +60,4 @@ export function calculatePositionSize(
     riskMoney: Math.round(riskMoney * 100) / 100,
   };
 }
+

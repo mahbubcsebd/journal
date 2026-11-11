@@ -90,3 +90,4 @@ export function reconcileClosedPositions(
 
   return closed.sort((a, b) => (b.closedAt ?? b.createdAt) - (a.closedAt ?? a.createdAt));
 }
+

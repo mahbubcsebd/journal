@@ -31,3 +31,4 @@ export function captureChartDataUrl(source: HTMLCanvasElement): string | null {
   const jpeg = canvas.toDataURL("image/jpeg", 0.82);
   return jpeg.startsWith("data:image/jpeg") ? jpeg : null;
 }
+

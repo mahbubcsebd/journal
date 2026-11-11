@@ -31,3 +31,4 @@ export function useSymbolInfo(symbol: string): SymbolInfo | null {
 
   return cache.get(symbol) ?? (entry?.symbol === symbol ? entry.info : null);
 }
+

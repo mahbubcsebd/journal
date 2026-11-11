@@ -152,3 +152,4 @@ export function analyzeJournal(trades: readonly JournalTrade[], nowSec = Math.fl
     calendarDays: buildCalendar(done, nowSec),
   };
 }
+

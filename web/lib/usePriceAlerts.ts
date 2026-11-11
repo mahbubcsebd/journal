@@ -44,3 +44,4 @@ export function usePriceAlerts() {
 
   return { alerts, reload, create, rearm, remove };
 }
+

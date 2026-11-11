@@ -58,3 +58,4 @@ test('calculatePositionSize enforces volumeMin, volumeMax and custom volumeStep'
   const bad = calculatePositionSize('XAUUSD', 2650, 2650, 10_000, 1, XAU_INFO);
   assert.equal(bad.lots, 0);
 });
+

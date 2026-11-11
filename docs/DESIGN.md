@@ -22,4 +22,4 @@
 - **Side Panel / Brief**: Responsive right column (`brief-scroll`) showing active setup checklist and live bias.
 - **Mobile**: Responsive bottom navigation tab bar.
 - **Time**: clock times are 12-hour (`fmtClock` / `fmtTime` in `web/lib/format.ts`, e.g. "11 Nov, 2:30 pm"); durations go through `fmtDuration` ("18h 44m"), never raw minutes.
-
+- **Reaction zones**: Brief section is a price ladder (resistance above, gold price divider, support below). Rows use `bg-deck` with a 2px Jade (support) or Coral (resistance) left border, a probability bar in the same colour, and `text-mute` for sample size and reach/depth/run. Under 30 past touches the row is dimmed and shows no percentage. The daily-range meter is Gold. A tag reads "Base rate only" or "Adjusted" depending on out-of-sample validation. On the chart each scored zone gets a small `%` chip (`bg-hull`, Jade/Coral outline).

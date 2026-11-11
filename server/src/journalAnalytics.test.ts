@@ -85,3 +85,4 @@ test('analyzeJournal builds a Monday-aligned 12-week calendar heatmap', () => {
   assert.equal(jan14.wins, 1);
   assert.equal(jan14.totalR, 1);
 });
+

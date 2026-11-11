@@ -71,3 +71,4 @@ test('runWalkForward splits 70/30 with zero look-ahead leakage from out-of-sampl
   const shortRun = await runWalkForward(candles.slice(0, MIN_WALK_FORWARD_BARS - 1), 'XAUUSD', 'M15', 2);
   assert.equal(shortRun.report, undefined);
 });
+

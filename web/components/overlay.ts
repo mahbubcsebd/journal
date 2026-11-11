@@ -1,3 +1,6 @@
+import { COLORS, rgba } from "@/lib/format";
+import { SIMPLE_LAYERS, type Layers } from "@/lib/settings";
+import type { Analysis, ReactionBrief } from "@/lib/types";
 import type {
   IChartApiBase,
   IPrimitivePaneRenderer,
@@ -10,12 +13,11 @@ import type {
   Time,
   UTCTimestamp,
 } from "lightweight-charts";
-import { COLORS, rgba } from "@/lib/format";
-import { SIMPLE_LAYERS, type Layers } from "@/lib/settings";
-import type { Analysis } from "@/lib/types";
+import { drawReactionChips } from "./overlayReaction";
 
 export interface OverlayData {
   analysis: Analysis | null;
+  reaction?: ReactionBrief | null;
   layers: Layers;
   minScore: number;
   firstTime: number;
@@ -36,8 +38,14 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
   private series: ISeriesApi<SeriesType, Time> | null = null;
   private requestUpdate: (() => void) | null = null;
-  private data: OverlayData = { analysis: null, layers: SIMPLE_LAYERS, minScore: 0, firstTime: 0, selectedId: null };
-  private views: IPrimitivePaneView[] = [this.view("bottom"), this.view("top")];
+  private data: OverlayData = {
+    analysis: null,
+    layers: SIMPLE_LAYERS,
+    minScore: 0,
+    firstTime: 0,
+    selectedId: null,
+  };
+  private views: IPrimitivePaneView[] = [this.view('bottom'), this.view('top')];
 
   attached(p: SeriesAttachedParameter<Time>) {
     this.chart = p.chart;
@@ -64,7 +72,7 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
     const renderer: IPrimitivePaneRenderer = {
       draw: (target) =>
         target.useMediaCoordinateSpace(({ context, mediaSize }) => {
-          if (z === "bottom") this.drawZones(context, mediaSize.width);
+          if (z === 'bottom') this.drawZones(context, mediaSize.width);
           else this.drawLines(context, mediaSize.width);
         }),
     };
@@ -87,7 +95,7 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
     if (!a) return;
     ctx.save();
     ctx.font = FONT;
-    ctx.textBaseline = "middle";
+    ctx.textBaseline = 'middle';
 
     if (layers.sessions) {
       for (const s of a.sessions) {
@@ -95,7 +103,8 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         const x2 = this.x(s.end);
         const y1 = this.y(s.high);
         const y2 = this.y(s.low);
-        if (x1 === null || x2 === null || y1 === null || y2 === null || x2 < 0) continue;
+        if (x1 === null || x2 === null || y1 === null || y2 === null || x2 < 0)
+          continue;
         ctx.fillStyle = rgba(COLORS.ink, 0.035);
         ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
         ctx.strokeStyle = rgba(COLORS.mute, 0.5);
@@ -103,10 +112,10 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1, y2 - y1);
         ctx.setLineDash([]);
         ctx.fillStyle = COLORS.mute;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "bottom";
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
         ctx.fillText(SESSION_LABEL[s.name], Math.max(4, x1 + 2), y1 - 2);
-        ctx.textBaseline = "middle";
+        ctx.textBaseline = 'middle';
       }
     }
 
@@ -131,8 +140,8 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.fillStyle = rgba(COLORS.ink, 0.07);
         ctx.fillRect(x1, y1, width - x1, y2 - y1);
         ctx.fillStyle = COLORS.mute;
-        ctx.textAlign = "right";
-        ctx.fillText("OTE 62–79%", width - LABEL_INSET, (y1 + y2) / 2);
+        ctx.textAlign = 'right';
+        ctx.fillText('OTE 62–79%', width - LABEL_INSET, (y1 + y2) / 2);
       }
     }
 
@@ -142,7 +151,7 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         const y1 = this.y(f.top);
         const y2 = this.y(f.bottom);
         if (x1 === null || y1 === null || y2 === null) continue;
-        const color = f.dir === "bull" ? COLORS.jade : COLORS.coral;
+        const color = f.dir === 'bull' ? COLORS.jade : COLORS.coral;
         ctx.fillStyle = rgba(color, 0.08);
         ctx.fillRect(x1, y1, width - x1, y2 - y1);
         ctx.strokeStyle = rgba(color, 0.45);
@@ -152,8 +161,8 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.setLineDash([]);
         if (y2 - y1 >= 11 && x1 > 0) {
           ctx.fillStyle = rgba(color, 0.9);
-          ctx.textAlign = "left";
-          ctx.fillText("FVG", x1 + 5, (y1 + y2) / 2);
+          ctx.textAlign = 'left';
+          ctx.fillText('FVG', x1 + 5, (y1 + y2) / 2);
         }
       }
     }
@@ -164,7 +173,7 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         const y1 = this.y(b.top);
         const y2 = this.y(b.bottom);
         if (x1 === null || y1 === null || y2 === null) continue;
-        const color = b.dir === "bull" ? COLORS.jade : COLORS.coral;
+        const color = b.dir === 'bull' ? COLORS.jade : COLORS.coral;
         ctx.fillStyle = rgba(color, 0.07);
         ctx.fillRect(x1, y1, width - x1, y2 - y1);
         ctx.strokeStyle = rgba(color, 0.7);
@@ -172,8 +181,12 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.strokeRect(x1 + 0.5, y1 + 0.5, width - x1 + 4, y2 - y1);
         ctx.setLineDash([]);
         ctx.fillStyle = color;
-        ctx.textAlign = "left";
-        ctx.fillText("Breaker", Math.max(4, x1 + 5), y2 - y1 >= 13 ? (y1 + y2) / 2 : y1 - 8);
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          'Breaker',
+          Math.max(4, x1 + 5),
+          y2 - y1 >= 13 ? (y1 + y2) / 2 : y1 - 8,
+        );
       }
     }
 
@@ -181,14 +194,19 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
       for (const ob of a.orderBlocks) {
         if (ob.score < minScore && ob.id !== selectedId) continue;
         const x1 = this.x(ob.time);
-        const xEnd = ob.mitigated && ob.mitigatedTime ? this.x(ob.mitigatedTime) : width;
+        const xEnd =
+          ob.mitigated && ob.mitigatedTime ? this.x(ob.mitigatedTime) : width;
         const y1 = this.y(ob.top);
         const y2 = this.y(ob.bottom);
-        if (x1 === null || xEnd === null || y1 === null || y2 === null) continue;
-        const color = ob.dir === "bull" ? COLORS.jade : COLORS.coral;
+        if (x1 === null || xEnd === null || y1 === null || y2 === null)
+          continue;
+        const color = ob.dir === 'bull' ? COLORS.jade : COLORS.coral;
         const isSetup = a.setup?.obId === ob.id;
         const isSelected = ob.id === selectedId;
-        ctx.fillStyle = rgba(color, ob.mitigated ? 0.07 : isSetup || isSelected ? 0.26 : 0.16);
+        ctx.fillStyle = rgba(
+          color,
+          ob.mitigated ? 0.07 : isSetup || isSelected ? 0.26 : 0.16,
+        );
         ctx.fillRect(x1, y1, xEnd - x1, y2 - y1);
         if (isSelected) {
           ctx.strokeStyle = COLORS.ink;
@@ -202,10 +220,14 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
             ctx.strokeRect(x1 + 0.5, y1 + 0.5, width - x1 + 4, y2 - y1);
           }
           ctx.fillStyle = color;
-          ctx.textAlign = "right";
+          ctx.textAlign = 'right';
           // Sit the label just outside the zone when the zone is too thin to hold it.
           const inside = y2 - y1 >= 13;
-          ctx.fillText(`OB ${ob.score}/5`, width - LABEL_INSET, inside ? (y1 + y2) / 2 : ob.dir === "bull" ? y2 + 8 : y1 - 8);
+          ctx.fillText(
+            `OB ${ob.score}/5`,
+            width - LABEL_INSET,
+            inside ? (y1 + y2) / 2 : ob.dir === 'bull' ? y2 + 8 : y1 - 8,
+          );
         }
       }
     }
@@ -221,11 +243,11 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
 
     if (layers.levels) {
       for (const l of a.levels) {
-        const x1 = l.kind === "ROUND" ? 0 : this.x(l.fromTime);
+        const x1 = l.kind === 'ROUND' ? 0 : this.x(l.fromTime);
         const y = this.y(l.price);
         if (x1 === null || y === null) continue;
-        ctx.strokeStyle = rgba(COLORS.mute, l.kind === "ROUND" ? 0.35 : 0.7);
-        ctx.setLineDash(l.kind === "ROUND" ? [1, 5] : [8, 4]);
+        ctx.strokeStyle = rgba(COLORS.mute, l.kind === 'ROUND' ? 0.35 : 0.7);
+        ctx.setLineDash(l.kind === 'ROUND' ? [1, 5] : [8, 4]);
         ctx.beginPath();
         ctx.moveTo(Math.max(0, x1), y + 0.5);
         ctx.lineTo(width, y + 0.5);
@@ -233,8 +255,8 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.setLineDash([]);
         if (LEVEL_LABEL[l.kind]) {
           ctx.fillStyle = COLORS.mute;
-          ctx.textAlign = "left";
-          ctx.textBaseline = "bottom";
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
           ctx.fillText(LEVEL_LABEL[l.kind], Math.max(6, x1 + 6), y - 2);
         }
       }
@@ -252,11 +274,11 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = COLORS.mute;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "bottom";
-        ctx.fillText("Premium", Math.max(6, x1 + 6), ye - 3);
-        ctx.textBaseline = "top";
-        ctx.fillText("Discount", Math.max(6, x1 + 6), ye + 4);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Premium', Math.max(6, x1 + 6), ye - 3);
+        ctx.textBaseline = 'top';
+        ctx.fillText('Discount', Math.max(6, x1 + 6), ye + 4);
       }
     }
 
@@ -266,18 +288,18 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         const x2 = this.x(e.time);
         const y = this.y(e.price);
         if (x1 === null || x2 === null || y === null || x2 < 0) continue;
-        const color = e.dir === "bull" ? COLORS.jade : COLORS.coral;
+        const color = e.dir === 'bull' ? COLORS.jade : COLORS.coral;
         ctx.strokeStyle = color;
-        ctx.setLineDash(e.type === "CHoCH" ? [4, 3] : []);
+        ctx.setLineDash(e.type === 'CHoCH' ? [4, 3] : []);
         ctx.beginPath();
         ctx.moveTo(x1, y + 0.5);
         ctx.lineTo(x2, y + 0.5);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = color;
-        ctx.textAlign = "center";
-        ctx.textBaseline = e.dir === "bull" ? "bottom" : "top";
-        ctx.fillText(e.type, (x1 + x2) / 2, e.dir === "bull" ? y - 2 : y + 3);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = e.dir === 'bull' ? 'bottom' : 'top';
+        ctx.fillText(e.type, (x1 + x2) / 2, e.dir === 'bull' ? y - 2 : y + 3);
       }
     }
 
@@ -286,8 +308,18 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
       const x1 = this.x(a.asia.end);
       const swept = a.judas?.side;
       const sides = [
-        { price: a.asia.high, label: "Asia high", isSwept: swept === "high", above: true },
-        { price: a.asia.low, label: "Asia low", isSwept: swept === "low", above: false },
+        {
+          price: a.asia.high,
+          label: 'Asia high',
+          isSwept: swept === 'high',
+          above: true,
+        },
+        {
+          price: a.asia.low,
+          label: 'Asia low',
+          isSwept: swept === 'low',
+          above: false,
+        },
       ];
       for (const side of sides) {
         const y = this.y(side.price);
@@ -300,9 +332,13 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = rgba(COLORS.gold, side.isSwept ? 0.6 : 1);
-        ctx.textAlign = "left";
-        ctx.textBaseline = side.above ? "bottom" : "top";
-        ctx.fillText(side.isSwept ? `${side.label} · swept` : side.label, Math.max(6, x1 + 6), side.above ? y - 2 : y + 3);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = side.above ? 'bottom' : 'top';
+        ctx.fillText(
+          side.isSwept ? `${side.label} · swept` : side.label,
+          Math.max(6, x1 + 6),
+          side.above ? y - 2 : y + 3,
+        );
       }
     }
 
@@ -319,11 +355,20 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.stroke();
         ctx.setLineDash([]);
         if (l.swept) continue;
-        const label = l.kind === "SWING" ? (l.side === "buy" ? "BSL" : "SSL") : LIQUIDITY_LABEL[l.kind];
+        const label =
+          l.kind === 'SWING'
+            ? l.side === 'buy'
+              ? 'BSL'
+              : 'SSL'
+            : LIQUIDITY_LABEL[l.kind];
         ctx.fillStyle = COLORS.gold;
-        ctx.textAlign = "right";
-        ctx.textBaseline = l.side === "buy" ? "bottom" : "top";
-        ctx.fillText(label, width - LABEL_INSET, l.side === "buy" ? y - 2 : y + 3);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = l.side === 'buy' ? 'bottom' : 'top';
+        ctx.fillText(
+          label,
+          width - LABEL_INSET,
+          l.side === 'buy' ? y - 2 : y + 3,
+        );
       }
       for (const idm of a.inducements ?? []) {
         const x1 = this.x(idm.fromTime);
@@ -344,5 +389,6 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
       }
     }
     ctx.restore();
+    drawReactionChips(ctx, width, this.data.reaction, (p) => this.y(p));
   }
 }

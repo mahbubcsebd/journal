@@ -19,7 +19,7 @@ import {
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { COLORS, fmtClock, rgba } from "@/lib/format";
 import type { Layers } from "@/lib/settings";
-import type { Analysis, Candle, OpenPosition, PriceAlert } from "@/lib/types";
+import type { Analysis, Candle, OpenPosition, PriceAlert, ReactionBrief } from "@/lib/types";
 import { matchesSymbol } from "@/lib/useAccount";
 import { SmcOverlay } from "./overlay";
 
@@ -34,6 +34,7 @@ interface Props {
   ref: Ref<ChartHandle>;
   symbol: string;
   analysis: Analysis | null;
+  reaction?: ReactionBrief | null;
   layers: Layers;
   minScore: number;
   selectedId: string | null;
@@ -45,7 +46,7 @@ interface Props {
 
 const toBar = (c: Candle) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close });
 
-export default function Chart({ ref, symbol, analysis, layers, minScore, selectedId, localTime, positions, alerts, onSelect }: Props) {
+export default function Chart({ ref, symbol, analysis, reaction, layers, minScore, selectedId, localTime, positions, alerts, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -186,7 +187,7 @@ export default function Chart({ ref, symbol, analysis, layers, minScore, selecte
   useEffect(() => {
     const s = series.current;
     if (!s || !overlay.current || !markers.current) return;
-    overlay.current.set({ analysis, layers, minScore, firstTime: firstTime.current, selectedId });
+    overlay.current.set({ analysis, reaction: reaction ?? null, layers, minScore, firstTime: firstTime.current, selectedId });
     chart.current?.priceScale("right").applyOptions({ autoScale: true });
 
     const marks: SeriesMarker<Time>[] = [];
@@ -242,7 +243,7 @@ export default function Chart({ ref, symbol, analysis, layers, minScore, selecte
       add(setup.stop, "Stop", COLORS.coral);
       add(setup.target, "Target", COLORS.jade);
     }
-  }, [analysis, layers, minScore, selectedId]);
+  }, [analysis, reaction, layers, minScore, selectedId]);
 
   useEffect(() => {
     const s = series.current;

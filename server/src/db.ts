@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { BacktestResult, Candle, CheckWeights, Dir, Emotion, Grade, JournalTrade, TF, TradeStatus } from './types.js';
+import type { BacktestResult, Candle, CheckWeights, Dir, Emotion, Grade, JournalTrade, ReactionModel, TF, TradeStatus } from './types.js';
 
 export function defaultDataDir(): string {
   return process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
@@ -87,6 +87,15 @@ function initSchema(db: DatabaseSync) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_price_alerts_active ON price_alerts(symbol, tf, active);
+
+    CREATE TABLE IF NOT EXISTS reaction_models (
+      symbol TEXT NOT NULL,
+      tf TEXT NOT NULL,
+      last_candle_time INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      model_json TEXT NOT NULL,
+      PRIMARY KEY (symbol, tf)
+    );
 
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       endpoint TEXT PRIMARY KEY,
@@ -299,6 +308,30 @@ export function saveBacktestRun(cacheKey: string, result: BacktestResult, db = g
        )`,
     ).run();
   });
+}
+
+// ---- Reaction zone models --------------------------------------------------
+export function loadReactionModel(symbol: string, tf: TF, db = getDb()): ReactionModel | null {
+  const row = db.prepare('SELECT model_json FROM reaction_models WHERE symbol = ? AND tf = ?').get(symbol, tf) as
+    | { model_json: string }
+    | undefined;
+  if (!row) return null;
+  try {
+    return JSON.parse(row.model_json) as ReactionModel;
+  } catch {
+    return null;
+  }
+}
+
+export function saveReactionModel(model: ReactionModel, db = getDb()): void {
+  db.prepare(
+    `INSERT INTO reaction_models (symbol, tf, last_candle_time, created_at, model_json)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(symbol, tf) DO UPDATE SET
+       last_candle_time = excluded.last_candle_time,
+       created_at = excluded.created_at,
+       model_json = excluded.model_json`,
+  ).run(model.symbol, model.tf, model.to, model.builtAt, JSON.stringify(model));
 }
 
 // ---- Journal trade row mapping ---------------------------------------------

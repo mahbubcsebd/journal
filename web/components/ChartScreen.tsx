@@ -253,6 +253,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
               ref={chart}
               symbol={s.symbol}
               analysis={analysis}
+              reaction={replay ? null : feed.reaction}
               layers={s.layers}
               minScore={s.minScore}
               selectedId={selectedId}
@@ -289,6 +290,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           replay={Boolean(replay)}
           positions={positions}
           riskGuard={riskGuard}
+          reaction={replay ? null : feed.reaction}
           onSelect={setSelectedId}
           onTimeframe={setTf}
           onSave={() => {

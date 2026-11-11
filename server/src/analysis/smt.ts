@@ -139,3 +139,4 @@ export function findSmtDivergence(
   if (bull && bear) return bull.time >= bear.time ? bull : bear;
   return bull ?? bear;
 }
+

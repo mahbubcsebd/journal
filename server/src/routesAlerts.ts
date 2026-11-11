@@ -84,3 +84,4 @@ export function registerAlertRoutes({ app, provider, schemas, pinStream }: Alert
     res.json({ ok: true });
   });
 }
+

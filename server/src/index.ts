@@ -14,6 +14,7 @@ import { riskGuardHandler } from './riskGuard.js';
 import { strengthHandler } from './strength.js';
 import { listActiveAlertPairs } from './priceAlerts.js';
 import { registerAlertRoutes } from './routesAlerts.js';
+import { registerReactionRoutes } from './routesReaction.js';
 import { createProvider } from './providers/index.js';
 import { calculatePositionSize } from './risk.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
@@ -234,6 +235,10 @@ app.delete('/api/journal/:id', async (req, res) => {
 
 // ---- Price/zone alerts & Web Push ------------------------------------------
 registerAlertRoutes({ app, provider, schemas, pinStream: (sym, tf) => pinStream(sym, tf) });
+registerReactionRoutes({ app, provider, hub, schemas });
+
+// ---- Price/zone alerts & Web Push ------------------------------------------
+registerAlertRoutes({ app, provider, schemas, pinStream: (sym, tf) => pinStream(sym, tf) });
 
 // ---- WebSocket -------------------------------------------------------------
 const server = http.createServer(app);
@@ -284,6 +289,7 @@ wss.on('connection', (ws) => {
       candles: stream.candles,
       analysis: stream.analysis,
       bias: stream.bias,
+      reaction: stream.reaction,
     });
   });
 

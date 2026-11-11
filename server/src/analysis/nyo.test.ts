@@ -61,3 +61,4 @@ test('analyze emits NYO level on intraday timeframes and omits it on D1', () => 
   const d1 = analyze(daily, { symbol: 'XAUUSD', tf: 'D1' });
   assert.equal(d1.levels.some((l) => l.kind === 'NYO'), false);
 });
+

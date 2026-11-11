@@ -170,3 +170,4 @@ test('MT5 journal sync is idempotent, keeps manual annotations, and stays delete
     db.close();
   }
 });
+

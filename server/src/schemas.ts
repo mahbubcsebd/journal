@@ -56,6 +56,11 @@ export function makeServerSchemas(symbols: readonly string[]) {
     until: optionalPositiveNumber,
   });
 
+  const reactionQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+    tf: tfSchema.default('M15'),
+  });
+
   const backtestQuery = z.strictObject({
     symbol: symbolSchema.default(defaultSymbol),
     tf: tfSchema.default('M15'),
@@ -170,6 +175,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     positionSizeQuery,
     riskGuardQuery: riskGuardQuerySchema,
     analysisQuery,
+    reactionQuery,
     backtestQuery,
     scanQuery,
     tradeIdParams,

@@ -37,3 +37,4 @@ export function useAccount(enabled: boolean, pollMs = 3000): AccountSnapshot | n
 
   return enabled ? snapshot : null;
 }
+

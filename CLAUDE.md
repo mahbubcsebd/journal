@@ -18,6 +18,7 @@ Smart Money Concepts (SMC) & ICT trading analysis engine and dashboard for Gold/
 
 ## Structure
 - `server/` — Node.js analysis engine, backtester, journal storage, REST + WebSocket
+  - `server/src/reaction/` — zone-reaction study (spec: `docs/REACTION_ZONES.md`)
 - `web/` — Next.js dashboard, TradingView lightweight-charts, multilingual UI (EN/BN)
 - `bridge/` — Python MetaTrader 5 bridge script for real candle streaming
 

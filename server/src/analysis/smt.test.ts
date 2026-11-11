@@ -97,3 +97,4 @@ test('findSmtDivergence returns null when correlated swings confirm each other',
   }
   assert.equal(findSmtDivergence(series(h1, l1), series(h2, l2), { peer: 'GBPUSD', inverse: false }, M15), null);
 });
+

@@ -3,9 +3,11 @@ import { notify } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { smtPeerFor } from './analysis/smt.js';
 import { loadCandles, loadCheckWeights, mergeCandles, saveCandles } from './db.js';
+import { buildBrief } from './reaction/live.js';
+import { cachedReactionModel, ensureReactionModel, isStale, type ReactionInputs } from './reaction/service.js';
 import { checkAndDispatchAlerts } from './priceAlerts.js';
 import type { Provider } from './providers/index.js';
-import type { Analysis, Bias, Candle, ServerMessage, TF, Trend } from './types.js';
+import type { Analysis, Bias, Candle, ReactionBrief, ServerMessage, TF, Trend } from './types.js';
 import { HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
 
 export const HISTORY = Number(process.env.HISTORY ?? 3000);
@@ -21,6 +23,16 @@ export async function syncCandles(
   const fresh = await provider.getCandles(symbol, tf, limit);
   if (fresh.length > 1) saveCandles(symbol, tf, fresh.slice(0, -1));
   return mergeCandles(cached, fresh, limit);
+}
+
+/** Closed candles for a market and its higher timeframe, the inputs of the zone-reaction study. */
+export async function loadReactionInputs(provider: Provider, symbol: string, tf: TF): Promise<ReactionInputs> {
+  const htf = HTF[tf];
+  const [own, higher] = await Promise.all([
+    syncCandles(provider, symbol, tf, HISTORY),
+    htf ? syncCandles(provider, symbol, htf, HISTORY) : Promise.resolve(undefined),
+  ]);
+  return { candles: own.slice(0, -1), htfCandles: higher?.slice(0, -1) };
 }
 
 export class MarketHub {
@@ -106,6 +118,9 @@ export class Stream {
   candles: Candle[] = [];
   analysis!: Analysis;
   bias!: Bias;
+  /** zone reaction odds around price; null until the study for this market has been built */
+  reaction: ReactionBrief | null = null;
+  private reactionBuilding = false;
   digits = 2;
   clients = new Set<WebSocket>();
   /** kept alive without clients (Telegram watch list) */
@@ -155,6 +170,27 @@ export class Stream {
       checkWeights: loadCheckWeights(this.symbol, this.tf) ?? undefined,
     });
     notify(prev, this.analysis, this.digits, closed);
+    this.refreshReaction(closed);
+  }
+
+  /** Score zones with the cached model; build or rebuild the model in the background when needed. */
+  private refreshReaction(closed: Candle[]) {
+    const model = cachedReactionModel(this.symbol, this.tf);
+    this.reaction = model ? buildBrief(this.analysis, model, closed) : null;
+    const latest = closed[closed.length - 1]?.time ?? 0;
+    if (model && !isStale(model, latest)) return;
+    if (this.reactionBuilding || closed.length === 0) return;
+    this.reactionBuilding = true;
+    ensureReactionModel(this.symbol, this.tf, latest, () => loadReactionInputs(this.provider, this.symbol, this.tf))
+      .then(() => {
+        this.reactionBuilding = false;
+        this.refreshReaction(this.candles.slice(0, -1));
+        this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias, reaction: this.reaction });
+      })
+      .catch((err: unknown) => {
+        this.reactionBuilding = false;
+        console.warn(`Reaction model ${this.symbol} ${this.tf} failed: ${err instanceof Error ? err.message : String(err)}`);
+      });
   }
 
   private evalAlerts(k: Candle) {
@@ -179,7 +215,7 @@ export class Stream {
     if (this.candles.length > HISTORY + 500) this.candles.splice(0, 500);
     this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
     void this.recompute().then(() => {
-      this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias });
+      this.broadcast({ type: 'analysis', symbol: this.symbol, tf: this.tf, analysis: this.analysis, bias: this.bias, reaction: this.reaction });
       this.evalAlerts(k);
     });
   }

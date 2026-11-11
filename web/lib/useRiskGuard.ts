@@ -65,3 +65,4 @@ export function useRiskGuard({ maxTrades, maxLossR, balance, riskPct, syncKey = 
 
   return status;
 }
+

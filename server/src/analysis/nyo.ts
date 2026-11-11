@@ -33,3 +33,4 @@ export function findNewYorkMidnightOpen(candles: readonly Candle[]): NyoLevel | 
 export function isAlignedWithNyo(dir: Dir, entryPrice: number, nyoPrice: number): boolean {
   return dir === 'bull' ? entryPrice <= nyoPrice : entryPrice >= nyoPrice;
 }
+
