@@ -11,6 +11,7 @@ export default defineConfig({
   },
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
+    actionTimeout: 8_000,
     trace: "on-first-retry",
   },
   projects: [

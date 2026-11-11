@@ -1,6 +1,6 @@
 import type { Express, Response } from 'express';
 import type { z } from 'zod';
-import { explainSetupWithGemini, isExplainConfigured } from './aiExplain.js';
+import { explainSetupWithGemini, formatExplainError, isExplainConfigured } from './aiExplain.js';
 import { analyze } from './analysis/engine.js';
 import { loadCheckWeights } from './db.js';
 import type { Provider } from './providers/index.js';
@@ -87,7 +87,8 @@ export function registerExplainRoutes({ app, provider, hub, schemas }: ExplainRo
 
       res.json(await explainSetupWithGemini({ analysis, digits, lang, bias, reaction }));
     } catch (err) {
-      fail(res, 502, err);
+      fail(res, 502, formatExplainError(err));
     }
   });
 }
+

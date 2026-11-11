@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildExplainPrompt, explainSetupWithGemini, isExplainConfigured } from './aiExplain.js';
+import { buildExplainPrompt, explainSetupWithGemini, formatExplainError, isExplainConfigured } from './aiExplain.js';
 import type { Analysis } from './types.js';
 
 function sampleAnalysis(withSetup: boolean): Analysis {
@@ -145,4 +145,10 @@ test('explainSetupWithGemini returns unconfigured cleanly without API key and ca
     text: '• বুলিশ স্ট্রাকচার এবং H1 একই দিক দেখাচ্ছে।',
     generatedAt: 2000,
   });
+});
+
+test('formatExplainError extracts clean message from JSON SDK errors', () => {
+  const sdkErr = new Error('got status: 429 . {"error":{"code":429,"message":"You exceeded your current quota.\\nPlease retry in 45s."}}');
+  assert.equal(formatExplainError(sdkErr), 'You exceeded your current quota.');
+  assert.equal(formatExplainError(new Error('Network timeout')), 'Network timeout');
 });

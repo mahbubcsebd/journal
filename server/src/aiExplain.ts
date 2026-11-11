@@ -26,7 +26,7 @@ export interface ExplainDeps {
   }) => Promise<string>;
 }
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash';
 
 /** Returns whether a non-empty Gemini API key is configured in env or override. */
 export function isExplainConfigured(apiKey = process.env.GEMINI_API_KEY): boolean {
@@ -41,6 +41,22 @@ export function resolveExplainModel(model = process.env.GEMINI_MODEL): string {
 
 function fmtNum(v: number, digits: number): string {
   return v.toFixed(digits);
+}
+
+/** Extracts a clean readable message when the Gemini SDK embeds raw JSON error payloads. */
+export function formatExplainError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  const start = raw.indexOf('{');
+  if (start >= 0) {
+    try {
+      const parsed = JSON.parse(raw.slice(start)) as { error?: { message?: string } };
+      const msg = parsed?.error?.message?.trim();
+      if (msg) return msg.split('\n')[0];
+    } catch {
+      // Keep raw message when it is not JSON.
+    }
+  }
+  return raw;
 }
 
 function summarizeZone(label: string, z: { side: string; top: number; bottom: number; probability: number | null; n: number } | undefined, digits: number) {
@@ -168,3 +184,4 @@ export async function explainSetupWithGemini(input: ExplainInput, deps: ExplainD
     generatedAt: now(),
   };
 }
+
