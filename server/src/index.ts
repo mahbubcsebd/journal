@@ -6,7 +6,6 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
-import { backtest } from './backtest.js';
 import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { getEconomicNews } from './news.js';
@@ -15,6 +14,7 @@ import { formatZodError, makeServerSchemas } from './schemas.js';
 import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
 import type { ScanRow, ServerMessage, TF } from './types.js';
 import { TIMEFRAMES } from './types.js';
+import { backtestWithWalkForward } from './walkForward.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
 const provider = createProvider();
@@ -78,10 +78,10 @@ app.get('/api/backtest', async (req, res) => {
     const htfCandles = htf ? (await syncCandles(provider, symbol, htf, HISTORY)).slice(0, -1) : undefined;
     const lastLtf = candles[candles.length - 1]?.time ?? 0;
     const lastHtf = htfCandles?.[htfCandles.length - 1]?.time ?? 0;
-    const key = `v3:${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
+    const key = `v4:${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
     let result = getBacktestRun(key);
     if (!result) {
-      result = await backtest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles });
+      result = await backtestWithWalkForward(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles });
       saveBacktestRun(key, result);
     }
     if (result.stats.trades >= 10) saveCheckWeights(symbol, tf, result.weights);

@@ -283,6 +283,22 @@ export interface CalibrationRow {
   weight: number;
 }
 
+export interface WalkForwardSlice {
+  candles: number;
+  from: number;
+  to: number;
+  stats: BacktestStats;
+  byGrade: Record<Grade, BacktestStats>;
+}
+
+export interface WalkForwardReport {
+  splitRatio: number;
+  splitTime: number;
+  tunedWeights: CheckWeights;
+  inSample: WalkForwardSlice;
+  outOfSample: WalkForwardSlice;
+}
+
 export interface BacktestResult {
   symbol: string;
   tf: TF;
@@ -299,6 +315,7 @@ export interface BacktestResult {
   byCheck: Record<CheckKey, CheckBreakdown>;
   calibration: CalibrationRow[];
   weights: CheckWeights;
+  walkForward?: WalkForwardReport;
   trades: BacktestTrade[];
 }
 

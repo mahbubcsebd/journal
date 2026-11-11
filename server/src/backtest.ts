@@ -41,6 +41,8 @@ export interface BacktestOptions {
   config?: Partial<BacktestConfig>;
   htfCandles?: readonly Candle[];
   checkWeights?: Partial<CheckWeights>;
+  /** Start bar index in `candles` (used for walk-forward out-of-sample evaluation). */
+  startIndex?: number;
 }
 
 export interface OpenTradeState {
@@ -293,7 +295,8 @@ export async function backtest(
   let pending: PendingTradeState | null = null;
   let open: OpenTradeState | null = null;
 
-  const start = Math.min(120, Math.max(60, n - 1));
+  const defaultStart = Math.min(120, Math.max(60, n - 1));
+  const start = options.startIndex !== undefined ? Math.max(defaultStart, Math.min(n, options.startIndex)) : defaultStart;
   for (let i = start; i < n; i++) {
     const k = candles[i];
 

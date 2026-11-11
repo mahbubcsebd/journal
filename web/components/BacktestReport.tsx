@@ -9,9 +9,49 @@ import {
   type BacktestResult,
   type BacktestStats,
   type Grade,
+  type WalkForwardSlice,
 } from "@/lib/types";
 import EquityChart from "./EquityChart";
 import { Stat } from "./ui";
+
+function WalkForwardCard({ title, slice, localTime }: { title: string; slice: WalkForwardSlice; localTime: boolean }) {
+  const t = useT();
+  const x = slice.stats;
+  return (
+    <div className="rounded-lg border border-line bg-hull p-3.5">
+      <div className="text-[13px] font-semibold text-ink">{title}</div>
+      <div className="mt-0.5 text-[12px] text-mute">
+        {t("bt.splitRange", { n: slice.candles, from: fmtTime(slice.from, localTime), to: fmtTime(slice.to, localTime) })}
+      </div>
+      <dl className="mt-3 grid grid-cols-3 gap-3 text-[13px] tabular-nums">
+        <div>
+          <dt className="text-mute">{t("bt.trades")}</dt>
+          <dd className="font-semibold">{x.trades}</dd>
+        </div>
+        <div>
+          <dt className="text-mute">{t("bt.winRate")}</dt>
+          <dd className="font-semibold">{x.trades ? `${(x.winRate * 100).toFixed(0)}%` : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-mute">{t("bt.expectancy")}</dt>
+          <dd className={`font-semibold ${x.expectancy >= 0 ? "text-jade" : "text-coral"}`}>{fmtR(x.expectancy)}</dd>
+        </div>
+        <div>
+          <dt className="text-mute">{t("bt.totalR")}</dt>
+          <dd className={`font-semibold ${x.totalR >= 0 ? "text-jade" : "text-coral"}`}>{fmtR(x.totalR)}</dd>
+        </div>
+        <div>
+          <dt className="text-mute">{t("bt.pf")}</dt>
+          <dd className="font-semibold">{x.profitFactor === null ? "—" : x.profitFactor.toFixed(2)}</dd>
+        </div>
+        <div>
+          <dt className="text-mute">{t("bt.maxDd")}</dt>
+          <dd className="font-semibold">{x.maxDrawdownR.toFixed(1)} R</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
 
 function BreakdownTable({
   title,
@@ -168,6 +208,16 @@ export default function BacktestReport({ result, localTime }: { result: Backtest
           </table>
         </div>
       </div>
+
+      {result.walkForward && (
+        <>
+          <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("bt.walkForward")}</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            <WalkForwardCard title={t("bt.inSample")} slice={result.walkForward.inSample} localTime={localTime} />
+            <WalkForwardCard title={t("bt.outOfSample")} slice={result.walkForward.outOfSample} localTime={localTime} />
+          </div>
+        </>
+      )}
 
       <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("bt.lastTrades")}</h2>
       <div className="overflow-x-auto">
