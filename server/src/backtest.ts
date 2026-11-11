@@ -1,3 +1,4 @@
+import { calibrateWeights, regradeByCalibration } from './analysis/calibration.js';
 import { analyze } from './analysis/engine.js';
 import { inSession, SESSIONS } from './analysis/sessions.js';
 import type {
@@ -8,6 +9,7 @@ import type {
   Candle,
   CheckBreakdown,
   CheckKey,
+  CheckWeights,
   Grade,
   SessionKey,
   Setup,
@@ -38,6 +40,7 @@ export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
 export interface BacktestOptions {
   config?: Partial<BacktestConfig>;
   htfCandles?: readonly Candle[];
+  checkWeights?: Partial<CheckWeights>;
 }
 
 export interface OpenTradeState {
@@ -318,7 +321,13 @@ export async function backtest(
 
     if (!open && !pending) {
       const htfTrend = htfTrendAt(k.time + ltfSec);
-      const a = analyze(candles.slice(Math.max(0, i - WINDOW + 1), i + 1), { symbol, tf, htf, htfTrend });
+      const a = analyze(candles.slice(Math.max(0, i - WINDOW + 1), i + 1), {
+        symbol,
+        tf,
+        htf,
+        htfTrend,
+        checkWeights: options.checkWeights,
+      });
       if (a.setup && !a.setup.tapped && !used.has(a.setup.obId)) {
         used.add(a.setup.obId);
         pending = { setup: a.setup, signalTime: k.time, index: i };
@@ -329,6 +338,8 @@ export async function backtest(
   }
 
   const grades: Grade[] = ['A', 'B', 'C'];
+  const byCheck = buildCheckBreakdown(trades);
+  const { weights, rows: calibration } = calibrateWeights(byCheck);
   return {
     symbol,
     tf,
@@ -339,9 +350,12 @@ export async function backtest(
     config,
     stats: summarize(trades, cancelled),
     byGrade: statsByKey(grades, trades, (t) => t.grade),
+    byCalibratedGrade: regradeByCalibration(trades, weights, summarize),
     bySession: statsByKey(SESSION_KEYS, trades, (t) => sessionAt(t.entryTime)),
     byWeekday: statsByKey(WEEKDAY_KEYS, trades, (t) => weekdayAt(t.entryTime)),
-    byCheck: buildCheckBreakdown(trades),
+    byCheck,
+    calibration,
+    weights,
     trades,
   };
 }

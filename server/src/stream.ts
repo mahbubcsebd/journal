@@ -1,7 +1,7 @@
 import { WebSocket } from 'ws';
 import { notify } from './alerts.js';
 import { analyze } from './analysis/engine.js';
-import { loadCandles, mergeCandles, saveCandles } from './db.js';
+import { loadCandles, loadCheckWeights, mergeCandles, saveCandles } from './db.js';
 import type { Provider } from './providers/index.js';
 import type { Analysis, Bias, Candle, ServerMessage, TF, Trend } from './types.js';
 import { HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
@@ -112,6 +112,7 @@ export class Stream {
       tf: this.tf,
       htf,
       htfTrend: htf ? this.bias[htf] : null,
+      checkWeights: loadCheckWeights(this.symbol, this.tf) ?? undefined,
     });
     notify(prev, this.analysis, this.digits, closed);
   }

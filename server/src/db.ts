@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { BacktestResult, Candle, Dir, Emotion, Grade, JournalTrade, TF, TradeStatus } from './types.js';
+import type { BacktestResult, Candle, CheckWeights, Dir, Emotion, Grade, JournalTrade, TF, TradeStatus } from './types.js';
 
 export function defaultDataDir(): string {
   return process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
@@ -53,6 +53,14 @@ function initSchema(db: DatabaseSync) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_backtest_runs_time ON backtest_runs(created_at);
+
+    CREATE TABLE IF NOT EXISTS check_calibration (
+      symbol TEXT NOT NULL,
+      tf TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      weights_json TEXT NOT NULL,
+      PRIMARY KEY (symbol, tf)
+    );
   `);
 }
 
@@ -189,6 +197,29 @@ export function mergeCandles(cached: readonly Candle[], fresh: readonly Candle[]
   for (const c of fresh) byTime.set(c.time, c);
   const merged = [...byTime.values()].sort((a, b) => a.time - b.time);
   return merged.length > limit ? merged.slice(-limit) : merged;
+}
+
+// ---- Checklist weight calibration cache ------------------------------------
+export function loadCheckWeights(symbol: string, tf: TF, db = getDb()): Partial<CheckWeights> | null {
+  const row = db
+    .prepare('SELECT weights_json FROM check_calibration WHERE symbol = ? AND tf = ?')
+    .get(symbol, tf) as { weights_json: string } | undefined;
+  if (!row) return null;
+  try {
+    return JSON.parse(row.weights_json) as CheckWeights;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCheckWeights(symbol: string, tf: TF, weights: CheckWeights, db = getDb()): void {
+  db.prepare(
+    `INSERT INTO check_calibration (symbol, tf, updated_at, weights_json)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(symbol, tf) DO UPDATE SET
+       updated_at = excluded.updated_at,
+       weights_json = excluded.weights_json`,
+  ).run(symbol, tf, Math.floor(Date.now() / 1000), JSON.stringify(weights));
 }
 
 // ---- Backtest runs cache ---------------------------------------------------

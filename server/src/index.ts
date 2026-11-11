@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { backtest } from './backtest.js';
-import { getBacktestRun, saveBacktestRun } from './db.js';
+import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { getEconomicNews } from './news.js';
 import { createProvider } from './providers/index.js';
@@ -60,7 +60,8 @@ app.get('/api/analysis', async (req, res) => {
     }
     const bias = await hub.getBias(symbol);
     const htf = HTF[tf];
-    res.json({ analysis: analyze(all.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null }), bias });
+    const checkWeights = loadCheckWeights(symbol, tf) ?? undefined;
+    res.json({ analysis: analyze(all.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null, checkWeights }), bias });
   } catch (err) {
     fail(res, 502, err);
   }
@@ -77,12 +78,13 @@ app.get('/api/backtest', async (req, res) => {
     const htfCandles = htf ? (await syncCandles(provider, symbol, htf, HISTORY)).slice(0, -1) : undefined;
     const lastLtf = candles[candles.length - 1]?.time ?? 0;
     const lastHtf = htfCandles?.[htfCandles.length - 1]?.time ?? 0;
-    const key = `v2:${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
+    const key = `v3:${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
     let result = getBacktestRun(key);
     if (!result) {
       result = await backtest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles });
       saveBacktestRun(key, result);
     }
+    if (result.stats.trades >= 10) saveCheckWeights(symbol, tf, result.weights);
     res.json(result);
   } catch (err) {
     fail(res, 502, err);
@@ -106,7 +108,8 @@ app.get('/api/scan', async (req, res) => {
       for (const tf of tfs) {
         const candles = await provider.getCandles(symbol, tf, 800);
         const htf = HTF[tf];
-        const a = analyze(candles.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null });
+        const checkWeights = loadCheckWeights(symbol, tf) ?? undefined;
+        const a = analyze(candles.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null, checkWeights });
         const price = candles[candles.length - 1]?.close ?? a.lastClose;
         rows.push({
           symbol,

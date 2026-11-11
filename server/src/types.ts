@@ -269,6 +269,20 @@ export interface CheckBreakdown {
   failed: BacktestStats;
 }
 
+export type CheckWeights = Record<CheckKey, number>;
+
+export interface CalibrationRow {
+  key: CheckKey;
+  passedTrades: number;
+  passedWinRate: number;
+  passedAvgR: number;
+  failedTrades: number;
+  failedWinRate: number;
+  failedAvgR: number;
+  liftR: number;
+  weight: number;
+}
+
 export interface BacktestResult {
   symbol: string;
   tf: TF;
@@ -279,9 +293,12 @@ export interface BacktestResult {
   config?: BacktestConfig;
   stats: BacktestStats;
   byGrade: Record<Grade, BacktestStats>;
+  byCalibratedGrade: Record<Grade, BacktestStats>;
   bySession: Record<SessionKey, BacktestStats>;
   byWeekday: Record<WeekdayKey, BacktestStats>;
   byCheck: Record<CheckKey, CheckBreakdown>;
+  calibration: CalibrationRow[];
+  weights: CheckWeights;
   trades: BacktestTrade[];
 }
 

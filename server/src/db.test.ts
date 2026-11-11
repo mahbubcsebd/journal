@@ -3,14 +3,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { DEFAULT_CHECK_WEIGHTS } from './analysis/calibration.js';
 import {
   getBacktestRun,
   loadCandles,
+  loadCheckWeights,
   mergeCandles,
   migrateLegacyJournal,
   openDatabase,
   saveBacktestRun,
   saveCandles,
+  saveCheckWeights,
 } from './db.js';
 import type { BacktestResult, BacktestStats, Candle, JournalTrade } from './types.js';
 
@@ -91,6 +94,7 @@ test('saveBacktestRun and getBacktestRun round-trip JSON snapshots', () => {
       to: 900,
       stats: emptyStats(),
       byGrade: { A: emptyStats(), B: emptyStats(), C: emptyStats() },
+      byCalibratedGrade: { A: emptyStats(), B: emptyStats(), C: emptyStats() },
       bySession: { asia: emptyStats(), london: emptyStats(), newyork: emptyStats(), off: emptyStats() },
       byWeekday: {
         mon: emptyStats(),
@@ -112,11 +116,18 @@ test('saveBacktestRun and getBacktestRun round-trip JSON snapshots', () => {
         killzone: { passed: emptyStats(), failed: emptyStats() },
         judas: { passed: emptyStats(), failed: emptyStats() },
       },
+      calibration: [],
+      weights: DEFAULT_CHECK_WEIGHTS,
       trades: [],
     };
     saveBacktestRun('XAUUSD:M15:900', sample, db);
     const loaded = getBacktestRun('XAUUSD:M15:900', db);
     assert.deepEqual(loaded, sample);
+
+    assert.equal(loadCheckWeights('XAUUSD', 'M15', db), null);
+    const tuned = { ...DEFAULT_CHECK_WEIGHTS, sweep: 1.75 };
+    saveCheckWeights('XAUUSD', 'M15', tuned, db);
+    assert.deepEqual(loadCheckWeights('XAUUSD', 'M15', db), tuned);
   } finally {
     db.close();
   }

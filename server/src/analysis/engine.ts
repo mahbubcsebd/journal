@@ -2,6 +2,7 @@ import type {
   Analysis,
   Breaker,
   Candle,
+  CheckWeights,
   DealingRange,
   Dir,
   FVG,
@@ -22,6 +23,7 @@ import type {
 } from '../types.js';
 import { TF_SECONDS } from '../types.js';
 import { findJudas, type AsiaRead } from './judas.js';
+import { scoreChecks } from './calibration.js';
 import { SESSIONS, inSession, isKillzone, openHourUtc, sessionDay, sessionRule } from './sessions.js';
 
 /**
@@ -65,6 +67,7 @@ export interface AnalyzeContext {
   tf: TF;
   htf?: TF | null;
   htfTrend?: Trend | null;
+  checkWeights?: Partial<CheckWeights>;
 }
 
 interface RawSwing {
@@ -680,8 +683,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         // Only on days that have a Judas swing; no swing is not a mark against the setup.
         ...(asiaRead.judas ? [{ key: 'judas' as const, ok: asiaRead.judas.dir === dir }] : []),
       ];
-      const passed = checks.filter((x) => x.ok).length;
-      const ratio = passed / checks.length;
+      const { grade } = scoreChecks(checks, ctx.checkWeights);
       setup = {
         dir,
         obId: ob.id,
@@ -692,7 +694,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         target,
         targetKind,
         rr: Math.abs(target - entry) / risk,
-        grade: ratio >= 0.85 ? 'A' : ratio >= 0.6 ? 'B' : 'C',
+        grade,
         checks,
         tapped: ob.mitigated,
       };
