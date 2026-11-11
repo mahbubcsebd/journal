@@ -7,10 +7,18 @@ import type { Provider } from './index.js';
  * Prices are random — never trade from this mode.
  */
 
+const PUBLIC_SYMBOLS = ['XAUUSD', 'EURUSD', 'GBPUSD'];
+
 const SPECS: Record<string, { base: number; sigma: number; digits: number }> = {
   XAUUSD: { base: 4100, sigma: 0.7, digits: 2 },
   EURUSD: { base: 1.16, sigma: 0.00011, digits: 5 },
   GBPUSD: { base: 1.31, sigma: 0.00014, digits: 5 },
+  DXY: { base: 102.5, sigma: 0.03, digits: 3 },
+  USDJPY: { base: 152.0, sigma: 0.04, digits: 3 },
+  USDCHF: { base: 0.88, sigma: 0.00012, digits: 5 },
+  AUDUSD: { base: 0.66, sigma: 0.00011, digits: 5 },
+  USDCAD: { base: 1.39, sigma: 0.00012, digits: 5 },
+  NZDUSD: { base: 0.6, sigma: 0.00011, digits: 5 },
 };
 
 const HISTORY_MINUTES = 120 * 24 * 60;
@@ -165,7 +173,7 @@ class Sim {
 
 export class MockProvider implements Provider {
   readonly name = 'mock' as const;
-  readonly symbols = Object.keys(SPECS);
+  readonly symbols = PUBLIC_SYMBOLS;
   private sims = new Map<string, Sim>();
 
   constructor() {

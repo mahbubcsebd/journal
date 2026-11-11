@@ -11,14 +11,8 @@ import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { analyzeJournal } from './journalAnalytics.js';
 import { getEconomicNews } from './news.js';
 import { riskGuardHandler } from './riskGuard.js';
-import {
-  createPriceAlert,
-  deletePriceAlert,
-  listActiveAlertPairs,
-  listPriceAlerts,
-  updatePriceAlert,
-} from './priceAlerts.js';
-import { countPushSubscriptions, deletePushSubscription, getVapidConfig, savePushSubscription } from './push.js';
+import { listActiveAlertPairs } from './priceAlerts.js';
+import { registerAlertRoutes } from './routesAlerts.js';
 import { createProvider } from './providers/index.js';
 import { calculatePositionSize } from './risk.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
@@ -98,14 +92,23 @@ app.get('/api/analysis', async (req, res) => {
   if (!q.ok) return fail(res, 400, q.error);
   const { symbol, tf, until } = q.data;
   try {
-    const all = await syncCandles(provider, symbol, tf, HISTORY);
+    const [all, peerCandles] = await Promise.all([
+      syncCandles(provider, symbol, tf, HISTORY),
+      hub.getPeerCandles(symbol, tf, HISTORY),
+    ]);
     if (until !== undefined) {
-      return res.json({ analysis: analyze(all.filter((c) => c.time <= until), { symbol, tf }) });
+      return res.json({
+        analysis: analyze(all.filter((c) => c.time <= until), {
+          symbol,
+          tf,
+          peerCandles: peerCandles?.filter((c) => c.time <= until),
+        }),
+      });
     }
     const bias = await hub.getBias(symbol);
     const htf = HTF[tf];
     const checkWeights = loadCheckWeights(symbol, tf) ?? undefined;
-    res.json({ analysis: analyze(all.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null, checkWeights }), bias });
+    res.json({ analysis: analyze(all.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null, peerCandles, checkWeights }), bias });
   } catch (err) {
     fail(res, 502, err);
   }
@@ -117,15 +120,21 @@ app.get('/api/backtest', async (req, res) => {
   const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false } = q.data;
   const config = { spread, commissionR, partialTp, breakEven };
   try {
-    const candles = (await syncCandles(provider, symbol, tf, HISTORY)).slice(0, -1);
     const htf = HTF[tf];
-    const htfCandles = htf ? (await syncCandles(provider, symbol, htf, HISTORY)).slice(0, -1) : undefined;
+    const [rawCandles, rawHtf, peerCandles] = await Promise.all([
+      syncCandles(provider, symbol, tf, HISTORY),
+      htf ? syncCandles(provider, symbol, htf, HISTORY) : Promise.resolve(undefined),
+      hub.getPeerCandles(symbol, tf, HISTORY),
+    ]);
+    const candles = rawCandles.slice(0, -1);
+    const htfCandles = rawHtf?.slice(0, -1);
     const lastLtf = candles[candles.length - 1]?.time ?? 0;
     const lastHtf = htfCandles?.[htfCandles.length - 1]?.time ?? 0;
-    const key = `v4:${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
+    const lastPeer = peerCandles?.[peerCandles.length - 1]?.time ?? 0;
+    const key = `v5:${symbol}:${tf}:${lastLtf}:${lastHtf}:${lastPeer}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
     let result = getBacktestRun(key);
     if (!result) {
-      result = await backtestWithWalkForward(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles });
+      result = await backtestWithWalkForward(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles, peerCandles });
       saveBacktestRun(key, result);
     }
     if (result.stats.trades >= 10) saveCheckWeights(symbol, tf, result.weights);
@@ -222,66 +231,7 @@ app.delete('/api/journal/:id', async (req, res) => {
 });
 
 // ---- Price/zone alerts & Web Push ------------------------------------------
-app.get('/api/alerts', (_req, res) => {
-  res.json({ alerts: listPriceAlerts() });
-});
-
-app.post('/api/alerts', async (req, res) => {
-  const body = parseInput(schemas.createAlertBody, req.body);
-  if (!body.ok) return fail(res, 400, body.error);
-  try {
-    const digits = await provider.getDigits(body.data.symbol);
-    const alert = createPriceAlert({ ...body.data, digits });
-    pinStream(alert.symbol, alert.tf);
-    res.json({ alert });
-  } catch (err) {
-    fail(res, 400, err);
-  }
-});
-
-app.patch('/api/alerts/:id', (req, res) => {
-  const params = parseInput(schemas.tradeIdParams, req.params);
-  if (!params.ok) return fail(res, 400, params.error);
-  const body = parseInput(schemas.patchAlertBody, req.body);
-  if (!body.ok) return fail(res, 400, body.error);
-  try {
-    const alert = updatePriceAlert(params.data.id, body.data);
-    if (alert.active) pinStream(alert.symbol, alert.tf);
-    res.json({ alert });
-  } catch (err) {
-    fail(res, 404, err);
-  }
-});
-
-app.delete('/api/alerts/:id', (req, res) => {
-  const params = parseInput(schemas.tradeIdParams, req.params);
-  if (!params.ok) return fail(res, 400, params.error);
-  try {
-    deletePriceAlert(params.data.id);
-    res.json({ ok: true });
-  } catch (err) {
-    fail(res, 404, err);
-  }
-});
-
-app.get('/api/push/public-key', (_req, res) => {
-  const { publicKey } = getVapidConfig();
-  res.json({ publicKey, subscribedCount: countPushSubscriptions() });
-});
-
-app.post('/api/push/subscribe', (req, res) => {
-  const body = parseInput(schemas.pushSubscribeBody, req.body);
-  if (!body.ok) return fail(res, 400, body.error);
-  savePushSubscription(body.data);
-  res.json({ ok: true });
-});
-
-app.delete('/api/push/subscribe', (req, res) => {
-  const body = parseInput(schemas.pushUnsubscribeBody, req.body);
-  if (!body.ok) return fail(res, 400, body.error);
-  deletePushSubscription(body.data.endpoint);
-  res.json({ ok: true });
-});
+registerAlertRoutes({ app, provider, schemas, pinStream: (sym, tf) => pinStream(sym, tf) });
 
 // ---- WebSocket -------------------------------------------------------------
 const server = http.createServer(app);

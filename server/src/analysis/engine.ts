@@ -25,6 +25,7 @@ import { TF_SECONDS } from '../types.js';
 import { findInducements, isInducementSweptForOb } from './inducement.js';
 import { findJudas, type AsiaRead } from './judas.js';
 import { findNewYorkMidnightOpen, isAlignedWithNyo, type NyoLevel } from './nyo.js';
+import { findSmtDivergence, smtPeerFor } from './smt.js';
 import { scoreChecks } from './calibration.js';
 import { SESSIONS, inSession, isKillzone, openHourUtc, sessionDay, sessionRule } from './sessions.js';
 
@@ -69,6 +70,7 @@ export interface AnalyzeContext {
   tf: TF;
   htf?: TF | null;
   htfTrend?: Trend | null;
+  peerCandles?: readonly Candle[];
   checkWeights?: Partial<CheckWeights>;
 }
 
@@ -186,6 +188,7 @@ function emptyAnalysis(c: Candle[], ctx: AnalyzeContext, note: NoteCode): Analys
     sessions: [],
     asia: null,
     judas: null,
+    smt: null,
     levels: [],
     setup: null,
     setupNote: note,
@@ -638,6 +641,9 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         : { dir: 'bear', top: range.low + b * span, bottom: range.low + a * span, fromTime: range.fromTime };
   }
 
+  const peerSpec = smtPeerFor(ctx.symbol);
+  const smt = peerSpec && ctx.peerCandles?.length ? findSmtDivergence(c, ctx.peerCandles, peerSpec, TF_SECONDS[ctx.tf], len) : null;
+
   let setup: Setup | null = null;
   let setupNote: NoteCode = '';
   if (trend === 'neutral') {
@@ -691,6 +697,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         ...(asiaRead.judas ? [{ key: 'judas' as const, ok: asiaRead.judas.dir === dir }] : []),
         ...(intraday && nyo ? [{ key: 'nyo' as const, ok: isAlignedWithNyo(dir, entry, nyo.price) }] : []),
         { key: 'inducement' as const, ok: isInducementSweptForOb(inducements, ob.id) },
+        ...(smt ? [{ key: 'smt' as const, ok: smt.dir === dir }] : []),
       ];
       const { grade } = scoreChecks(checks, ctx.checkWeights);
       setup = {
@@ -732,6 +739,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
     sessions: sessions.slice(-9),
     asia: asiaRead.asia,
     judas: asiaRead.judas,
+    smt,
     levels,
     setup,
     setupNote,

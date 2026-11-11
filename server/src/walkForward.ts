@@ -35,16 +35,19 @@ export async function runWalkForward(
   const inSampleCandles = candles.slice(0, splitIndex);
   const splitCloseTime = inSampleCandles[inSampleCandles.length - 1].time + TF_SECONDS[tf];
   const inSampleHtf = filterHtfUpTo(options.htfCandles, HTF[tf], splitCloseTime);
+  const inSamplePeer = filterHtfUpTo(options.peerCandles, tf, splitCloseTime);
 
   const inSample = await backtest(inSampleCandles, symbol, tf, digits, {
     config: options.config,
     htfCandles: inSampleHtf,
+    peerCandles: inSamplePeer,
   });
 
   const tunedWeights = inSample.weights;
   const outOfSample = await backtest(candles, symbol, tf, digits, {
     config: options.config,
     htfCandles: options.htfCandles,
+    peerCandles: options.peerCandles,
     checkWeights: tunedWeights,
     startIndex: splitIndex,
   });

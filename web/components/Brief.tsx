@@ -286,6 +286,21 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
         </Section>
       )}
 
+      {analysis.smt && (
+        <Section title={t("sec.smt")}>
+          <p className={`border-l-2 pl-3 text-[14px] ${analysis.smt.dir === "bull" ? "border-jade" : "border-coral"}`}>
+            {t(analysis.smt.dir === "bull" ? "smt.bull" : "smt.bear", {
+              symbol: analysis.symbol,
+              peer: analysis.smt.peer,
+              p1: fmt(analysis.smt.primaryFrom, digits),
+              p2: fmt(analysis.smt.primaryTo, digits),
+              q1: fmt(analysis.smt.peerFrom, Math.abs(analysis.smt.peerTo) > 20 ? 2 : 5),
+              q2: fmt(analysis.smt.peerTo, Math.abs(analysis.smt.peerTo) > 20 ? 2 : 5),
+            })}
+          </p>
+        </Section>
+      )}
+
       {analysis.asia && (
         <Section title={t("sec.asia")}>
           <dl className="grid grid-cols-2 gap-x-4 tabular-nums">

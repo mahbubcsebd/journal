@@ -40,6 +40,7 @@ export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
 export interface BacktestOptions {
   config?: Partial<BacktestConfig>;
   htfCandles?: readonly Candle[];
+  peerCandles?: readonly Candle[];
   checkWeights?: Partial<CheckWeights>;
   /** Start bar index in `candles` (used for walk-forward out-of-sample evaluation). */
   startIndex?: number;
@@ -286,6 +287,8 @@ export async function backtest(
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
   const htf = options.htfCandles?.length ? HTF[tf] : null;
   const htfTrendAt = createHtfTrendTracker(options.htfCandles, htf, symbol);
+  const peer = options.peerCandles;
+  let peerCursor = 0;
   const ltfSec = TF_SECONDS[tf];
 
   const n = candles.length;
@@ -323,12 +326,14 @@ export async function backtest(
     }
 
     if (!open && !pending) {
+      while (peer && peerCursor < peer.length && peer[peerCursor].time <= k.time) peerCursor++;
       const htfTrend = htfTrendAt(k.time + ltfSec);
       const a = analyze(candles.slice(Math.max(0, i - WINDOW + 1), i + 1), {
         symbol,
         tf,
         htf,
         htfTrend,
+        peerCandles: peer ? peer.slice(Math.max(0, peerCursor - WINDOW), peerCursor) : undefined,
         checkWeights: options.checkWeights,
       });
       if (a.setup && !a.setup.tapped && !used.has(a.setup.obId)) {

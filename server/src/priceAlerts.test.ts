@@ -52,6 +52,7 @@ function makeAnalysis(overrides: Partial<Analysis> = {}): Analysis {
     htfTrend: null,
     asia: null,
     judas: null,
+    smt: null,
     levels: [],
     setup: null,
     setupNote: '',

@@ -157,7 +157,18 @@ export interface OteZone {
   fromTime: number;
 }
 
-export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas' | 'nyo' | 'inducement';
+export interface SmtSignal {
+  dir: Dir;
+  peer: string;
+  inverse: boolean;
+  time: number;
+  primaryFrom: number;
+  primaryTo: number;
+  peerFrom: number;
+  peerTo: number;
+}
+
+export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas' | 'nyo' | 'inducement' | 'smt';
 export const CHECK_KEYS: readonly CheckKey[] = [
   'structure',
   'htf',
@@ -170,6 +181,7 @@ export const CHECK_KEYS: readonly CheckKey[] = [
   'judas',
   'nyo',
   'inducement',
+  'smt',
 ];
 export type TargetKind = LiquidityKind | 'RANGE' | 'FIXED';
 export type NoteCode = '' | 'few_candles' | 'no_structure' | 'weak_zones' | 'no_zone';
@@ -219,6 +231,7 @@ export interface Analysis {
   /** today's finished Asian range (intraday only) */
   asia: SessionBox | null;
   judas: JudasSwing | null;
+  smt: SmtSignal | null;
   levels: KeyLevel[];
   setup: Setup | null;
   /** why there is no setup */

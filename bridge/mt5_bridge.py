@@ -79,23 +79,34 @@ def connect():
         sys.exit(str(exc))
 
 
+SYMBOL_ALIASES = {
+    "DXY": ("DXY", "USDX", "DX", "USDOLLAR"),
+}
+
+
 def resolve(symbol):
     """Map a base name like XAUUSD to the name this account uses (e.g. XAUUSDm)."""
     if symbol in _resolved:
         return _resolved[symbol]
+    candidates = SYMBOL_ALIASES.get(symbol.upper(), (symbol,))
     info = None
     name = None
-    for suffix in SUFFIXES:
-        candidate = symbol + suffix
-        info = mt5.symbol_info(candidate)
+    for base in candidates:
+        for suffix in SUFFIXES:
+            candidate = base + suffix
+            info = mt5.symbol_info(candidate)
+            if info is not None:
+                name = candidate
+                break
         if info is not None:
-            name = candidate
             break
     if info is None:
-        matches = mt5.symbols_get(group=f"*{symbol}*") or []
-        if matches:
-            info = matches[0]
-            name = info.name
+        for base in candidates:
+            matches = mt5.symbols_get(group=f"*{base}*") or []
+            if matches:
+                info = matches[0]
+                name = info.name
+                break
     if info is None:
         raise ValueError(f"Symbol {symbol} was not found in this MT5 account")
     mt5.symbol_select(name, True)

@@ -1,6 +1,7 @@
 import { WebSocket } from 'ws';
 import { notify } from './alerts.js';
 import { analyze } from './analysis/engine.js';
+import { smtPeerFor } from './analysis/smt.js';
 import { loadCandles, loadCheckWeights, mergeCandles, saveCandles } from './db.js';
 import { checkAndDispatchAlerts } from './priceAlerts.js';
 import type { Provider } from './providers/index.js';
@@ -25,8 +26,34 @@ export async function syncCandles(
 export class MarketHub {
   readonly streams = new Map<string, Stream>();
   private readonly trendCache = new Map<string, { trend: Trend; at: number }>();
+  private readonly peerCache = new Map<string, { candles: Candle[]; at: number }>();
+  private readonly peerPending = new Map<string, Promise<Candle[] | undefined>>();
 
   constructor(private readonly provider: Provider) {}
+
+  /** Cached closed candles for SMT correlated peer symbols (DXY, GBPUSD, EURUSD). */
+  async getPeerCandles(symbol: string, tf: TF, limit = 500): Promise<Candle[] | undefined> {
+    const spec = smtPeerFor(symbol);
+    if (!spec) return undefined;
+    const key = `${spec.peer}:${tf}:${limit}`;
+    const ttl = Math.min(60_000, Math.max(15_000, (TF_SECONDS[tf] * 1000) / 4));
+    const hit = this.peerCache.get(key);
+    if (hit && Date.now() - hit.at < ttl) return hit.candles;
+
+    const inflight = this.peerPending.get(key);
+    if (inflight) return inflight;
+
+    const promise = syncCandles(this.provider, spec.peer, tf, limit)
+      .then((all) => {
+        const closed = all.slice(0, -1);
+        this.peerCache.set(key, { candles: closed, at: Date.now() });
+        return closed;
+      })
+      .catch(() => undefined)
+      .finally(() => this.peerPending.delete(key));
+    this.peerPending.set(key, promise);
+    return promise;
+  }
 
   async getTrend(symbol: string, tf: TF): Promise<Trend> {
     const key = `${symbol}:${tf}`;
@@ -52,7 +79,13 @@ export class MarketHub {
     const key = `${symbol}:${tf}`;
     let s = this.streams.get(key);
     if (!s) {
-      s = new Stream(this.provider, (sym) => this.getBias(sym), symbol, tf);
+      s = new Stream(
+        this.provider,
+        (sym) => this.getBias(sym),
+        (sym, timeframe) => this.getPeerCandles(sym, timeframe),
+        symbol,
+        tf,
+      );
       this.streams.set(key, s);
       s.ready.catch(() => this.streams.delete(key));
     }
@@ -87,6 +120,7 @@ export class Stream {
   constructor(
     private readonly provider: Provider,
     private readonly readBias: (symbol: string) => Promise<Bias>,
+    private readonly readPeer: (symbol: string, tf: TF) => Promise<Candle[] | undefined>,
     readonly symbol: string,
     readonly tf: TF,
   ) {
@@ -104,7 +138,11 @@ export class Stream {
 
   /** Structure is read from closed candles only, so marks never repaint. */
   private async recompute() {
-    this.bias = await this.readBias(this.symbol);
+    const [bias, peerCandles] = await Promise.all([
+      this.readBias(this.symbol),
+      this.readPeer(this.symbol, this.tf),
+    ]);
+    this.bias = bias;
     const htf = HTF[this.tf];
     const prev = this.analysis;
     const closed = this.candles.slice(0, -1);
@@ -113,6 +151,7 @@ export class Stream {
       tf: this.tf,
       htf,
       htfTrend: htf ? this.bias[htf] : null,
+      peerCandles,
       checkWeights: loadCheckWeights(this.symbol, this.tf) ?? undefined,
     });
     notify(prev, this.analysis, this.digits, closed);
