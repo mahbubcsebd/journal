@@ -11,3 +11,6 @@ __pycache__
 *.tsbuildinfo
 server/data
 HANDOFF.md
+playwright-report
+test-results
+blob-report
