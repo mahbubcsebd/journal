@@ -22,6 +22,7 @@ import type {
   Trend,
 } from '../types.js';
 import { TF_SECONDS } from '../types.js';
+import { findInducements, isInducementSweptForOb } from './inducement.js';
 import { findJudas, type AsiaRead } from './judas.js';
 import { findNewYorkMidnightOpen, isAlignedWithNyo, type NyoLevel } from './nyo.js';
 import { scoreChecks } from './calibration.js';
@@ -178,6 +179,7 @@ function emptyAnalysis(c: Candle[], ctx: AnalyzeContext, note: NoteCode): Analys
     breakers: [],
     fvgs: [],
     liquidity: [],
+    inducements: [],
     sweeps: [],
     range: null,
     ote: null,
@@ -435,6 +437,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
   const freshObs = validObs.filter((o) => !o.mitigated).slice(0, 10);
   const usedObs = validObs.filter((o) => o.mitigated && o.createdIndex > n - 400).slice(0, 4);
   const outObs = [...freshObs, ...usedObs];
+  const inducements = findInducements(c, outObs);
 
   // ---- Liquidity -----------------------------------------------------------
   const liquidity: LiquidityLevel[] = [];
@@ -687,6 +690,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
         // Only on days that have a Judas swing; no swing is not a mark against the setup.
         ...(asiaRead.judas ? [{ key: 'judas' as const, ok: asiaRead.judas.dir === dir }] : []),
         ...(intraday && nyo ? [{ key: 'nyo' as const, ok: isAlignedWithNyo(dir, entry, nyo.price) }] : []),
+        { key: 'inducement' as const, ok: isInducementSweptForOb(inducements, ob.id) },
       ];
       const { grade } = scoreChecks(checks, ctx.checkWeights);
       setup = {
@@ -721,6 +725,7 @@ export function analyze(c: Candle[], ctx: AnalyzeContext): Analysis {
     breakers: breakers.slice(0, 4),
     fvgs: fvgs.slice(-10),
     liquidity,
+    inducements,
     sweeps: outSweeps.slice(-12),
     range,
     ote,

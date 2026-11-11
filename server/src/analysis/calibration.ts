@@ -16,7 +16,7 @@ const MIN_WEIGHT = 0.25;
 const MAX_WEIGHT = 2.5;
 
 /** New Phase 3 rules remain 0-weighted in default grading until calibrated from backtest contrast. */
-export const EXPERIMENTAL_CHECK_KEYS: ReadonlySet<CheckKey> = new Set(['nyo']);
+export const EXPERIMENTAL_CHECK_KEYS: ReadonlySet<CheckKey> = new Set(['nyo', 'inducement']);
 
 export const DEFAULT_CHECK_WEIGHTS: CheckWeights = Object.fromEntries(
   CHECK_KEYS.map((k) => [k, EXPERIMENTAL_CHECK_KEYS.has(k) ? 0 : 1]),

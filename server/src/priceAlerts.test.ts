@@ -43,6 +43,7 @@ function makeAnalysis(overrides: Partial<Analysis> = {}): Analysis {
     breakers: [],
     fvgs: [],
     liquidity: [],
+    inducements: [],
     sweeps: [],
     range: null,
     ote: null,

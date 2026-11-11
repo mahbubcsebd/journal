@@ -325,6 +325,23 @@ export class SmcOverlay implements ISeriesPrimitive<Time> {
         ctx.textBaseline = l.side === "buy" ? "bottom" : "top";
         ctx.fillText(label, width - LABEL_INSET, l.side === "buy" ? y - 2 : y + 3);
       }
+      for (const idm of a.inducements ?? []) {
+        const x1 = this.x(idm.fromTime);
+        const y = this.y(idm.price);
+        if (x1 === null || y === null) continue;
+        const xEnd = idm.swept && idm.sweptTime ? (this.x(idm.sweptTime) ?? width) : width;
+        ctx.strokeStyle = rgba(COLORS.gold, idm.swept ? 0.45 : 0.85);
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(Math.max(0, x1), y + 0.5);
+        ctx.lineTo(Math.max(x1, xEnd), y + 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgba(COLORS.gold, idm.swept ? 0.65 : 0.95);
+        ctx.textAlign = "left";
+        ctx.textBaseline = idm.dir === "bull" ? "top" : "bottom";
+        ctx.fillText(idm.swept ? "IDM · swept" : "IDM", Math.max(6, x1 + 4), idm.dir === "bull" ? y + 3 : y - 2);
+      }
     }
     ctx.restore();
   }

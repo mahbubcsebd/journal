@@ -98,6 +98,16 @@ export interface LiquidityLevel {
   swept: boolean;
 }
 
+export interface InducementLevel {
+  id: string;
+  obId: string;
+  dir: Dir;
+  price: number;
+  fromTime: number;
+  swept: boolean;
+  sweptTime?: number;
+}
+
 export interface Sweep {
   time: number;
   price: number;
@@ -147,7 +157,7 @@ export interface OteZone {
   fromTime: number;
 }
 
-export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas' | 'nyo';
+export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas' | 'nyo' | 'inducement';
 export const CHECK_KEYS: readonly CheckKey[] = [
   'structure',
   'htf',
@@ -159,6 +169,7 @@ export const CHECK_KEYS: readonly CheckKey[] = [
   'killzone',
   'judas',
   'nyo',
+  'inducement',
 ];
 export type TargetKind = LiquidityKind | 'RANGE' | 'FIXED';
 export type NoteCode = '' | 'few_candles' | 'no_structure' | 'weak_zones' | 'no_zone';
@@ -200,6 +211,7 @@ export interface Analysis {
   breakers: Breaker[];
   fvgs: FVG[];
   liquidity: LiquidityLevel[];
+  inducements: InducementLevel[];
   sweeps: Sweep[];
   range: DealingRange | null;
   ote: OteZone | null;
