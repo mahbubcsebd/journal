@@ -14,6 +14,20 @@ const optionalPositiveNumber = z
   .refine((n) => Number.isFinite(n) && n > 0, { message: 'Must be a positive number' })
   .optional();
 
+const optionalNonNegative = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .transform((v) => Number(v))
+    .refine((n) => Number.isFinite(n) && n >= 0 && n <= max, { message: `Must be between 0 and ${max}` })
+    .optional();
+
+const optionalBool = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1')
+  .optional();
+
 /** Build strict request schemas bound to the active provider's symbol list. */
 export function makeServerSchemas(symbols: readonly string[]) {
   const defaultSymbol = symbols[0] ?? 'XAUUSD';
@@ -36,6 +50,10 @@ export function makeServerSchemas(symbols: readonly string[]) {
   const backtestQuery = z.strictObject({
     symbol: symbolSchema.default(defaultSymbol),
     tf: tfSchema.default('M15'),
+    spread: optionalNonNegative(1000),
+    commissionR: optionalNonNegative(2),
+    partialTp: optionalBool,
+    breakEven: optionalBool,
   });
 
   const scanQuery = z.strictObject({

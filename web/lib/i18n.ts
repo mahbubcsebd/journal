@@ -244,6 +244,10 @@ const en: Record<string, string> = {
   "bt.lede": "Runs the same setup rules over past candles, one candle at a time, and shows how those trades would have ended.",
   "bt.run": "Run backtest",
   "bt.running": "Running…",
+  "bt.spread": "Spread (price)",
+  "bt.commission": "Commission (R)",
+  "bt.partialTp": "Partial TP (50% @ 1R)",
+  "bt.breakEven": "Move stop to BE @ 1R",
   "bt.period": "{symbol} {tf}, {n} candles, {from} to {to}",
   "bt.noTrades": "No setup filled in this period. Try a lower timeframe.",
   "bt.trades": "Trades",
@@ -263,7 +267,7 @@ const en: Record<string, string> = {
   "bt.result": "Result",
   "bt.howTitle": "How to read this",
   "bt.how":
-    "Entry is a limit order at the zone edge. If the stop and the target fall inside the same candle, it counts as a loss. Spread, slippage and the higher-timeframe check are not included, so real results will be somewhat worse. A few dozen trades is a small sample; treat the numbers as a rough guide. On demo data prices are random, so expect results near break-even or below.",
+    "Entry uses a Bid/Ask limit model with your configured spread, round-trip commission in R, optional 50% partial take-profit at +1R, break-even stop movement, and non-repainting higher-timeframe trend replay. If stop and target fall inside the same candle, it counts as a loss.",
 
   "trade.pending": "Waiting for entry",
   "trade.open": "Open",
@@ -605,6 +609,10 @@ const bn: Record<string, string> = {
   "bt.lede": "একই সেটআপের নিয়ম পুরোনো ক্যান্ডেলে একটা একটা করে চালায় এবং দেখায় ওই ট্রেডগুলোর ফল কী হতো।",
   "bt.run": "ব্যাকটেস্ট চালান",
   "bt.running": "চলছে…",
+  "bt.spread": "স্প্রেড (দাম)",
+  "bt.commission": "কমিশন (R)",
+  "bt.partialTp": "আংশিক TP (৫০% @ 1R)",
+  "bt.breakEven": "1R-এ স্টপ BE-তে নিন",
   "bt.period": "{symbol} {tf}, {n}টি ক্যান্ডেল, {from} থেকে {to}",
   "bt.noTrades": "এই সময়ে কোনো সেটআপে এন্ট্রি হয়নি। ছোট টাইমফ্রেম চেষ্টা করুন।",
   "bt.trades": "ট্রেড",
@@ -624,7 +632,7 @@ const bn: Record<string, string> = {
   "bt.result": "ফল",
   "bt.howTitle": "এটা কীভাবে পড়বেন",
   "bt.how":
-    "এন্ট্রি হলো জোনের কিনারায় লিমিট অর্ডার। স্টপ আর টার্গেট একই ক্যান্ডেলের ভেতরে পড়লে সেটা লস ধরা হয়। স্প্রেড, স্লিপেজ আর বড় টাইমফ্রেমের শর্ত এখানে ধরা নেই, তাই আসল ফল কিছুটা খারাপ হবে। কয়েক ডজন ট্রেড খুব ছোট নমুনা, সংখ্যাগুলোকে মোটামুটি ধারণা হিসেবে নিন। ডেমো ডেটার দাম এলোমেলো, তাই ফল ব্রেক-ইভেনের কাছাকাছি বা নিচে আসাই স্বাভাবিক।",
+    "এন্ট্রিতে আপনার সেট করা স্প্রেড, R-এ কমিশন, +1R-এ ৫০% আংশিক টার্গেট, ব্রেক-ইভেন স্টপ ও রিয়েল-টাইম বড় টাইমফ্রেম ট্রেন্ড ব্যবহার করা হয়। একই ক্যান্ডেলে স্টপ ও টার্গেট পড়লে সেটি লস হিসেবে ধরা হয়।",
 
   "trade.pending": "এন্ট্রির অপেক্ষায়",
   "trade.open": "চলছে",

@@ -17,6 +17,25 @@ test('query schemas accept valid defaults and reject invalid values', () => {
   assert.equal(okScan.success, true);
   if (okScan.success) assert.deepEqual(okScan.data.tfs, ['M15', 'H1']);
   assert.equal(schemas.scanQuery.safeParse({ tfs: 'M15,W1' }).success, false);
+
+  const okBt = schemas.backtestQuery.safeParse({
+    symbol: 'XAUUSD',
+    tf: 'M15',
+    spread: '0.35',
+    commissionR: '0.05',
+    partialTp: 'true',
+    breakEven: '1',
+  });
+  assert.equal(okBt.success, true);
+  if (okBt.success) {
+    assert.equal(okBt.data.spread, 0.35);
+    assert.equal(okBt.data.commissionR, 0.05);
+    assert.equal(okBt.data.partialTp, true);
+    assert.equal(okBt.data.breakEven, true);
+  }
+  assert.equal(schemas.backtestQuery.safeParse({ spread: '-1' }).success, false);
+  assert.equal(schemas.backtestQuery.safeParse({ commissionR: '3' }).success, false);
+  assert.equal(schemas.backtestQuery.safeParse({ partialTp: 'maybe' }).success, false);
 });
 
 test('journal POST and PATCH schemas enforce trade geometry and reject unknown keys', () => {

@@ -11,6 +11,8 @@ export const TF_SECONDS: Record<TF, number> = {
   D1: 86400,
 };
 
+export const HTF: Record<TF, TF | null> = { M1: 'M15', M5: 'H1', M15: 'H4', H1: 'H4', H4: 'D1', D1: null };
+
 export type Dir = 'bull' | 'bear';
 export type Trend = Dir | 'neutral';
 
@@ -202,6 +204,19 @@ export interface Analysis {
 export type Bias = Record<TF, Trend>;
 
 // ---- Backtest ----------------------------------------------------------------
+export type ExitReason = 'tp' | 'sl' | 'be';
+
+export interface BacktestConfig {
+  /** Bid/Ask spread in price units */
+  spread: number;
+  /** Round-trip commission and slippage in R */
+  commissionR: number;
+  /** Close 50% at +1R when target > 1R */
+  partialTp: boolean;
+  /** Move stop loss to entry after +1R is reached */
+  breakEven: boolean;
+}
+
 export interface BacktestTrade {
   dir: Dir;
   grade: Grade;
@@ -212,8 +227,9 @@ export interface BacktestTrade {
   signalTime: number;
   entryTime: number;
   exitTime: number;
-  /** +rr on a win, -1 on a loss */
+  /** Realized R after partial TP, break-even and costs */
   resultR: number;
+  exitReason?: ExitReason;
 }
 
 export interface BacktestStats {
@@ -236,6 +252,7 @@ export interface BacktestResult {
   candles: number;
   from: number;
   to: number;
+  config?: BacktestConfig;
   stats: BacktestStats;
   byGrade: Record<Grade, BacktestStats>;
   trades: BacktestTrade[];

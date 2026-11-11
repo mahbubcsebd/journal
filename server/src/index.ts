@@ -69,13 +69,18 @@ app.get('/api/analysis', async (req, res) => {
 app.get('/api/backtest', async (req, res) => {
   const q = parseInput(schemas.backtestQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);
-  const { symbol, tf } = q.data;
+  const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false } = q.data;
+  const config = { spread, commissionR, partialTp, breakEven };
   try {
     const candles = (await syncCandles(provider, symbol, tf, HISTORY)).slice(0, -1);
-    const key = `${symbol}:${tf}:${candles[candles.length - 1]?.time}`;
+    const htf = HTF[tf];
+    const htfCandles = htf ? (await syncCandles(provider, symbol, htf, HISTORY)).slice(0, -1) : undefined;
+    const lastLtf = candles[candles.length - 1]?.time ?? 0;
+    const lastHtf = htfCandles?.[htfCandles.length - 1]?.time ?? 0;
+    const key = `${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
     let result = getBacktestRun(key);
     if (!result) {
-      result = await backtest(candles, symbol, tf, await provider.getDigits(symbol));
+      result = await backtest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles });
       saveBacktestRun(key, result);
     }
     res.json(result);

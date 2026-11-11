@@ -4,10 +4,10 @@ import { analyze } from './analysis/engine.js';
 import { loadCandles, mergeCandles, saveCandles } from './db.js';
 import type { Provider } from './providers/index.js';
 import type { Analysis, Bias, Candle, ServerMessage, TF, Trend } from './types.js';
-import { TF_SECONDS, TIMEFRAMES } from './types.js';
+import { HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
 
 export const HISTORY = Number(process.env.HISTORY ?? 3000);
-export const HTF: Record<TF, TF | null> = { M1: 'M15', M5: 'H1', M15: 'H4', H1: 'H4', H4: 'D1', D1: null };
+export { HTF };
 
 export async function syncCandles(
   provider: Provider,
