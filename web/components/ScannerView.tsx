@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui";
 import { api, fmt } from "@/lib/format";
 import { useT } from "@/lib/settings";
-import type { CurrencyStrengthRow, ScanRow, StrengthResponse, TF } from "@/lib/types";
+import type { CurrencyStrengthRow, OpenPosition, ScanRow, StrengthResponse, TF } from "@/lib/types";
+import WatchlistGrid from "./WatchlistGrid";
 
 const TREND_COLOR = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" } as const;
 const STRENGTH_TFS: { value: TF; label: string }[] = [
@@ -14,8 +15,17 @@ const STRENGTH_TFS: { value: TF; label: string }[] = [
   { value: "D1", label: "D1" },
 ];
 
-export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF): void }) {
+export default function ScannerView({
+  symbols = ["XAUUSD", "EURUSD", "GBPUSD"],
+  positions = [],
+  onOpen,
+}: {
+  symbols?: readonly string[];
+  positions?: readonly OpenPosition[];
+  onOpen(symbol: string, tf: TF): void;
+}) {
   const t = useT();
+  const [view, setView] = useState<"list" | "grid">("list");
   const [rows, setRows] = useState<ScanRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [strengthTf, setStrengthTf] = useState<TF>("H1");
@@ -65,9 +75,25 @@ export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF)
 
   return (
     <div className="brief-scroll flex-1 overflow-y-auto px-4 py-6 lg:px-8">
-      <div className="mx-auto max-w-[860px]">
-        <h1 className="text-[28px] font-semibold tracking-tight">{t("scan.title")}</h1>
-        <p className="mt-1 max-w-[60ch] text-mute">{t("scan.lede")}</p>
+      <div className={`mx-auto ${view === "grid" ? "max-w-[1400px]" : "max-w-[860px]"}`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[28px] font-semibold tracking-tight">{t("scan.title")}</h1>
+            <p className="mt-1 max-w-[60ch] text-mute">{t("scan.lede")}</p>
+          </div>
+          <Segmented
+            solid
+            label={t("scan.mode")}
+            value={view}
+            onChange={(v) => {
+              if (v === "list" || v === "grid") setView(v);
+            }}
+            options={[
+              { value: "list", label: t("scan.modeList") },
+              { value: "grid", label: t("scan.modeGrid") },
+            ]}
+          />
+        </div>
 
         <StrengthMeter
           tf={strengthTf}
@@ -76,42 +102,48 @@ export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF)
           error={strengthError}
         />
 
-        {error && <p className="mt-6 text-coral">{error}</p>}
-        {!rows && !error && <p className="mt-6 text-mute">{t("state.loading")}</p>}
+        {view === "grid" ? (
+          <WatchlistGrid symbols={symbols} positions={positions} onOpen={onOpen} />
+        ) : (
+          <>
+            {error && <p className="mt-6 text-coral">{error}</p>}
+            {!rows && !error && <p className="mt-6 text-mute">{t("state.loading")}</p>}
 
-        {sorted && (
-          <ul className="mt-6 divide-y divide-line border-y border-line">
-            {sorted.map((r) => (
-              <li key={`${r.symbol}-${r.tf}`}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(r.symbol, r.tf)}
-                  className="grid w-full grid-cols-[5.5rem_1fr_auto] items-center gap-x-4 px-1 py-3 text-left hover:bg-hull sm:grid-cols-[7rem_5rem_1fr_auto]"
-                >
-                  <span>
-                    <span className="font-semibold">{r.symbol}</span> <span className="text-mute">{r.tf}</span>
-                  </span>
-                  <span className={`hidden text-[13px] font-semibold sm:block ${TREND_COLOR[r.trend]}`}>{t(`trend.${r.trend}`)}</span>
-                  {r.setup ? (
-                    <span className="tabular-nums">
-                      <span className={r.setup.dir === "bull" ? "text-jade" : "text-coral"}>{t(r.setup.dir === "bull" ? "scan.buy" : "scan.sell")}</span>{" "}
-                      {fmt(r.setup.entry, r.digits)}
-                      <span className="ml-2 text-[13px] text-mute">
-                        {r.setup.tapped ? t("scan.reached") : t("blocks.away", { d: fmt(r.setup.distance, r.digits) })}
+            {sorted && (
+              <ul className="mt-6 divide-y divide-line border-y border-line">
+                {sorted.map((r) => (
+                  <li key={`${r.symbol}-${r.tf}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(r.symbol, r.tf)}
+                      className="grid w-full grid-cols-[5.5rem_1fr_auto] items-center gap-x-4 px-1 py-3 text-left hover:bg-hull sm:grid-cols-[7rem_5rem_1fr_auto]"
+                    >
+                      <span>
+                        <span className="font-semibold">{r.symbol}</span> <span className="text-mute">{r.tf}</span>
                       </span>
-                    </span>
-                  ) : (
-                    <span className="text-mute">{t("scan.none")}</span>
-                  )}
-                  <span className="text-right text-[13px] tabular-nums text-mute">
-                    {r.setup ? t("scan.grade", { grade: r.setup.grade, rr: r.setup.rr.toFixed(1) }) : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                      <span className={`hidden text-[13px] font-semibold sm:block ${TREND_COLOR[r.trend]}`}>{t(`trend.${r.trend}`)}</span>
+                      {r.setup ? (
+                        <span className="tabular-nums">
+                          <span className={r.setup.dir === "bull" ? "text-jade" : "text-coral"}>{t(r.setup.dir === "bull" ? "scan.buy" : "scan.sell")}</span>{" "}
+                          {fmt(r.setup.entry, r.digits)}
+                          <span className="ml-2 text-[13px] text-mute">
+                            {r.setup.tapped ? t("scan.reached") : t("blocks.away", { d: fmt(r.setup.distance, r.digits) })}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-mute">{t("scan.none")}</span>
+                      )}
+                      <span className="text-right text-[13px] tabular-nums text-mute">
+                        {r.setup ? t("scan.grade", { grade: r.setup.grade, rr: r.setup.rr.toFixed(1) }) : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-4 text-[13px] text-mute">{t("scan.hint")}</p>
+          </>
         )}
-        <p className="mt-4 text-[13px] text-mute">{t("scan.hint")}</p>
       </div>
     </div>
   );

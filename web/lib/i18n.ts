@@ -353,6 +353,13 @@ const en: Record<string, string> = {
     'Relative 0–100 score across major pairs and gold over the last {n} bars.',
   'scan.strengthEmpty': 'Currency strength unavailable.',
   'scan.strengthTf': 'Strength timeframe',
+  'scan.mode': 'Scanner layout',
+  'scan.modeList': 'Setups',
+  'scan.modeGrid': 'Chart grid',
+  'grid.tf': 'Grid timeframe',
+  'grid.paneTf': 'Pane timeframe',
+  'grid.open': 'Open',
+  'grid.hint': 'Live charts across your watchlist with active overlays, drawings, and open positions.',
 
   'bt.title': 'Backtest',
   'bt.lede':
@@ -971,6 +978,13 @@ const bn: Record<string, string> = {
     'শেষ {n}টি বারের ওপর মেজর পেয়ার ও গোল্ড জুড়ে ০–১০০ তুলনামূলক স্কোর।',
   'scan.strengthEmpty': 'কারেন্সি স্ট্রেংথ ডেটা পাওয়া যায়নি।',
   'scan.strengthTf': 'স্ট্রেংথ টাইমফ্রেম',
+  'scan.mode': 'স্ক্যানার ভিউ',
+  'scan.modeList': 'সেটআপ তালিকা',
+  'scan.modeGrid': 'চার্ট গ্রিড',
+  'grid.tf': 'গ্রিড টাইমফ্রেম',
+  'grid.paneTf': 'চার্ট টাইমফ্রেম',
+  'grid.open': 'খুলুন',
+  'grid.hint': 'ওয়াচলিস্টের সব মার্কেটের লাইভ চার্ট, ওভারলে, ড্রইং ও চলমান পজিশন।',
 
   'bt.title': 'ব্যাকটেস্ট',
   'bt.lede':

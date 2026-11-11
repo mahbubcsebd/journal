@@ -231,7 +231,7 @@ function Shell() {
       )}
 
       <ChartScreen active={tab === "chart"} feed={feed} positions={account?.positions ?? []} alerts={alerts} riskGuard={riskGuard} onHandlers={setFeedHandlers} toast={toast} />
-      {tab === "scanner" && <ScannerView onOpen={openMarket} />}
+      {tab === "scanner" && <ScannerView symbols={meta.symbols} positions={account?.positions ?? []} onOpen={openMarket} />}
       {tab === "backtest" && <BacktestView />}
       {tab === "journal" && <JournalView toast={toast} />}
       {tab === "learn" && <LearnView />}
