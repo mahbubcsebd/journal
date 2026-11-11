@@ -1,0 +1,246 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { api, downloadFile, fmt, fmtR, fmtTime } from "@/lib/format";
+import { useSettings, useT } from "@/lib/settings";
+import type { Emotion, JournalTrade, TradeStatus } from "@/lib/types";
+import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
+import { buttonClass, inputClass, Stat } from "./ui";
+
+const STATUS_COLOR: Record<TradeStatus, string> = {
+  pending: "text-gold",
+  open: "text-ink",
+  won: "text-jade",
+  lost: "text-coral",
+  cancelled: "text-mute",
+  closed: "text-mute",
+};
+
+const isDone = (t: JournalTrade) => t.resultR !== undefined;
+
+function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange(t: JournalTrade): void; onDelete(): void }) {
+  const t = useT();
+  const { s } = useSettings();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState(trade.note);
+  const [closeR, setCloseR] = useState("0");
+  const d = trade.digits;
+
+  const patch = async (body: object) => {
+    const r = await api<{ trade: JournalTrade }>(`/api/journal/${trade.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    onChange(r.trade);
+  };
+
+  return (
+    <li className="py-3">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 text-left">
+        <span>
+          <span className="font-semibold">{trade.symbol}</span> <span className="text-mute">{trade.tf}</span>{" "}
+          <span className={trade.dir === "bull" ? "text-jade" : "text-coral"}>{t(trade.dir === "bull" ? "scan.buy" : "scan.sell")}</span>{" "}
+          <span className="tabular-nums">{fmt(trade.entry, d)}</span>
+          <span className="block text-[13px] text-mute">
+            {fmtTime(trade.createdAt, s.localTime)}, {t(`emotion.${trade.emotion}`)}
+            {trade.grade ? `, ${t("bt.grade")} ${trade.grade}` : ""}
+          </span>
+        </span>
+        <span className="text-right">
+          <span className={`block font-semibold ${STATUS_COLOR[trade.status]}`}>{t(`trade.${trade.status}`)}</span>
+          <span className="block text-[13px] tabular-nums text-mute">{isDone(trade) ? fmtR(trade.resultR!) : `${trade.rr.toFixed(1)} R`}</span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-3 rounded-lg bg-hull p-4">
+          <dl className="grid grid-cols-3 gap-3 text-[14px] tabular-nums">
+            <div>
+              <dt className="text-[13px] text-mute">{t("row.entry")}</dt>
+              <dd>{fmt(trade.entry, d)}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-mute">{t("row.stop")}</dt>
+              <dd className="text-coral">{fmt(trade.stop, d)}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-mute">{t("row.target")}</dt>
+              <dd className="text-jade">{fmt(trade.target, d)}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr]">
+            <label className="text-[13px] text-mute">
+              {t("save.emotion")}
+              <select className={`${inputClass} mt-1 text-ink`} value={trade.emotion} onChange={(e) => patch({ emotion: e.target.value as Emotion })}>
+                {EMOTIONS.map((e) => (
+                  <option key={e} value={e}>
+                    {t(`emotion.${e}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-[13px] text-mute">
+              {t("journal.review")}
+              <textarea
+                className={`${inputClass} mt-1 text-ink`}
+                rows={2}
+                value={note}
+                placeholder={t("journal.reviewHint")}
+                onChange={(e) => setNote(e.target.value)}
+                onBlur={() => note !== trade.note && patch({ note })}
+              />
+            </label>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            {trade.status === "pending" && (
+              <button type="button" className={buttonClass} onClick={() => patch({ status: "closed" })}>
+                {t("journal.cancel")}
+              </button>
+            )}
+            {trade.status === "open" && (
+              <>
+                <label className="text-[13px] text-mute">
+                  {t("journal.closeAt")}
+                  <input className={`${inputClass} mt-1 w-24 text-ink`} inputMode="decimal" value={closeR} onChange={(e) => setCloseR(e.target.value)} />
+                </label>
+                <button type="button" className={buttonClass} onClick={() => patch({ status: "closed", resultR: Number(closeR) })}>
+                  {t("journal.closeNow")}
+                </button>
+              </>
+            )}
+            <button type="button" className={`${buttonClass} ml-auto text-coral`} onClick={() => window.confirm(t("journal.deleteAsk")) && onDelete()}>
+              {t("journal.delete")}
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function JournalView({ toast }: { toast(text: string): void }) {
+  const t = useT();
+  const { s } = useSettings();
+  const [trades, setTrades] = useState<JournalTrade[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api<{ trades: JournalTrade[] }>("/api/journal")
+      .then((r) => {
+        setTrades(r.trades);
+        setError(null);
+      })
+      .catch((err) => setError((err as Error).message));
+  }, []);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const done = (trades ?? []).filter(isDone);
+  const wins = done.filter((x) => x.resultR! > 0).length;
+  const totalR = done.reduce((sum, x) => sum + x.resultR!, 0);
+  const weekAgo = Date.now() / 1000 - 7 * 86400;
+  const weekR = done.filter((x) => (x.closedAt ?? x.createdAt) >= weekAgo).reduce((sum, x) => sum + x.resultR!, 0);
+  const usage = todayUsage(trades ?? []);
+  const byEmotion = EMOTIONS.map((e) => {
+    const list = done.filter((x) => x.emotion === e);
+    return { e, n: list.length, r: list.reduce((sum, x) => sum + x.resultR!, 0), wins: list.filter((x) => x.resultR! > 0).length };
+  }).filter((x) => x.n > 0);
+
+  const exportCsv = () => {
+    const head = "created,symbol,timeframe,side,grade,entry,stop,target,planned_rr,status,result_r,emotion,note";
+    const lines = (trades ?? []).map((x) =>
+      [
+        new Date(x.createdAt * 1000).toISOString(),
+        x.symbol,
+        x.tf,
+        x.dir === "bull" ? "buy" : "sell",
+        x.grade ?? "",
+        x.entry,
+        x.stop,
+        x.target,
+        x.rr.toFixed(2),
+        x.status,
+        x.resultR ?? "",
+        x.emotion,
+        `"${x.note.replaceAll('"', '""')}"`,
+      ].join(","),
+    );
+    downloadFile("smc-desk-journal.csv", [head, ...lines].join("\n"), "text/csv");
+  };
+
+  const remove = async (id: string) => {
+    await api(`/api/journal/${id}`, { method: "DELETE" });
+    setTrades((list) => list && list.filter((x) => x.id !== id));
+    toast(t("journal.deleted"));
+  };
+
+  return (
+    <div className="brief-scroll flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+      <div className="mx-auto max-w-[860px]">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[28px] font-semibold tracking-tight">{t("journal.title")}</h1>
+            <p className="mt-1 max-w-[60ch] text-mute">{t("journal.lede")}</p>
+          </div>
+          {trades && trades.length > 0 && (
+            <button type="button" className={buttonClass} onClick={exportCsv}>
+              {t("journal.export")}
+            </button>
+          )}
+        </div>
+
+        {error && <p className="mt-6 text-coral">{error}</p>}
+        {!trades && !error && <p className="mt-6 text-mute">{t("state.loading")}</p>}
+
+        {trades && trades.length === 0 && <p className="mt-8 max-w-[52ch]">{t("journal.empty")}</p>}
+
+        {trades && trades.length > 0 && (
+          <>
+            {(usage.count >= s.maxTrades || usage.lostR >= s.maxLossR) && (
+              <p className="mt-5 rounded-md border border-coral px-3 py-2">
+                {usage.lostR >= s.maxLossR ? t("save.overLoss", { r: fmtR(-usage.lostR), max: s.maxLossR }) : t("save.overTrades", { n: usage.count, max: s.maxTrades })}
+              </p>
+            )}
+
+            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <Stat label={t("journal.finished")} value={String(done.length)} />
+              <Stat label={t("bt.winRate")} value={done.length ? `${((wins / done.length) * 100).toFixed(0)}%` : "—"} />
+              <Stat label={t("bt.totalR")} value={done.length ? fmtR(totalR) : "—"} tone={done.length ? (totalR >= 0 ? "good" : "bad") : undefined} />
+              <Stat label={t("journal.week")} value={fmtR(weekR)} tone={weekR > 0 ? "good" : weekR < 0 ? "bad" : undefined} />
+            </dl>
+
+            {byEmotion.length > 0 && (
+              <>
+                <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("journal.byEmotion")}</h2>
+                <ul className="max-w-[480px] divide-y divide-line border-y border-line tabular-nums">
+                  {byEmotion.map((x) => (
+                    <li key={x.e} className="grid grid-cols-[1fr_auto_5rem] gap-x-4 py-1.5">
+                      <span>{t(`emotion.${x.e}`)}</span>
+                      <span className="text-[13px] text-mute">{t("journal.emotionRow", { n: x.n, wins: x.wins })}</span>
+                      <span className={`text-right font-semibold ${x.r >= 0 ? "text-jade" : "text-coral"}`}>{fmtR(x.r)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            <h2 className="mb-1 mt-8 text-[13px] font-semibold text-mute">{t("journal.trades")}</h2>
+            <ul className="divide-y divide-line border-y border-line">
+              {trades.map((x) => (
+                <TradeRow
+                  key={x.id}
+                  trade={x}
+                  onChange={(next) => setTrades((list) => list && list.map((y) => (y.id === next.id ? next : y)))}
+                  onDelete={() => remove(x.id)}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

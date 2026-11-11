@@ -1,0 +1,169 @@
+"""
+MT5 bridge: serves candles from your MetaTrader 5 terminal (Exness) over local HTTP.
+
+    pip install MetaTrader5
+    python mt5_bridge.py
+
+Keep the MT5 terminal open and logged in on this PC. The bridge only reads
+prices; it cannot place or change trades.
+
+Endpoints
+    GET /health
+    GET /candles?symbol=XAUUSD&tf=M5&count=3000
+"""
+
+import json
+import os
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    sys.exit("MetaTrader5 package is missing. Run: pip install MetaTrader5  (Windows only)")
+
+HOST = os.getenv("BRIDGE_HOST", "127.0.0.1")
+PORT = int(os.getenv("BRIDGE_PORT", "8765"))
+MAX_COUNT = 20000
+
+TIMEFRAMES = {
+    "M1": mt5.TIMEFRAME_M1,
+    "M5": mt5.TIMEFRAME_M5,
+    "M15": mt5.TIMEFRAME_M15,
+    "H1": mt5.TIMEFRAME_H1,
+    "H4": mt5.TIMEFRAME_H4,
+    "D1": mt5.TIMEFRAME_D1,
+}
+
+# Exness adds a suffix that depends on the account type (Standard = "m", Cent = "c" ...).
+SUFFIXES = ["", "m", "c", "z", "r"]
+
+_lock = threading.Lock()
+_resolved = {}
+
+
+def reconnect():
+    """Drop stale IPC state (e.g. after MT5 restarts or PC sleep) and re-initialize."""
+    _resolved.clear()
+    mt5.shutdown()
+    path = os.getenv("MT5_PATH")
+    ok = mt5.initialize(path) if path else mt5.initialize()
+    if not ok:
+        raise RuntimeError(
+            f"Could not connect to MetaTrader 5: {mt5.last_error()}\n"
+            "Open the MT5 terminal, log in to your Exness account, then try again."
+        )
+    account = mt5.account_info()
+    if account is None:
+        raise RuntimeError("MT5 is open but no account is logged in. Log in to Exness inside MT5 first.")
+    print(f"Connected to MT5: account {account.login} on {account.server}")
+    return account
+
+
+def ensure_connected():
+    account = mt5.account_info()
+    if account is None:
+        return reconnect()
+    return account
+
+
+def connect():
+    try:
+        reconnect()
+    except RuntimeError as exc:
+        sys.exit(str(exc))
+
+
+def resolve(symbol):
+    """Map a base name like XAUUSD to the name this account uses (e.g. XAUUSDm)."""
+    if symbol in _resolved:
+        return _resolved[symbol]
+    info = None
+    name = None
+    for suffix in SUFFIXES:
+        candidate = symbol + suffix
+        info = mt5.symbol_info(candidate)
+        if info is not None:
+            name = candidate
+            break
+    if info is None:
+        matches = mt5.symbols_get(group=f"*{symbol}*") or []
+        if matches:
+            info = matches[0]
+            name = info.name
+    if info is None:
+        raise ValueError(f"Symbol {symbol} was not found in this MT5 account")
+    mt5.symbol_select(name, True)
+    _resolved[symbol] = (name, info.digits)
+    return _resolved[symbol]
+
+
+def candles(symbol, tf, count):
+    if tf not in TIMEFRAMES:
+        raise ValueError(f"Unknown timeframe {tf}")
+    count = max(1, min(int(count), MAX_COUNT))
+    ensure_connected()
+    name, digits = resolve(symbol)
+    rates = mt5.copy_rates_from_pos(name, TIMEFRAMES[tf], 0, count)
+    if rates is None:
+        err = mt5.last_error()
+        # Re-initialize IPC once when MT5 restarted or connection dropped (negative error codes like -10001).
+        if err and err[0] < 0:
+            reconnect()
+            name, digits = resolve(symbol)
+            rates = mt5.copy_rates_from_pos(name, TIMEFRAMES[tf], 0, count)
+    if rates is None:
+        raise RuntimeError(f"MT5 returned no data for {name} {tf}: {mt5.last_error()}")
+    return {
+        "symbol": name,
+        "digits": digits,
+        # time is the candle open time in the broker's server time zone
+        "candles": [
+            [int(r["time"]), float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), int(r["tick_volume"])]
+            for r in rates
+        ],
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        try:
+            with _lock:
+                if url.path == "/health":
+                    try:
+                        account = ensure_connected()
+                        self._send(200, {"ok": True, "server": getattr(account, "server", None)})
+                    except Exception as exc:
+                        self._send(200, {"ok": False, "server": None, "error": str(exc)})
+                elif url.path == "/candles":
+                    self._send(200, candles(query.get("symbol", "XAUUSD"), query.get("tf", "M5"), query.get("count", 500)))
+                else:
+                    self._send(404, {"error": "Not found"})
+        except Exception as exc:  # report every failure to the Node server as JSON
+            self._send(500, {"error": str(exc)})
+
+    def log_message(self, *_args):
+        pass
+
+
+if __name__ == "__main__":
+    connect()
+    print(f"MT5 bridge listening on http://{HOST}:{PORT}  (Ctrl+C to stop)")
+    try:
+        ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        mt5.shutdown()

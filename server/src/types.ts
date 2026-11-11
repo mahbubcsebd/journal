@@ -1,0 +1,323 @@
+// Shared between server and web (web/lib/types.ts is a copy of this file).
+
+export type TF = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
+export const TIMEFRAMES: TF[] = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'];
+export const TF_SECONDS: Record<TF, number> = {
+  M1: 60,
+  M5: 300,
+  M15: 900,
+  H1: 3600,
+  H4: 14400,
+  D1: 86400,
+};
+
+export type Dir = 'bull' | 'bear';
+export type Trend = Dir | 'neutral';
+
+/** time = candle open time, unix seconds */
+export interface Candle {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+}
+
+export interface Swing {
+  time: number;
+  price: number;
+  kind: 'high' | 'low';
+  label: 'HH' | 'HL' | 'LH' | 'LL' | 'H' | 'L';
+}
+
+export interface StructureEvent {
+  type: 'BOS' | 'CHoCH';
+  dir: Dir;
+  price: number;
+  /** time of the swing that was broken */
+  fromTime: number;
+  /** time of the candle that closed through it */
+  time: number;
+}
+
+export interface OrderBlockFactors {
+  displacement: boolean;
+  fvg: boolean;
+  sweep: boolean;
+  /** bullish block in discount / bearish block in premium */
+  goodLocation: boolean;
+  fresh: boolean;
+}
+
+export interface OrderBlock {
+  id: string;
+  dir: Dir;
+  top: number;
+  bottom: number;
+  time: number;
+  createdTime: number;
+  origin: 'BOS' | 'CHoCH';
+  mitigated: boolean;
+  mitigatedTime?: number;
+  factors: OrderBlockFactors;
+  /** 0–5, number of quality checks passed */
+  score: number;
+}
+
+/** An order block that price closed through; it now acts in the opposite direction. */
+export interface Breaker {
+  id: string;
+  dir: Dir;
+  top: number;
+  bottom: number;
+  time: number;
+  flippedTime: number;
+}
+
+export interface FVG {
+  id: string;
+  dir: Dir;
+  top: number;
+  bottom: number;
+  time: number;
+  mitigated: boolean;
+}
+
+export type LiquidityKind = 'EQH' | 'EQL' | 'PDH' | 'PDL' | 'PWH' | 'PWL' | 'SWING';
+
+export interface LiquidityLevel {
+  id: string;
+  /** buy = buy-side liquidity resting above highs, sell = below lows */
+  side: 'buy' | 'sell';
+  kind: LiquidityKind;
+  price: number;
+  fromTime: number;
+  swept: boolean;
+}
+
+export interface Sweep {
+  time: number;
+  price: number;
+  side: 'buy' | 'sell';
+}
+
+export interface DealingRange {
+  high: number;
+  low: number;
+  eq: number;
+  fromTime: number;
+}
+
+export interface SessionBox {
+  name: 'asia' | 'london' | 'newyork';
+  start: number;
+  end: number;
+  high: number;
+  low: number;
+}
+
+/** ICT Judas swing: a false move that sweeps one side of the Asian range, then closes back inside. */
+export interface JudasSwing {
+  /** direction of the expected real move, opposite to the sweep */
+  dir: Dir;
+  /** side of the Asian range that was swept */
+  side: 'high' | 'low';
+  /** the Asian high or low that was taken */
+  level: number;
+  /** furthest price of the false move */
+  extreme: number;
+  /** candle that closed back inside the range */
+  time: number;
+}
+
+export interface KeyLevel {
+  /** DO = daily open, WO = weekly open, ROUND = round number */
+  kind: 'DO' | 'WO' | 'ROUND';
+  price: number;
+  fromTime: number;
+}
+
+export interface OteZone {
+  dir: Dir;
+  top: number;
+  bottom: number;
+  fromTime: number;
+}
+
+export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas';
+export type TargetKind = LiquidityKind | 'RANGE' | 'FIXED';
+export type NoteCode = '' | 'few_candles' | 'no_structure' | 'weak_zones' | 'no_zone';
+export type Grade = 'A' | 'B' | 'C';
+
+export interface SetupCheck {
+  key: CheckKey;
+  ok: boolean;
+}
+
+export interface Setup {
+  dir: Dir;
+  obId: string;
+  zoneTop: number;
+  zoneBottom: number;
+  entry: number;
+  stop: number;
+  target: number;
+  targetKind: TargetKind;
+  rr: number;
+  grade: Grade;
+  checks: SetupCheck[];
+  /** price has already returned into the zone */
+  tapped: boolean;
+}
+
+export interface Analysis {
+  symbol: string;
+  tf: TF;
+  trend: Trend;
+  htf: TF | null;
+  htfTrend: Trend | null;
+  atr: number;
+  lastClose: number;
+  lastTime: number;
+  swings: Swing[];
+  events: StructureEvent[];
+  orderBlocks: OrderBlock[];
+  breakers: Breaker[];
+  fvgs: FVG[];
+  liquidity: LiquidityLevel[];
+  sweeps: Sweep[];
+  range: DealingRange | null;
+  ote: OteZone | null;
+  sessions: SessionBox[];
+  /** today's finished Asian range (intraday only) */
+  asia: SessionBox | null;
+  judas: JudasSwing | null;
+  levels: KeyLevel[];
+  setup: Setup | null;
+  /** why there is no setup */
+  setupNote: NoteCode;
+}
+
+export type Bias = Record<TF, Trend>;
+
+// ---- Backtest ----------------------------------------------------------------
+export interface BacktestTrade {
+  dir: Dir;
+  grade: Grade;
+  entry: number;
+  stop: number;
+  target: number;
+  rr: number;
+  signalTime: number;
+  entryTime: number;
+  exitTime: number;
+  /** +rr on a win, -1 on a loss */
+  resultR: number;
+}
+
+export interface BacktestStats {
+  trades: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  totalR: number;
+  avgR: number;
+  profitFactor: number | null;
+  maxDrawdownR: number;
+  /** setups that never filled */
+  cancelled: number;
+}
+
+export interface BacktestResult {
+  symbol: string;
+  tf: TF;
+  digits: number;
+  candles: number;
+  from: number;
+  to: number;
+  stats: BacktestStats;
+  byGrade: Record<Grade, BacktestStats>;
+  trades: BacktestTrade[];
+}
+
+// ---- Journal -----------------------------------------------------------------
+export type TradeStatus = 'pending' | 'open' | 'won' | 'lost' | 'cancelled' | 'closed';
+export type Emotion = 'calm' | 'confident' | 'fomo' | 'revenge' | 'fear' | 'bored';
+
+export interface JournalTrade {
+  id: string;
+  symbol: string;
+  tf: TF;
+  dir: Dir;
+  grade: Grade | null;
+  entry: number;
+  stop: number;
+  target: number;
+  rr: number;
+  digits: number;
+  /** candle-time basis (same clock as the chart), unix seconds */
+  createdAt: number;
+  filledAt?: number;
+  closedAt?: number;
+  status: TradeStatus;
+  resultR?: number;
+  emotion: Emotion;
+  note: string;
+}
+
+export interface ScanRow {
+  symbol: string;
+  tf: TF;
+  digits: number;
+  price: number;
+  trend: Trend;
+  setup: { dir: Dir; grade: Grade; entry: number; rr: number; distance: number; tapped: boolean } | null;
+}
+
+// ---- WebSocket ---------------------------------------------------------------
+export type ServerMessage =
+  | {
+      type: 'snapshot';
+      symbol: string;
+      tf: TF;
+      digits: number;
+      source: 'mock' | 'mt5';
+      candles: Candle[];
+      analysis: Analysis;
+      bias: Bias;
+    }
+  | { type: 'tick'; symbol: string; tf: TF; candle: Candle }
+  | { type: 'analysis'; symbol: string; tf: TF; analysis: Analysis; bias: Bias }
+  | { type: 'error'; message: string };
+
+export type ClientMessage = { type: 'subscribe'; symbol: string; tf: TF };
+
+// ---- Economic News Calendar --------------------------------------------------
+export type NewsImpact = 'High' | 'Medium' | 'Low';
+
+export interface EconomicEvent {
+  id: string;
+  title: string;
+  country: string;
+  date: string;
+  timestamp: number; // unix seconds
+  impact: NewsImpact;
+  forecast?: string;
+  previous?: string;
+}
+
+export interface NewsAlert {
+  active: boolean;
+  event: EconomicEvent;
+  minutesUntil: number; // negative if recently occurred
+  level: 'warning' | 'caution';
+}
+
+export interface NewsResponse {
+  events: EconomicEvent[];
+  upcomingHighImpact: EconomicEvent[];
+  nextEvent?: EconomicEvent | null;
+  alert: NewsAlert | null;
+}
+

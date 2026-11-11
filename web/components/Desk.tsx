@@ -1,0 +1,211 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, fmt } from "@/lib/format";
+import { SettingsProvider, useSettings, useT } from "@/lib/settings";
+import { TF_SECONDS, type TF } from "@/lib/types";
+import { useAlerts } from "@/lib/useAlerts";
+import { useFeed, type FeedHandlers } from "@/lib/useFeed";
+import { useNews } from "@/lib/useNews";
+import BacktestView from "./BacktestView";
+import ChartScreen from "./ChartScreen";
+import JournalView from "./JournalView";
+import LearnView from "./LearnView";
+import NewsAlertBanner, { NewsPill } from "./NewsAlertBanner";
+import ScannerView from "./ScannerView";
+import SettingsSheet from "./SettingsSheet";
+
+type Tab = "chart" | "scanner" | "backtest" | "journal" | "learn";
+const TABS: Tab[] = ["chart", "scanner", "backtest", "journal", "learn"];
+
+interface Meta {
+  symbols: string[];
+  telegram: boolean;
+}
+
+function Countdown({ closeAt }: { closeAt: number }) {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setLeft(Math.round(closeAt - Date.now() / 1000));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [closeAt]);
+  if (left === null || left < 0 || left > 86400) return <>—</>;
+  const h = Math.floor(left / 3600);
+  const m = Math.floor((left % 3600) / 60);
+  const sec = String(left % 60).padStart(2, "0");
+  return <>{h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`}</>;
+}
+
+function Shell() {
+  const { s, set } = useSettings();
+  const t = useT();
+  const [tab, setTab] = useState<Tab>("chart");
+  const [meta, setMeta] = useState<Meta>({ symbols: ["XAUUSD"], telegram: false });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const nextToast = useRef(1);
+
+  const handlers = useRef<FeedHandlers | null>(null);
+  const feed = useFeed(s.symbol, s.tf, handlers);
+  const { news, activeAlert, dismiss } = useNews(s.symbol);
+
+  const toast = useCallback((text: string) => {
+    const id = nextToast.current++;
+    setToasts((list) => [...list.slice(-3), { id, text }]);
+    setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), 9000);
+  }, []);
+
+  useAlerts(feed.analysis, feed.price, feed.digits, toast);
+
+  useEffect(() => {
+    api<Meta>("/api/meta")
+      .then((m) => {
+        if (m.symbols?.length) setMeta(m);
+      })
+      .catch(() => {});
+  }, []);
+
+  // A saved symbol that this data source does not have falls back to the first one.
+  useEffect(() => {
+    if (meta.symbols.length && !meta.symbols.includes(s.symbol)) set({ symbol: meta.symbols[0] });
+  }, [meta.symbols, s.symbol, set]);
+
+  const openMarket = useCallback(
+    (symbol: string, tf: TF) => {
+      set({ symbol, tf });
+      setTab("chart");
+    },
+    [set],
+  );
+
+  const statusText =
+    feed.status === "live"
+      ? t(feed.source === "mt5" ? "status.live" : "status.demo")
+      : t(
+          feed.status === "connecting"
+            ? "status.connecting"
+            : feed.status === "error"
+              ? "status.error"
+              : feed.status === "stale"
+                ? "status.stale"
+                : "status.offline",
+        );
+  const statusColor = feed.status === "live" ? (feed.source === "mt5" ? "bg-jade" : "bg-gold") : "bg-coral";
+  const closeAt = feed.analysis ? feed.analysis.lastTime + 2 * TF_SECONDS[s.tf] : 0;
+
+  return (
+    <div className="flex min-h-svh flex-col pb-14 lg:h-svh lg:pb-0">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2.5 lg:px-5">
+        <span className="text-[18px] font-bold tracking-tight">SMC Desk</span>
+
+        <nav aria-label={t("label.sections")} className="hidden gap-1 lg:flex">
+          {TABS.map((x) => (
+            <button
+              key={x}
+              type="button"
+              onClick={() => setTab(x)}
+              aria-current={tab === x ? "page" : undefined}
+              className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${tab === x ? "bg-deck text-ink" : "text-mute hover:text-ink"}`}
+            >
+              {t(`tab.${x}`)}
+            </button>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label>
+            <span className="sr-only">{t("label.market")}</span>
+            <select
+              value={s.symbol}
+              onChange={(e) => set({ symbol: e.target.value })}
+              className="rounded-md border border-line bg-hull px-2.5 py-1.5 font-semibold"
+            >
+              {meta.symbols.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="text-[18px] font-semibold tabular-nums">{feed.price !== null ? fmt(feed.price, feed.digits) : "—"}</span>
+          <span className="flex items-center gap-2 text-[13px] text-mute">
+            <span className={`h-2 w-2 rounded-full ${statusColor} ${feed.status === "live" ? "pulse-dot" : ""}`} />
+            {statusText}
+          </span>
+          {feed.status === "live" && (
+            <span className="text-[13px] tabular-nums text-mute" title={t("label.countdown")}>
+              {s.tf} <Countdown closeAt={closeAt} />
+            </span>
+          )}
+          <NewsPill events={news?.events ?? []} nextEvent={news?.nextEvent} />
+          <button
+            type="button"
+            onClick={() => set({ lang: s.lang === "en" ? "bn" : "en" })}
+            className="rounded-md border border-line px-2.5 py-1 text-[13px] font-semibold hover:border-mute"
+          >
+            {s.lang === "en" ? "বাংলা" : "English"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="rounded-md border border-line px-2.5 py-1 text-[13px] font-semibold hover:border-mute"
+          >
+            {t("action.settings")}
+          </button>
+        </div>
+      </header>
+
+      <NewsAlertBanner
+        alert={activeAlert}
+        events={news?.events ?? []}
+        onDismiss={dismiss}
+      />
+
+      {feed.source === "mock" && (
+        <p className="border-b border-line bg-hull px-4 py-2 text-[13px] text-mute lg:px-5">
+          <span className="font-semibold text-gold">{t("demo.title")}</span> {t("demo.body")}
+        </p>
+      )}
+
+      <ChartScreen active={tab === "chart"} feed={feed} handlers={handlers} toast={toast} />
+      {tab === "scanner" && <ScannerView onOpen={openMarket} />}
+      {tab === "backtest" && <BacktestView />}
+      {tab === "journal" && <JournalView toast={toast} />}
+      {tab === "learn" && <LearnView />}
+
+      <nav aria-label={t("label.sections")} className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-hull lg:hidden">
+        {TABS.map((x) => (
+          <button
+            key={x}
+            type="button"
+            onClick={() => setTab(x)}
+            aria-current={tab === x ? "page" : undefined}
+            className={`px-1 py-3.5 text-[13px] font-semibold ${tab === x ? "text-ink shadow-[inset_0_2px_0_var(--color-gold)]" : "text-mute"}`}
+          >
+            {t(`tab.${x}`)}
+          </button>
+        ))}
+      </nav>
+
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-16 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-5 lg:items-end lg:px-5">
+        {toasts.map((x) => (
+          <p key={x.id} className="pointer-events-auto max-w-[420px] rounded-lg border border-gold bg-deck px-4 py-3 text-[14px] shadow-lg shadow-black/40">
+            {x.text}
+          </p>
+        ))}
+      </div>
+
+      {settingsOpen && <SettingsSheet telegram={meta.telegram} onClose={() => setSettingsOpen(false)} />}
+    </div>
+  );
+}
+
+export default function Desk() {
+  return (
+    <SettingsProvider>
+      <Shell />
+    </SettingsProvider>
+  );
+}
