@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, downloadFile, fmt, fmtR, fmtTime } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 import type { Emotion, JournalTrade, TradeStatus } from "@/lib/types";
+import { useNowSec } from "@/lib/useNews";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
 import { buttonClass, inputClass, Stat } from "./ui";
 
@@ -122,6 +123,7 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   const { s } = useSettings();
   const [trades, setTrades] = useState<JournalTrade[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const nowSec = useNowSec(60_000);
 
   const load = useCallback(() => {
     api<{ trades: JournalTrade[] }>("/api/journal")
@@ -141,7 +143,7 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   const done = (trades ?? []).filter(isDone);
   const wins = done.filter((x) => x.resultR! > 0).length;
   const totalR = done.reduce((sum, x) => sum + x.resultR!, 0);
-  const weekAgo = Date.now() / 1000 - 7 * 86400;
+  const weekAgo = nowSec > 0 ? nowSec - 7 * 86400 : Infinity;
   const weekR = done.filter((x) => (x.closedAt ?? x.createdAt) >= weekAgo).reduce((sum, x) => sum + x.resultR!, 0);
   const usage = todayUsage(trades ?? []);
   const byEmotion = EMOTIONS.map((e) => {

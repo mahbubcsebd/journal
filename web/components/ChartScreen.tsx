@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, downloadFile, fmtTime } from "@/lib/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/settings";
 import { TIMEFRAMES, type Analysis, type Candle, type TF } from "@/lib/types";
@@ -18,17 +18,18 @@ const REPLAY_MIN = 120;
 interface Props {
   active: boolean;
   feed: FeedState;
-  handlers: RefObject<FeedHandlers | null>;
+  onHandlers(h: FeedHandlers | null): void;
   toast(text: string): void;
 }
 
 interface Replay {
+  candles: Candle[];
   index: number;
   analysis: Analysis | null;
   playing: boolean;
 }
 
-export default function ChartScreen({ active, feed, handlers, toast }: Props) {
+export default function ChartScreen({ active, feed, onHandlers, toast }: Props) {
   const { s, set } = useSettings();
   const t = useT();
   const chart = useRef<ChartHandle>(null);
@@ -41,7 +42,7 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
 
   // Live candles go straight into the chart; replay freezes the chart but keeps collecting them.
   useEffect(() => {
-    handlers.current = {
+    onHandlers({
       onSnapshot(list, digits) {
         candles.current = list.slice();
         replayOn.current = false;
@@ -56,14 +57,16 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
         else if (!last || k.time > last.time) a.push(k);
         if (!replayOn.current) chart.current?.update(k);
       },
-    };
-  }, [handlers]);
+    });
+    return () => onHandlers(null);
+  }, [onHandlers]);
 
   // ---- Replay ----------------------------------------------------------------
   const replayIndex = replay?.index;
+  const replayCandles = replay?.candles;
   useEffect(() => {
-    if (replayIndex === undefined) return;
-    const list = candles.current.slice(0, replayIndex + 1);
+    if (replayIndex === undefined || !replayCandles) return;
+    const list = replayCandles.slice(0, replayIndex + 1);
     const until = list[list.length - 1]?.time;
     if (!until) return;
     chart.current?.setData(list, feed.digits);
@@ -76,7 +79,7 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
     return () => {
       stale = true;
     };
-  }, [replayIndex, feed.digits, s.symbol, s.tf]);
+  }, [replayIndex, replayCandles, feed.digits, s.symbol, s.tf]);
 
   const playing = replay?.playing ?? false;
   useEffect(() => {
@@ -84,7 +87,7 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
     const timer = setInterval(() => {
       setReplay((cur) => {
         if (!cur) return cur;
-        const end = candles.current.length - 2;
+        const end = cur.candles.length - 2;
         return cur.index >= end ? { ...cur, playing: false } : { ...cur, index: cur.index + 1 };
       });
     }, 700);
@@ -92,11 +95,11 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
   }, [playing]);
 
   const startReplay = () => {
-    const n = candles.current.length;
-    if (n < REPLAY_MIN + 20) return;
+    const snap = candles.current.slice();
+    if (snap.length < REPLAY_MIN + 20) return;
     replayOn.current = true;
     setSelectedId(null);
-    setReplay({ index: Math.max(REPLAY_MIN, n - 150), analysis: null, playing: false });
+    setReplay({ candles: snap, index: Math.max(REPLAY_MIN, snap.length - 150), analysis: null, playing: false });
   };
   const exitReplay = useCallback(() => {
     replayOn.current = false;
@@ -105,7 +108,7 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
     chart.current?.setData(candles.current, feed.digits);
   }, [feed.digits]);
   const step = (d: number) =>
-    setReplay((cur) => cur && { ...cur, playing: false, index: Math.min(candles.current.length - 2, Math.max(REPLAY_MIN, cur.index + d)) });
+    setReplay((cur) => cur && { ...cur, playing: false, index: Math.min(cur.candles.length - 2, Math.max(REPLAY_MIN, cur.index + d)) });
 
   // ---- Toolbar actions ---------------------------------------------------------
   const screenshot = () => {
@@ -138,7 +141,7 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
   }, [active, setTf]);
 
   const analysis = replay ? replay.analysis : feed.analysis;
-  const price = replay ? (candles.current[replay.index]?.close ?? null) : feed.price;
+  const price = replay ? (replay.candles[replay.index]?.close ?? null) : feed.price;
   const keys = s.mode === "simple" ? SIMPLE_KEYS : PRO_KEYS;
   // The higher timeframe is live, so it is hidden in replay where it would show the future.
   const canSplit = higherTimeframes(s.tf).length > 0;
@@ -231,11 +234,11 @@ export default function ChartScreen({ active, feed, handlers, toast }: Props) {
               aria-label={t("replay.position")}
               className="min-w-[120px] flex-1 accent-[#e5b84b]"
               min={REPLAY_MIN}
-              max={Math.max(REPLAY_MIN, candles.current.length - 2)}
+              max={Math.max(REPLAY_MIN, replay.candles.length - 2)}
               value={replay.index}
               onChange={(e) => setReplay((cur) => cur && { ...cur, playing: false, index: Number(e.target.value) })}
             />
-            <span className="text-[13px] tabular-nums text-mute">{fmtTime(candles.current[replay.index]?.time ?? 0, s.localTime)}</span>
+            <span className="text-[13px] tabular-nums text-mute">{fmtTime(replay.candles[replay.index]?.time ?? 0, s.localTime)}</span>
             <button type="button" className={buttonClass} onClick={exitReplay}>
               {t("replay.exit")}
             </button>

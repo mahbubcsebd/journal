@@ -48,6 +48,9 @@ function Shell() {
   const nextToast = useRef(1);
 
   const handlers = useRef<FeedHandlers | null>(null);
+  const setFeedHandlers = useCallback((h: FeedHandlers | null) => {
+    handlers.current = h;
+  }, []);
   const feed = useFeed(s.symbol, s.tf, handlers);
   const { news, activeAlert, dismiss } = useNews(s.symbol);
 
@@ -169,7 +172,7 @@ function Shell() {
         </p>
       )}
 
-      <ChartScreen active={tab === "chart"} feed={feed} handlers={handlers} toast={toast} />
+      <ChartScreen active={tab === "chart"} feed={feed} onHandlers={setFeedHandlers} toast={toast} />
       {tab === "scanner" && <ScannerView onOpen={openMarket} />}
       {tab === "backtest" && <BacktestView />}
       {tab === "journal" && <JournalView toast={toast} />}

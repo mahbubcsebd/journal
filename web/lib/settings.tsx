@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { DICT, type Lang } from "./i18n";
 import type { TF } from "./types";
 
@@ -92,29 +92,51 @@ interface Ctx {
 
 const SettingsContext = createContext<Ctx>({ s: DEFAULTS, set: () => {} });
 
-export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [s, setS] = useState<Settings>(DEFAULTS);
+let cachedRaw: string | null | undefined;
+let cachedSettings: Settings = DEFAULTS;
+const listeners = new Set<() => void>();
 
-  // Saved choices are applied after mount so server and first client render match.
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
-      if (saved) setS((cur) => ({ ...cur, ...saved, layers: { ...cur.layers, ...saved.layers } }));
-    } catch {
-      // Storage blocked or corrupt: keep defaults.
-    }
-  }, []);
+function readSnapshot(): Settings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw === cachedRaw) return cachedSettings;
+    cachedRaw = raw;
+    const saved = raw ? (JSON.parse(raw) as Partial<Settings>) : null;
+    cachedSettings = saved ? { ...DEFAULTS, ...saved, layers: { ...DEFAULTS.layers, ...saved.layers } } : DEFAULTS;
+  } catch {
+    cachedSettings = DEFAULTS;
+  }
+  return cachedSettings;
+}
+
+const getServerSnapshot = () => DEFAULTS;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  const s = useSyncExternalStore(subscribe, readSnapshot, getServerSnapshot);
 
   const set = useCallback((patch: Partial<Settings>) => {
-    setS((cur) => {
-      const next = { ...cur, ...patch };
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next));
-      } catch {
-        // Not persisted; still applies for this visit.
-      }
-      return next;
-    });
+    const next = { ...readSnapshot(), ...patch };
+    const raw = JSON.stringify(next);
+    cachedRaw = raw;
+    cachedSettings = next;
+    try {
+      localStorage.setItem(KEY, raw);
+    } catch {
+      // Not persisted; still keeps the in-memory snapshot for this visit.
+    }
+    for (const listener of listeners) listener();
   }, []);
 
   useEffect(() => {

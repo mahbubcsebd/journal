@@ -52,7 +52,9 @@ export default function Chart({ ref, analysis, layers, minScore, selectedId, loc
   const lastTime = useRef(0);
   // Latest props for chart callbacks that are registered once.
   const live = useRef({ analysis, layers, minScore, selectedId, onSelect });
-  live.current = { analysis, layers, minScore, selectedId, onSelect };
+  useEffect(() => {
+    live.current = { analysis, layers, minScore, selectedId, onSelect };
+  }, [analysis, layers, minScore, selectedId, onSelect]);
 
   useEffect(() => {
     if (!box.current) return;

@@ -23,26 +23,31 @@ const serverNow = () => 0;
 
 export function useNews(symbol: string) {
   const [data, setData] = useState<NewsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
   const [dismissedId, setDismissedId] = useState<string | null>(null);
 
-  const fetchNews = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await api<NewsResponse>(`/api/news?symbol=${encodeURIComponent(symbol)}`);
-      setData(res);
+      return await api<NewsResponse>(`/api/news?symbol=${encodeURIComponent(symbol)}`);
     } catch (err) {
       console.warn("Failed to fetch news:", err);
-    } finally {
-      setLoading(false);
+      return null;
     }
   }, [symbol]);
 
   useEffect(() => {
-    fetchNews();
-    const interval = setInterval(fetchNews, 60_000); // refresh every 60s
-    return () => clearInterval(interval);
-  }, [fetchNews]);
+    let stop = false;
+    const poll = () => {
+      void load().then((res) => {
+        if (!stop && res) setData(res);
+      });
+    };
+    poll();
+    const interval = setInterval(poll, 60_000); // refresh every 60s
+    return () => {
+      stop = true;
+      clearInterval(interval);
+    };
+  }, [load]);
 
   const dismiss = (id: string) => {
     setDismissedId(id);
@@ -52,10 +57,13 @@ export function useNews(symbol: string) {
 
   return {
     news: data,
-    loading,
+    loading: data === null,
     activeAlert,
     dismiss,
-    refresh: fetchNews,
+    refresh: async () => {
+      const res = await load();
+      if (res) setData(res);
+    },
   };
 }
 
