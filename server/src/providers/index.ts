@@ -1,4 +1,4 @@
-import type { Candle, TF } from '../types.js';
+import type { Candle, SymbolInfo, TF } from '../types.js';
 import { MockProvider } from './mock.js';
 import { Mt5Provider } from './mt5.js';
 
@@ -6,6 +6,7 @@ export interface Provider {
   readonly name: 'mock' | 'mt5';
   readonly symbols: string[];
   getDigits(symbol: string): Promise<number>;
+  getSymbolInfo(symbol: string): Promise<SymbolInfo>;
   /** Oldest first; the last candle is the one still forming. */
   getCandles(symbol: string, tf: TF, count: number): Promise<Candle[]>;
   /** Calls back with the forming candle (and each candle once more when it closes). */

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bridgeCandlesResponseSchema, formatZodError, makeServerSchemas, rawNewsFeedSchema } from './schemas.js';
+import {
+  bridgeCandlesResponseSchema,
+  bridgeSymbolInfoResponseSchema,
+  formatZodError,
+  makeServerSchemas,
+  rawNewsFeedSchema,
+} from './schemas.js';
 
 const schemas = makeServerSchemas(['XAUUSD', 'EURUSD']);
 
@@ -110,4 +116,30 @@ test('rawNewsFeedSchema parses valid ForexFactory records and rejects invalid on
     true,
   );
   assert.equal(rawNewsFeedSchema.safeParse([{ title: 123 }]).success, false);
+});
+
+test('bridgeSymbolInfoResponseSchema and positionSizeQuery validate broker specs and sizing requests', () => {
+  const okInfo = bridgeSymbolInfoResponseSchema.safeParse({
+    symbol: 'XAUUSD',
+    digits: 2,
+    tradeTickValue: 1,
+    tradeTickSize: 0.01,
+    tradeContractSize: 100,
+    volumeMin: 0.01,
+    volumeMax: 200,
+    volumeStep: 0.01,
+    currencyProfit: 'USD',
+  });
+  assert.equal(okInfo.success, true);
+  assert.equal(bridgeSymbolInfoResponseSchema.safeParse({ symbol: 'XAUUSD', tradeTickSize: -1 }).success, false);
+
+  const okPos = schemas.positionSizeQuery.safeParse({
+    symbol: 'XAUUSD',
+    entry: '2650',
+    stop: '2645',
+    balance: '10000',
+    riskPct: '1',
+  });
+  assert.equal(okPos.success, true);
+  assert.equal(schemas.positionSizeQuery.safeParse({ symbol: 'XAUUSD', entry: '2650', stop: '2645', balance: '0', riskPct: '1' }).success, false);
 });

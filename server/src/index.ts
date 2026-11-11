@@ -10,6 +10,7 @@ import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } f
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { getEconomicNews } from './news.js';
 import { createProvider } from './providers/index.js';
+import { calculatePositionSize } from './risk.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
 import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
 import type { ScanRow, ServerMessage, TF } from './types.js';
@@ -43,6 +44,27 @@ app.get('/api/news', async (req, res) => {
   if (!q.ok) return fail(res, 400, q.error);
   try {
     res.json(await getEconomicNews(q.data.symbol));
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
+app.get('/api/symbol-info', async (req, res) => {
+  const q = parseInput(schemas.newsQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  try {
+    res.json({ info: await provider.getSymbolInfo(q.data.symbol) });
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
+app.get('/api/position-size', async (req, res) => {
+  const q = parseInput(schemas.positionSizeQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  try {
+    const info = await provider.getSymbolInfo(q.data.symbol);
+    res.json(calculatePositionSize(q.data.symbol, q.data.entry, q.data.stop, q.data.balance, q.data.riskPct, info));
   } catch (err) {
     fail(res, 502, err);
   }

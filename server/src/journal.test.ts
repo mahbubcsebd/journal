@@ -32,6 +32,19 @@ function mockProvider(m1: Candle[]): Provider {
     async getDigits() {
       return 2;
     },
+    async getSymbolInfo(symbol) {
+      return {
+        symbol,
+        digits: 2,
+        tradeTickValue: 1,
+        tradeTickSize: 0.01,
+        tradeContractSize: 100,
+        volumeMin: 0.01,
+        volumeMax: 100,
+        volumeStep: 0.01,
+        currencyProfit: 'USD',
+      };
+    },
     async getCandles() {
       return m1;
     },

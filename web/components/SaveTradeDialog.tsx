@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, fmtR } from "@/lib/format";
+import { api, fmt, fmtR, lotSize } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 import type { Emotion, JournalTrade, Setup, TF } from "@/lib/types";
+import { useSymbolInfo } from "@/lib/useSymbolInfo";
 import { inputClass, Modal, primaryClass } from "./ui";
 
 export const EMOTIONS: Emotion[] = ["calm", "confident", "fomo", "revenge", "fear", "bored"];
@@ -48,6 +49,9 @@ export default function SaveTradeDialog({ symbol, tf, setup, onClose, onSaved }:
   const allTicked = CHECKLIST.every((k) => ticks[k]);
   const overTrades = usage !== null && usage.count >= s.maxTrades;
   const overLoss = usage !== null && usage.lostR >= s.maxLossR;
+  const symbolInfo = useSymbolInfo(symbol);
+  const riskMoney = (s.balance * s.riskPct) / 100;
+  const lot = lotSize(symbol, Number(entry), Number(stop), riskMoney, symbolInfo);
 
   const save = async () => {
     setBusy(true);
@@ -86,6 +90,15 @@ export default function SaveTradeDialog({ symbol, tf, setup, onClose, onSaved }:
           </label>
         ))}
       </div>
+
+      <p className="mt-3 rounded-md bg-deck px-3 py-2 text-[13px] tabular-nums">
+        {Math.abs(Number(entry) - Number(stop)) <= 0 || !Number.isFinite(Number(entry)) || !Number.isFinite(Number(stop))
+          ? t("lot.invalidStop")
+          : lot.lots > 0
+            ? t("lot.line", { lots: lot.lots.toFixed(2), money: fmt(lot.loss, 2), limit: fmt(riskMoney, 2), pct: s.riskPct })
+            : t("lot.tooSmall", { money: fmt(riskMoney, 2) })}
+        {lot.lots > 0 && !lot.exact && <span className="text-mute"> {t("lot.approx")}</span>}
+      </p>
 
       <fieldset className="mt-5">
         <legend className="mb-2 text-[13px] font-semibold text-mute">{t("save.checklist")}</legend>

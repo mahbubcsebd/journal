@@ -1,3 +1,5 @@
+import type { SymbolInfo } from "./types";
+
 export function fmt(value: number, digits: number) {
   return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
@@ -62,23 +64,41 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 /**
  * Lot size so that hitting the stop loses `riskMoney` (account in USD).
- * Standard contract sizes: gold 100 oz, silver 5000 oz, forex 100,000 units.
- * `exact` is false for crosses that are not quoted in USD (the result is then approximate).
+ * Uses exact MT5 broker `SymbolInfo` tick value / tick size / step when
+ * available, falling back to standard contract size estimation.
  */
-export function lotSize(symbol: string, entry: number, stop: number, riskMoney: number) {
-  const s = symbol.toUpperCase();
-  const contract = s.startsWith("XAU") ? 100 : s.startsWith("XAG") ? 5000 : s.startsWith("BTC") || s.startsWith("ETH") ? 1 : 100000;
-  const quote = s.slice(3, 6);
-  const base = s.slice(0, 3);
-  let lossPerLot = Math.abs(entry - stop) * contract;
-  let exact = true;
-  if (quote !== "USD") {
-    if (base === "USD") lossPerLot /= entry;
-    else exact = false;
+export function lotSize(symbol: string, entry: number, stop: number, riskMoney: number, info?: SymbolInfo | null) {
+  const slDist = Math.abs(entry - stop);
+  const hasSpec = Boolean(info && info.tradeTickSize > 0 && info.tradeTickValue > 0);
+  if (!Number.isFinite(entry) || !Number.isFinite(stop) || !Number.isFinite(riskMoney) || slDist <= 0 || riskMoney <= 0) {
+    return { lots: 0, loss: 0, exact: hasSpec };
+  }
+
+  let lossPerLot: number;
+  let exact: boolean;
+  if (hasSpec && info) {
+    lossPerLot = (slDist / info.tradeTickSize) * info.tradeTickValue;
+    exact = true;
+  } else {
+    const s = symbol.toUpperCase();
+    const contract = s.startsWith("XAU") ? 100 : s.startsWith("XAG") ? 5000 : s.startsWith("BTC") || s.startsWith("ETH") ? 1 : 100000;
+    const quote = s.slice(3, 6);
+    const base = s.slice(0, 3);
+    lossPerLot = slDist * contract;
+    exact = true;
+    if (quote !== "USD") {
+      if (base === "USD") lossPerLot /= entry;
+      else exact = false;
+    }
   }
   if (!(lossPerLot > 0)) return { lots: 0, loss: 0, exact };
-  const lots = Math.floor((riskMoney / lossPerLot) * 100) / 100;
-  // `loss` is what that rounded-down lot size actually loses at the stop.
+
+  const step = info && info.volumeStep > 0 ? info.volumeStep : 0.01;
+  const minVol = info && info.volumeMin > 0 ? info.volumeMin : 0.01;
+  const maxVol = info && info.volumeMax > 0 ? info.volumeMax : 1000;
+  const stepped = Math.floor((riskMoney / lossPerLot + 1e-12) / step) * step;
+  const lots = Math.min(maxVol, Number(stepped.toFixed(6)));
+  if (lots < minVol) return { lots: 0, loss: 0, exact };
   return { lots, loss: lots * lossPerLot, exact };
 }
 

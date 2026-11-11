@@ -127,6 +127,31 @@ def candles(symbol, tf, count):
     }
 
 
+def symbol_info(symbol):
+    ensure_connected()
+    name, digits = resolve(symbol)
+    info = mt5.symbol_info(name)
+    if info is None:
+        err = mt5.last_error()
+        if err and err[0] < 0:
+            reconnect()
+            name, digits = resolve(symbol)
+            info = mt5.symbol_info(name)
+    if info is None:
+        raise RuntimeError(f"MT5 returned no symbol_info for {name}: {mt5.last_error()}")
+    return {
+        "symbol": name,
+        "digits": int(info.digits or digits),
+        "tradeTickValue": float(info.trade_tick_value),
+        "tradeTickSize": float(info.trade_tick_size),
+        "tradeContractSize": float(info.trade_contract_size),
+        "volumeMin": float(info.volume_min),
+        "volumeMax": float(info.volume_max),
+        "volumeStep": float(info.volume_step),
+        "currencyProfit": str(info.currency_profit or "USD"),
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, status, body):
         data = json.dumps(body).encode()
@@ -149,6 +174,8 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(200, {"ok": False, "server": None, "error": str(exc)})
                 elif url.path == "/candles":
                     self._send(200, candles(query.get("symbol", "XAUUSD"), query.get("tf", "M5"), query.get("count", 500)))
+                elif url.path == "/symbol_info":
+                    self._send(200, symbol_info(query.get("symbol", "XAUUSD")))
                 else:
                     self._send(404, {"error": "Not found"})
         except Exception as exc:  # report every failure to the Node server as JSON

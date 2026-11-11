@@ -37,6 +37,14 @@ export function makeServerSchemas(symbols: readonly string[]) {
     .min(1)
     .refine((s) => symbols.includes(s), { message: 'Unknown symbol' });
 
+  const positionSizeQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+    entry: z.coerce.number().finite().positive(),
+    stop: z.coerce.number().finite().positive(),
+    balance: z.coerce.number().finite().positive(),
+    riskPct: z.coerce.number().finite().positive().max(100),
+  });
+
   const newsQuery = z.strictObject({
     symbol: symbolSchema.default(defaultSymbol),
   });
@@ -112,6 +120,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
 
   return {
     newsQuery,
+    positionSizeQuery,
     analysisQuery,
     backtestQuery,
     scanQuery,
@@ -142,6 +151,20 @@ export const bridgeSuccessSchema = z.strictObject({
 });
 
 export const bridgeCandlesResponseSchema = z.union([bridgeErrorSchema, bridgeSuccessSchema]);
+
+export const bridgeSymbolInfoSchema = z.strictObject({
+  symbol: z.string().min(1),
+  digits: z.number().int().min(0).max(10),
+  tradeTickValue: z.number().finite().nonnegative(),
+  tradeTickSize: z.number().finite().positive(),
+  tradeContractSize: z.number().finite().positive(),
+  volumeMin: z.number().finite().positive(),
+  volumeMax: z.number().finite().positive(),
+  volumeStep: z.number().finite().positive(),
+  currencyProfit: z.string().min(1),
+});
+
+export const bridgeSymbolInfoResponseSchema = z.union([bridgeErrorSchema, bridgeSymbolInfoSchema]);
 
 export const rawNewsEventSchema = z.object({
   title: z.string(),

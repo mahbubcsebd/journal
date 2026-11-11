@@ -110,6 +110,7 @@ const en: Record<string, string> = {
   "target.FIXED": "fixed 2R",
   "lot.line": "Lot size {lots}: a stop-out loses ${money}. Your limit is ${limit} ({pct}%).",
   "lot.tooSmall": "The stop is too wide for ${money} of risk, even at 0.01 lot.",
+  "lot.invalidStop": "Enter valid Entry and Stop prices above to calculate lot size.",
   "lot.approx": "Approximate for this pair.",
 
   "checks.count": "{n} of {m} checks passed",
@@ -519,6 +520,7 @@ const bn: Record<string, string> = {
   "target.FIXED": "নির্দিষ্ট 2R",
   "lot.line": "লট সাইজ {lots}: স্টপ হিট হলে লস ${money}। আপনার সীমা ${limit} ({pct}%)।",
   "lot.tooSmall": "${money} ঝুঁকির জন্য স্টপ অনেক বড়, 0.01 লটেও হবে না।",
+  "lot.invalidStop": "লট সাইজ হিসাব করতে সঠিক এন্ট্রি এবং স্টপ প্রাইস দিন।",
   "lot.approx": "এই পেয়ারের জন্য আনুমানিক।",
 
   "checks.count": "{m}টির মধ্যে {n}টি শর্ত পূরণ",

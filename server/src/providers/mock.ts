@@ -1,4 +1,4 @@
-import type { Candle, TF } from '../types.js';
+import type { Candle, SymbolInfo, TF } from '../types.js';
 import { TF_SECONDS, TIMEFRAMES } from '../types.js';
 import type { Provider } from './index.js';
 
@@ -186,6 +186,22 @@ export class MockProvider implements Provider {
 
   async getDigits(symbol: string) {
     return this.sim(symbol).digits;
+  }
+
+  async getSymbolInfo(symbol: string): Promise<SymbolInfo> {
+    const digits = this.sim(symbol).digits;
+    const isGold = symbol.startsWith('XAU');
+    return {
+      symbol,
+      digits,
+      tradeTickValue: 1,
+      tradeTickSize: 10 ** -digits,
+      tradeContractSize: isGold ? 100 : 100000,
+      volumeMin: 0.01,
+      volumeMax: 100,
+      volumeStep: 0.01,
+      currencyProfit: 'USD',
+    };
   }
 
   async getCandles(symbol: string, tf: TF, count: number) {

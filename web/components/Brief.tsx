@@ -2,6 +2,7 @@
 
 import { fmt, lotSize } from "@/lib/format";
 import { useSettings, useT, type T } from "@/lib/settings";
+import { useSymbolInfo } from "@/lib/useSymbolInfo";
 import { TIMEFRAMES, type Analysis, type Bias, type OrderBlock, type TF, type Trend } from "@/lib/types";
 import { lightOf, type Light } from "@/lib/useAlerts";
 import { buttonClass } from "./ui";
@@ -71,6 +72,7 @@ function summary(a: Analysis, price: number, digits: number, t: T) {
 function SetupBlock({ analysis, price, digits, replay, onSave }: { analysis: Analysis; price: number; digits: number; replay: boolean; onSave(): void }) {
   const t = useT();
   const { s: settings } = useSettings();
+  const symbolInfo = useSymbolInfo(analysis.symbol);
   const s = analysis.setup;
   const { light, inside, gone } = lightOf(analysis, price);
 
@@ -98,7 +100,7 @@ function SetupBlock({ analysis, price, digits, replay, onSave }: { analysis: Ana
   const status = gone ? t("status.gone") : inside ? t("status.inside") : t(long ? "status.above" : "status.below", { d: distance });
   const passed = s.checks.filter((c) => c.ok).length;
   const riskMoney = (settings.balance * settings.riskPct) / 100;
-  const lot = lotSize(analysis.symbol, s.entry, s.stop, riskMoney);
+  const lot = lotSize(analysis.symbol, s.entry, s.stop, riskMoney, symbolInfo);
 
   return (
     <div className={`border-l-[3px] px-5 py-6 ${long ? "border-jade" : "border-coral"}`}>

@@ -344,6 +344,25 @@ export interface JournalTrade {
   note: string;
 }
 
+export interface SymbolInfo {
+  symbol: string;
+  digits: number;
+  tradeTickValue: number;
+  tradeTickSize: number;
+  tradeContractSize: number;
+  volumeMin: number;
+  volumeMax: number;
+  volumeStep: number;
+  currencyProfit: string;
+}
+
+export interface PositionSizeResult {
+  lots: number;
+  loss: number;
+  exact: boolean;
+  riskMoney: number;
+}
+
 export interface ScanRow {
   symbol: string;
   tf: TF;

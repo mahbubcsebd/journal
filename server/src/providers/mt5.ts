@@ -1,5 +1,5 @@
-import { bridgeCandlesResponseSchema, formatZodError } from '../schemas.js';
-import type { Candle, TF } from '../types.js';
+import { bridgeCandlesResponseSchema, bridgeSymbolInfoResponseSchema, formatZodError } from '../schemas.js';
+import type { Candle, SymbolInfo, TF } from '../types.js';
 import type { Provider } from './index.js';
 
 /**
@@ -8,6 +8,7 @@ import type { Provider } from './index.js';
  */
 
 const POLL_MS = 1000;
+const SYMBOL_INFO_TTL_MS = 30_000;
 /** Log once after this many failed polls in a row, not on every one. */
 const FAILURES_BEFORE_WARN = 5;
 
@@ -15,6 +16,7 @@ export class Mt5Provider implements Provider {
   readonly name = 'mt5' as const;
   readonly symbols: string[];
   private digits = new Map<string, number>();
+  private symbolInfoCache = new Map<string, { at: number; info: SymbolInfo }>();
 
   constructor(
     private readonly bridgeUrl: string,
@@ -47,6 +49,28 @@ export class Mt5Provider implements Provider {
   async getDigits(symbol: string) {
     if (!this.digits.has(symbol)) await this.fetchCandles(symbol, 'M1', 1);
     return this.digits.get(symbol) ?? 2;
+  }
+
+  async getSymbolInfo(symbol: string): Promise<SymbolInfo> {
+    const cached = this.symbolInfoCache.get(symbol);
+    if (cached && Date.now() - cached.at < SYMBOL_INFO_TTL_MS) return cached.info;
+    let res: Response;
+    try {
+      res = await fetch(`${this.bridgeUrl}/symbol_info?symbol=${encodeURIComponent(symbol)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      throw new Error(`MT5 bridge is not reachable at ${this.bridgeUrl}.`);
+    }
+    const parsed = bridgeSymbolInfoResponseSchema.safeParse(await res.json());
+    if (!parsed.success) {
+      throw new Error(`Invalid MT5 symbol_info payload: ${formatZodError(parsed.error)}`);
+    }
+    if ('error' in parsed.data) throw new Error(parsed.data.error);
+    if (!res.ok) throw new Error(`MT5 bridge returned ${res.status}`);
+    this.digits.set(symbol, parsed.data.digits);
+    this.symbolInfoCache.set(symbol, { at: Date.now(), info: parsed.data });
+    return parsed.data;
   }
 
   getCandles(symbol: string, tf: TF, count: number) {
