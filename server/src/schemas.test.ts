@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { bridgeCandlesResponseSchema, formatZodError, makeServerSchemas, rawNewsFeedSchema } from './schemas.js';
+
+const schemas = makeServerSchemas(['XAUUSD', 'EURUSD']);
+
+test('query schemas accept valid defaults and reject invalid values', () => {
+  const okAnalysis = schemas.analysisQuery.safeParse({ symbol: 'XAUUSD', tf: 'M15', until: '1794387300' });
+  assert.equal(okAnalysis.success, true);
+  if (okAnalysis.success) assert.equal(okAnalysis.data.until, 1794387300);
+
+  assert.equal(schemas.analysisQuery.safeParse({ symbol: 'BTCUSD' }).success, false);
+  assert.equal(schemas.analysisQuery.safeParse({ until: 'not-a-number' }).success, false);
+  assert.equal(schemas.analysisQuery.safeParse({ extra: '1' }).success, false);
+
+  const okScan = schemas.scanQuery.safeParse({ tfs: 'M15, H1' });
+  assert.equal(okScan.success, true);
+  if (okScan.success) assert.deepEqual(okScan.data.tfs, ['M15', 'H1']);
+  assert.equal(schemas.scanQuery.safeParse({ tfs: 'M15,W1' }).success, false);
+});
+
+test('journal POST and PATCH schemas enforce trade geometry and reject unknown keys', () => {
+  const validBuy = schemas.createTradeBody.safeParse({
+    symbol: 'XAUUSD',
+    tf: 'M15',
+    dir: 'bull',
+    grade: 'A',
+    entry: 4050,
+    stop: 4040,
+    target: 4070,
+    emotion: 'calm',
+    note: 'clean OB',
+  });
+  assert.equal(validBuy.success, true);
+
+  const invalidBuy = schemas.createTradeBody.safeParse({
+    symbol: 'XAUUSD',
+    tf: 'M15',
+    dir: 'bull',
+    entry: 4050,
+    stop: 4060,
+    target: 4070,
+  });
+  assert.equal(invalidBuy.success, false);
+
+  const extraKey = schemas.createTradeBody.safeParse({
+    symbol: 'XAUUSD',
+    tf: 'M15',
+    dir: 'bear',
+    entry: 4050,
+    stop: 4060,
+    target: 4030,
+    injected: true,
+  });
+  assert.equal(extraKey.success, false);
+
+  assert.equal(schemas.patchTradeBody.safeParse({ status: 'closed', resultR: 1.5 }).success, true);
+  assert.equal(schemas.patchTradeBody.safeParse({}).success, false);
+  assert.equal(schemas.patchTradeBody.safeParse({ status: 'won' }).success, false);
+});
+
+test('wsSubscribe validates subscribe payloads strictly', () => {
+  assert.equal(schemas.wsSubscribe.safeParse({ type: 'subscribe', symbol: 'XAUUSD', tf: 'M5' }).success, true);
+  assert.equal(schemas.wsSubscribe.safeParse({ type: 'subscribe', symbol: 'UNKNOWN', tf: 'M5' }).success, false);
+  assert.equal(schemas.wsSubscribe.safeParse({ type: 'ping' }).success, false);
+});
+
+test('bridgeCandlesResponseSchema validates bridge candles and error responses', () => {
+  const ok = bridgeCandlesResponseSchema.safeParse({
+    symbol: 'XAUUSD',
+    digits: 2,
+    candles: [[1794387300, 4050.1, 4052.0, 4049.5, 4051.2, 120]],
+  });
+  assert.equal(ok.success, true);
+
+  const err = bridgeCandlesResponseSchema.safeParse({ error: 'IPC send failed' });
+  assert.equal(err.success, true);
+
+  const badTuple = bridgeCandlesResponseSchema.safeParse({
+    symbol: 'XAUUSD',
+    digits: 2,
+    candles: [[1794387300, '4050.1', 4052, 4049, 4051, 10]],
+  });
+  assert.equal(badTuple.success, false);
+  if (!badTuple.success) assert.ok(formatZodError(badTuple.error).length > 0);
+});
+
+test('rawNewsFeedSchema parses valid ForexFactory records and rejects invalid ones', () => {
+  assert.equal(
+    rawNewsFeedSchema.safeParse([{ title: 'CPI m/m', country: 'USD', date: '2026-11-10T08:30:00-05:00', impact: 'High' }]).success,
+    true,
+  );
+  assert.equal(rawNewsFeedSchema.safeParse([{ title: 123 }]).success, false);
+});

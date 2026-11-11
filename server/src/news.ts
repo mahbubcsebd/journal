@@ -1,3 +1,4 @@
+import { formatZodError, rawNewsFeedSchema } from './schemas.js';
 import type { EconomicEvent, NewsAlert, NewsResponse } from './types.js';
 
 const CALENDAR_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
@@ -7,15 +8,6 @@ const RETRY_AFTER_FAIL_MS = 3 * 60 * 1000;
 /** Alert windows in minutes around the release time. */
 const HIGH_WINDOW = { before: 45, after: 15 };
 const MEDIUM_WINDOW = { before: 20, after: 10 };
-
-interface RawEvent {
-  title: string;
-  country: string;
-  date: string;
-  impact: string;
-  forecast?: string;
-  previous?: string;
-}
 
 let cachedEvents: EconomicEvent[] = [];
 let lastFetchTime = 0;
@@ -45,9 +37,10 @@ async function fetchCalendar(): Promise<EconomicEvent[]> {
         signal: AbortSignal.timeout(10000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as RawEvent[];
+      const parsedFeed = rawNewsFeedSchema.safeParse(await res.json());
+      if (!parsedFeed.success) throw new Error(`Invalid news feed: ${formatZodError(parsedFeed.error)}`);
 
-      const parsed: EconomicEvent[] = data
+      const parsed: EconomicEvent[] = parsedFeed.data
         .filter((d) => d.title && d.date)
         .map((d) => {
           const dt = new Date(d.date);

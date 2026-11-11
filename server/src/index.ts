@@ -3,13 +3,15 @@ import http from 'node:http';
 import cors from 'cors';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
+import type { z } from 'zod';
 import { notify, notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { backtest } from './backtest.js';
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { getEconomicNews } from './news.js';
 import { createProvider } from './providers/index.js';
-import type { Analysis, BacktestResult, Bias, Candle, ClientMessage, ScanRow, ServerMessage, TF, Trend } from './types.js';
+import { formatZodError, makeServerSchemas } from './schemas.js';
+import type { Analysis, BacktestResult, Bias, Candle, ScanRow, ServerMessage, TF, Trend } from './types.js';
 import { TF_SECONDS, TIMEFRAMES } from './types.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -143,30 +145,24 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
-const parseTf = (v: unknown, fallback: TF = 'M15'): TF | null => {
-  const tf = String(v ?? fallback) as TF;
-  return TIMEFRAMES.includes(tf) ? tf : null;
-};
-const parseSymbol = (v: unknown) => {
-  const s = String(v ?? provider.symbols[0]);
-  return provider.symbols.includes(s) ? s : null;
+const schemas = makeServerSchemas(provider.symbols);
+const parseInput = <T>(schema: z.ZodType<T>, input: unknown): { ok: true; data: T } | { ok: false; error: string } => {
+  const res = schema.safeParse(input);
+  return res.success ? { ok: true, data: res.data } : { ok: false, error: formatZodError(res.error) };
 };
 const fail = (res: express.Response, status: number, err: unknown) =>
   res.status(status).json({ error: err instanceof Error ? err.message : String(err) });
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, source: provider.name });
-});
-
-app.get('/api/meta', (_req, res) => {
-  res.json({ source: provider.name, symbols: provider.symbols, timeframes: TIMEFRAMES, telegram: telegramEnabled });
-});
+app.get('/api/health', (_req, res) => res.json({ ok: true, source: provider.name }));
+app.get('/api/meta', (_req, res) =>
+  res.json({ source: provider.name, symbols: provider.symbols, timeframes: TIMEFRAMES, telegram: telegramEnabled }),
+);
 
 app.get('/api/news', async (req, res) => {
-  const symbol = typeof req.query.symbol === 'string' ? req.query.symbol : 'XAUUSD';
+  const q = parseInput(schemas.newsQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
   try {
-    const news = await getEconomicNews(symbol);
-    res.json(news);
+    res.json(await getEconomicNews(q.data.symbol));
   } catch (err) {
     fail(res, 502, err);
   }
@@ -174,13 +170,12 @@ app.get('/api/news', async (req, res) => {
 
 /** Full analysis. With ?until=<candle time> it analyses history up to that candle (replay mode). */
 app.get('/api/analysis', async (req, res) => {
-  const symbol = parseSymbol(req.query.symbol);
-  const tf = parseTf(req.query.tf);
-  if (!symbol || !tf) return fail(res, 400, 'Unknown symbol or timeframe');
+  const q = parseInput(schemas.analysisQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  const { symbol, tf, until } = q.data;
   try {
     const all = await provider.getCandles(symbol, tf, HISTORY);
-    const until = Number(req.query.until);
-    if (Number.isFinite(until) && until > 0) {
+    if (until !== undefined) {
       return res.json({ analysis: analyze(all.filter((c) => c.time <= until), { symbol, tf }) });
     }
     const bias = await getBias(symbol);
@@ -194,9 +189,9 @@ app.get('/api/analysis', async (req, res) => {
 const backtestCache = new Map<string, { at: number; result: BacktestResult }>();
 
 app.get('/api/backtest', async (req, res) => {
-  const symbol = parseSymbol(req.query.symbol);
-  const tf = parseTf(req.query.tf);
-  if (!symbol || !tf) return fail(res, 400, 'Unknown symbol or timeframe');
+  const q = parseInput(schemas.backtestQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  const { symbol, tf } = q.data;
   try {
     const candles = (await provider.getCandles(symbol, tf, HISTORY)).slice(0, -1);
     const key = `${symbol}:${tf}:${candles[candles.length - 1]?.time}`;
@@ -215,10 +210,9 @@ app.get('/api/backtest', async (req, res) => {
 const scanCache = new Map<string, { at: number; rows: ScanRow[] }>();
 
 app.get('/api/scan', async (req, res) => {
-  const tfs = String(req.query.tfs ?? 'M15,H1,H4')
-    .split(',')
-    .map((t) => parseTf(t))
-    .filter((t): t is TF => t !== null);
+  const q = parseInput(schemas.scanQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  const { tfs } = q.data;
   const key = tfs.join(',');
   const hit = scanCache.get(key);
   if (hit && Date.now() - hit.at < 20000) return res.json({ rows: hit.rows });
@@ -265,27 +259,32 @@ app.get('/api/journal', async (_req, res) => {
 });
 
 app.post('/api/journal', async (req, res) => {
-  const symbol = parseSymbol(req.body?.symbol);
-  const tf = parseTf(req.body?.tf);
-  if (!symbol || !tf || !['bull', 'bear'].includes(req.body?.dir)) return fail(res, 400, 'Unknown symbol, timeframe or direction');
+  const body = parseInput(schemas.createTradeBody, req.body);
+  if (!body.ok) return fail(res, 400, body.error);
   try {
-    res.json({ trade: await addTrade(provider, { ...req.body, symbol, tf, entry: Number(req.body.entry), stop: Number(req.body.stop), target: Number(req.body.target) }) });
+    res.json({ trade: await addTrade(provider, body.data) });
   } catch (err) {
     fail(res, 400, err);
   }
 });
 
 app.patch('/api/journal/:id', async (req, res) => {
+  const params = parseInput(schemas.tradeIdParams, req.params);
+  if (!params.ok) return fail(res, 400, params.error);
+  const body = parseInput(schemas.patchTradeBody, req.body);
+  if (!body.ok) return fail(res, 400, body.error);
   try {
-    res.json({ trade: await updateTrade(req.params.id, req.body ?? {}) });
+    res.json({ trade: await updateTrade(params.data.id, body.data) });
   } catch (err) {
     fail(res, 404, err);
   }
 });
 
 app.delete('/api/journal/:id', async (req, res) => {
+  const params = parseInput(schemas.tradeIdParams, req.params);
+  if (!params.ok) return fail(res, 400, params.error);
   try {
-    await deleteTrade(req.params.id);
+    await deleteTrade(params.data.id);
     res.json({ ok: true });
   } catch (err) {
     fail(res, 404, err);
@@ -305,13 +304,19 @@ wss.on('connection', (ws) => {
   };
 
   ws.on('message', async (raw) => {
-    let msg: ClientMessage;
+    let json: unknown;
     try {
-      msg = JSON.parse(String(raw));
+      json = JSON.parse(String(raw));
     } catch {
+      send({ type: 'error', message: 'Invalid WebSocket JSON payload' });
       return;
     }
-    if (msg.type !== 'subscribe' || !TIMEFRAMES.includes(msg.tf) || !provider.symbols.includes(msg.symbol)) return;
+    const parsed = parseInput(schemas.wsSubscribe, json);
+    if (!parsed.ok) {
+      send({ type: 'error', message: parsed.error });
+      return;
+    }
+    const msg = parsed.data;
 
     const mine = ++request;
     leave(ws, current);

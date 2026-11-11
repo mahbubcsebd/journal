@@ -1,3 +1,4 @@
+import { bridgeCandlesResponseSchema, formatZodError } from '../schemas.js';
 import type { Candle, TF } from '../types.js';
 import type { Provider } from './index.js';
 
@@ -5,13 +6,6 @@ import type { Provider } from './index.js';
  * Live data from MetaTrader 5 (Exness) through bridge/mt5_bridge.py.
  * The bridge runs on the same Windows PC as the MT5 terminal.
  */
-
-interface BridgeCandles {
-  symbol: string;
-  digits: number;
-  candles: [number, number, number, number, number, number][];
-  error?: string;
-}
 
 const POLL_MS = 1000;
 /** Log once after this many failed polls in a row, not on every one. */
@@ -40,10 +34,14 @@ export class Mt5Provider implements Provider {
         `MT5 bridge is not reachable at ${this.bridgeUrl}. Open MetaTrader 5, log in, then run "python bridge/mt5_bridge.py".`,
       );
     }
-    const body = (await res.json()) as BridgeCandles;
-    if (!res.ok || body.error) throw new Error(body.error ?? `MT5 bridge returned ${res.status}`);
-    this.digits.set(symbol, body.digits);
-    return body.candles.map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }));
+    const parsed = bridgeCandlesResponseSchema.safeParse(await res.json());
+    if (!parsed.success) {
+      throw new Error(`Invalid MT5 bridge payload: ${formatZodError(parsed.error)}`);
+    }
+    if ('error' in parsed.data) throw new Error(parsed.data.error);
+    if (!res.ok) throw new Error(`MT5 bridge returned ${res.status}`);
+    this.digits.set(symbol, parsed.data.digits);
+    return parsed.data.candles.map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }));
   }
 
   async getDigits(symbol: string) {

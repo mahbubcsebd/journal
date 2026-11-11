@@ -1,0 +1,143 @@
+import { z } from 'zod';
+import { TIMEFRAMES, type Dir, type Emotion, type Grade, type TF } from './types.js';
+
+export const tfSchema = z.enum(TIMEFRAMES as [TF, ...TF[]]);
+export const dirSchema = z.enum(['bull', 'bear'] as const satisfies readonly Dir[]);
+export const gradeSchema = z.enum(['A', 'B', 'C'] as const satisfies readonly Grade[]);
+export const emotionSchema = z.enum(['calm', 'confident', 'fomo', 'revenge', 'fear', 'bored'] as const satisfies readonly Emotion[]);
+
+const optionalPositiveNumber = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((v) => Number(v))
+  .refine((n) => Number.isFinite(n) && n > 0, { message: 'Must be a positive number' })
+  .optional();
+
+/** Build strict request schemas bound to the active provider's symbol list. */
+export function makeServerSchemas(symbols: readonly string[]) {
+  const defaultSymbol = symbols[0] ?? 'XAUUSD';
+  const symbolSchema = z
+    .string()
+    .trim()
+    .min(1)
+    .refine((s) => symbols.includes(s), { message: 'Unknown symbol' });
+
+  const newsQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+  });
+
+  const analysisQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+    tf: tfSchema.default('M15'),
+    until: optionalPositiveNumber,
+  });
+
+  const backtestQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+    tf: tfSchema.default('M15'),
+  });
+
+  const scanQuery = z.strictObject({
+    tfs: z
+      .string()
+      .default('M15,H1,H4')
+      .transform((raw) =>
+        raw
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(tfSchema).min(1)),
+  });
+
+  const tradeIdParams = z.strictObject({
+    id: z.string().trim().min(1).max(128),
+  });
+
+  const createTradeBody = z
+    .strictObject({
+      symbol: symbolSchema,
+      tf: tfSchema,
+      dir: dirSchema,
+      grade: gradeSchema.nullable().optional().default(null),
+      entry: z.number().finite().positive(),
+      stop: z.number().finite().positive(),
+      target: z.number().finite().positive(),
+      emotion: emotionSchema.optional().default('calm'),
+      note: z.string().max(2000).optional().default(''),
+    })
+    .superRefine((v, ctx) => {
+      const valid = v.dir === 'bull' ? v.stop < v.entry && v.entry < v.target : v.target < v.entry && v.entry < v.stop;
+      if (!valid) {
+        ctx.addIssue({
+          code: 'custom',
+          message: v.dir === 'bull' ? 'A buy needs stop < entry < target' : 'A sell needs target < entry < stop',
+        });
+      }
+    });
+
+  const patchTradeBody = z
+    .strictObject({
+      note: z.string().max(2000).optional(),
+      emotion: emotionSchema.optional(),
+      status: z.literal('closed').optional(),
+      resultR: z.number().finite().optional(),
+    })
+    .refine((b) => Object.keys(b).length > 0, { message: 'Provide at least one field to update' });
+
+  const wsSubscribe = z.strictObject({
+    type: z.literal('subscribe'),
+    symbol: symbolSchema,
+    tf: tfSchema,
+  });
+
+  return {
+    newsQuery,
+    analysisQuery,
+    backtestQuery,
+    scanQuery,
+    tradeIdParams,
+    createTradeBody,
+    patchTradeBody,
+    wsSubscribe,
+  };
+}
+
+export const bridgeCandleTupleSchema = z.tuple([
+  z.number().int().nonnegative(),
+  z.number().finite(),
+  z.number().finite(),
+  z.number().finite(),
+  z.number().finite(),
+  z.number().int().nonnegative(),
+]);
+
+export const bridgeErrorSchema = z.strictObject({
+  error: z.string().min(1),
+});
+
+export const bridgeSuccessSchema = z.strictObject({
+  symbol: z.string().min(1),
+  digits: z.number().int().min(0).max(10),
+  candles: z.array(bridgeCandleTupleSchema),
+});
+
+export const bridgeCandlesResponseSchema = z.union([bridgeErrorSchema, bridgeSuccessSchema]);
+
+export const rawNewsEventSchema = z.object({
+  title: z.string(),
+  country: z.string(),
+  date: z.string(),
+  impact: z.string(),
+  forecast: z.string().optional(),
+  previous: z.string().optional(),
+});
+
+export const rawNewsFeedSchema = z.array(rawNewsEventSchema);
+
+export function formatZodError(err: z.ZodError): string {
+  return err.issues
+    .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+    .join('; ');
+}
