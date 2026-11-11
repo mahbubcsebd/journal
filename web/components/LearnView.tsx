@@ -9,7 +9,7 @@ const SCORE = ["displacement", "fvg", "sweep", "location", "fresh"] as const;
 export default function LearnView() {
   const t = useT();
   return (
-    <div className="brief-scroll flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+    <div className="brief-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
       <div className="mx-auto max-w-[720px]">
         <h1 className="text-[28px] font-semibold tracking-tight">{t("learn.title")}</h1>
         <p className="mt-1 text-mute">{t("learn.lede")}</p>

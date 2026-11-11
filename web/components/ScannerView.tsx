@@ -74,7 +74,7 @@ export default function ScannerView({
   const sorted = rows && [...rows].sort((a, b) => rank(a) - rank(b));
 
   return (
-    <div className="brief-scroll flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+    <div className="brief-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
       <div className={`mx-auto ${view === "grid" ? "max-w-[1400px]" : "max-w-[860px]"}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

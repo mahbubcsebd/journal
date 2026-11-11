@@ -274,7 +274,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
                   type="button"
                   onClick={() => onSelect(o.id === selectedId ? null : o.id)}
                   aria-pressed={o.id === selectedId}
-                  className={`grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5 text-left tabular-nums hover:bg-deck ${
+                  className={`relative grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-md px-2 py-1.5 text-left tabular-nums hover:bg-deck ${
                     o.id === selectedId ? "bg-deck" : ""
                   }`}
                 >

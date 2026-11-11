@@ -160,8 +160,8 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const showSplit = s.split && canSplit && !replay;
 
   return (
-    <div className={active ? "grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_380px]" : "hidden"}>
-      <main className={full ? "fixed inset-0 z-40 flex flex-col bg-water" : "flex min-h-0 flex-col"}>
+    <div className={active ? "grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden" : "hidden"}>
+      <main className={full ? "fixed inset-0 z-40 flex flex-col bg-water" : "flex min-h-0 flex-col lg:overflow-hidden"}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2.5 lg:px-5">
           <Segmented solid label={t("label.timeframe")} value={s.tf} onChange={setTf} options={TIMEFRAMES.map((x) => ({ value: x, label: x }))} />
           <Segmented
@@ -281,8 +281,8 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
 
         <div
           className={`grid ${
-            showSplit ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : "grid-rows-1"
-          } ${full ? "flex-1" : showSplit ? "h-[96svh] min-h-[600px] lg:h-auto lg:min-h-0 lg:flex-1" : "h-[58svh] min-h-[340px] lg:h-auto lg:flex-1"}`}
+            showSplit ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)]"
+          } ${full ? "min-h-0 flex-1" : showSplit ? "h-[96svh] min-h-[600px] lg:h-auto lg:min-h-0 lg:flex-1" : "h-[58svh] min-h-[340px] lg:h-auto lg:min-h-0 lg:flex-1"}`}
         >
           {showSplit && <HtfPane tf={htfFor(s.tf, s.splitTf)} mainTf={s.tf} positions={replay ? [] : positions} />}
           <div className="relative min-h-0">
@@ -325,7 +325,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
         </div>
       </main>
 
-      <aside className="brief-scroll border-t border-line bg-hull lg:overflow-y-auto lg:border-l lg:border-t-0">
+      <aside className="brief-scroll relative min-h-0 border-t border-line bg-hull lg:overflow-y-auto lg:border-l lg:border-t-0">
         <Brief
           analysis={analysis}
           bias={feed.bias}

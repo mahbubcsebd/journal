@@ -25,7 +25,7 @@ export function Score({ value, label }: { value: number; label: string }) {
 
 export function CheckRow({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
-    <li className={`flex items-start gap-2.5 ${ok ? "" : "text-mute"}`}>
+    <li className={`relative flex items-start gap-2.5 ${ok ? "" : "text-mute"}`}>
       <span
         aria-hidden
         className={`mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
@@ -111,3 +111,4 @@ export function OpenPositionsList({ positions }: { positions: OpenPosition[] }) 
     </ul>
   );
 }
+

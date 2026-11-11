@@ -262,7 +262,7 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   };
 
   return (
-    <div className="brief-scroll flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+    <div className="brief-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
       <div className="mx-auto max-w-[860px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

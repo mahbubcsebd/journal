@@ -14,6 +14,7 @@ import { useRiskGuard } from "@/lib/useRiskGuard";
 import AlertsSheet from "./AlertsSheet";
 import BacktestView from "./BacktestView";
 import ChartScreen from "./ChartScreen";
+import ChatPanel from "./ChatPanel";
 import JournalView from "./JournalView";
 import LearnView from "./LearnView";
 import NewsAlertBanner, { NewsPill } from "./NewsAlertBanner";
@@ -126,8 +127,8 @@ function Shell() {
   const closeAt = feed.analysis ? feed.analysis.lastTime + 2 * TF_SECONDS[s.tf] : 0;
 
   return (
-    <div className="flex min-h-svh flex-col pb-14 lg:h-svh lg:pb-0">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2.5 lg:px-5">
+    <div className="flex min-h-svh flex-col pb-14 lg:h-svh lg:overflow-hidden lg:pb-0">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2.5 lg:px-5">
         <span className="text-[18px] font-bold tracking-tight">SMC Desk</span>
 
         <nav aria-label={t("label.sections")} className="hidden gap-1 lg:flex">
@@ -145,7 +146,7 @@ function Shell() {
         </nav>
 
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label>
+          <label className="relative">
             <span className="sr-only">{t("label.market")}</span>
             <select
               value={s.symbol}
@@ -257,6 +258,8 @@ function Shell() {
           </p>
         ))}
       </div>
+
+      <ChatPanel symbol={s.symbol} tf={s.tf} tab={tab} />
 
       {settingsOpen && <SettingsSheet telegram={meta.telegram} onClose={() => setSettingsOpen(false)} />}
       {alertsOpen && (

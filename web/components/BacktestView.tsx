@@ -215,7 +215,7 @@ function BacktestPanel({
 export default function BacktestView() {
   const { s } = useSettings();
   return (
-    <div className="brief-scroll flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+    <div className="brief-scroll min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
       <BacktestPanel
         key={s.symbol}
         symbol={s.symbol}
