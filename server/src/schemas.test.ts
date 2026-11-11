@@ -83,6 +83,30 @@ test('journal POST and PATCH schemas enforce trade geometry and reject unknown k
   assert.equal(schemas.patchTradeBody.safeParse({ status: 'closed', resultR: 1.5 }).success, true);
   assert.equal(schemas.patchTradeBody.safeParse({}).success, false);
   assert.equal(schemas.patchTradeBody.safeParse({ status: 'won' }).success, false);
+  assert.equal(
+    schemas.createTradeBody.safeParse({
+      symbol: 'XAUUSD',
+      tf: 'M15',
+      dir: 'bull',
+      entry: 4050,
+      stop: 4040,
+      target: 4070,
+      chartImage: 'data:image/webp;base64,QUJD',
+    }).success,
+    true,
+  );
+  assert.equal(
+    schemas.createTradeBody.safeParse({
+      symbol: 'XAUUSD',
+      tf: 'M15',
+      dir: 'bull',
+      entry: 4050,
+      stop: 4040,
+      target: 4070,
+      chartImage: 'https://evil.example/img.png',
+    }).success,
+    false,
+  );
 });
 
 test('wsSubscribe validates subscribe payloads strictly', () => {

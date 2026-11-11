@@ -71,11 +71,17 @@ function initSchema(db: DatabaseSync) {
   const cols = new Set(
     (db.prepare('PRAGMA table_info(journal_trades)').all() as Array<{ name: string }>).map((c) => c.name),
   );
-  if (!cols.has('external_id')) db.exec('ALTER TABLE journal_trades ADD COLUMN external_id TEXT');
-  if (!cols.has('pnl_usd')) db.exec('ALTER TABLE journal_trades ADD COLUMN pnl_usd REAL');
-  if (!cols.has('source')) db.exec("ALTER TABLE journal_trades ADD COLUMN source TEXT NOT NULL DEFAULT 'paper'");
-  if (!cols.has('volume')) db.exec('ALTER TABLE journal_trades ADD COLUMN volume REAL');
-  if (!cols.has('exit_price')) db.exec('ALTER TABLE journal_trades ADD COLUMN exit_price REAL');
+  const extraCols: readonly [string, string][] = [
+    ['external_id', 'TEXT'],
+    ['pnl_usd', 'REAL'],
+    ['source', "TEXT NOT NULL DEFAULT 'paper'"],
+    ['volume', 'REAL'],
+    ['exit_price', 'REAL'],
+    ['chart_image', 'TEXT'],
+  ];
+  for (const [col, def] of extraCols) {
+    if (!cols.has(col)) db.exec(`ALTER TABLE journal_trades ADD COLUMN ${col} ${def}`);
+  }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_journal_external ON journal_trades(external_id) WHERE external_id IS NOT NULL');
 }
 
@@ -292,6 +298,7 @@ export interface TradeRow {
   pnl_usd?: number | null;
   volume?: number | null;
   exit_price?: number | null;
+  chart_image?: string | null;
 }
 
 export function rowToTrade(r: TradeRow): JournalTrade {
@@ -318,6 +325,7 @@ export function rowToTrade(r: TradeRow): JournalTrade {
     ...(r.pnl_usd !== null && r.pnl_usd !== undefined ? { pnlUsd: Number(r.pnl_usd) } : {}),
     ...(r.volume !== null && r.volume !== undefined ? { volume: Number(r.volume) } : {}),
     ...(r.exit_price !== null && r.exit_price !== undefined ? { exitPrice: Number(r.exit_price) } : {}),
+    ...(r.chart_image ? { chartImage: r.chart_image } : {}),
   };
 }
 

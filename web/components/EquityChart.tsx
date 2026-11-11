@@ -10,22 +10,47 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COLORS, fmtR, fmtTime, rgba } from "@/lib/format";
+import { COLORS, fmt, fmtR, fmtTime, rgba } from "@/lib/format";
 import type { BacktestTrade } from "@/lib/types";
 
+export interface EquityPointInput {
+  time: number;
+  value: number;
+}
+
 interface Props {
-  trades: BacktestTrade[];
-  from: number;
+  trades?: BacktestTrade[];
+  from?: number;
+  points?: EquityPointInput[];
+  unit?: "R" | "USD";
   localTime: boolean;
   label: string;
 }
 
-export default function EquityChart({ trades, from, localTime, label }: Props) {
-  const box = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ r: number; time: number } | null>(null);
+function formatMetric(value: number, unit: "R" | "USD"): string {
+  if (unit === "USD") {
+    return `${value > 0 ? "+" : value < 0 ? "-" : ""}$${fmt(Math.abs(value), 2)}`;
+  }
+  return fmtR(value);
+}
 
-  const points = useMemo<LineData<UTCTimestamp>[]>(() => {
-    if (trades.length === 0) return [];
+export default function EquityChart({ trades, from = 0, points: rawPoints, unit = "R", localTime, label }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<{ val: number; time: number } | null>(null);
+
+  const seriesData = useMemo<LineData<UTCTimestamp>[]>(() => {
+    if (rawPoints && rawPoints.length > 0) {
+      const baseTime = rawPoints[0].time - 60;
+      const out: LineData<UTCTimestamp>[] = [{ time: baseTime as UTCTimestamp, value: 0 }];
+      let prevTime = baseTime;
+      for (const p of rawPoints) {
+        const t = Math.max(prevTime + 1, p.time);
+        prevTime = t;
+        out.push({ time: t as UTCTimestamp, value: p.value });
+      }
+      return out;
+    }
+    if (!trades || trades.length === 0) return [];
     const baseTime = Math.min(from || trades[0].entryTime, trades[0].entryTime) - 60;
     const out: LineData<UTCTimestamp>[] = [{ time: baseTime as UTCTimestamp, value: 0 }];
     let equity = 0;
@@ -37,14 +62,14 @@ export default function EquityChart({ trades, from, localTime, label }: Props) {
       out.push({ time: t as UTCTimestamp, value: equity });
     }
     return out;
-  }, [trades, from]);
+  }, [trades, from, rawPoints]);
 
-  const finalR = points.length ? points[points.length - 1].value : 0;
+  const finalVal = seriesData.length ? seriesData[seriesData.length - 1].value : 0;
 
   useEffect(() => {
     const el = box.current;
-    if (!el || points.length === 0) return;
-    const up = finalR >= 0;
+    if (!el || seriesData.length === 0) return;
+    const up = finalVal >= 0;
 
     const chart = createChart(el, {
       autoSize: true,
@@ -67,7 +92,7 @@ export default function EquityChart({ trades, from, localTime, label }: Props) {
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
       localization: {
-        priceFormatter: (p: number) => `${p > 0 ? "+" : ""}${p.toFixed(2)} R`,
+        priceFormatter: (p: number) => formatMetric(p, unit),
         timeFormatter: (t: number) => fmtTime(t, localTime),
       },
     });
@@ -78,7 +103,7 @@ export default function EquityChart({ trades, from, localTime, label }: Props) {
       priceLineVisible: false,
       lastValueVisible: true,
     });
-    line.setData(points);
+    line.setData(seriesData);
     line.createPriceLine({
       price: 0,
       color: COLORS.line,
@@ -98,23 +123,23 @@ export default function EquityChart({ trades, from, localTime, label }: Props) {
         setHover(null);
         return;
       }
-      setHover({ r: d.value, time: Number(param.time) });
+      setHover({ val: d.value, time: Number(param.time) });
     });
 
     return () => {
       setHover(null);
       chart.remove();
     };
-  }, [points, finalR, localTime]);
+  }, [seriesData, finalVal, localTime, unit]);
 
-  const active = hover ?? (points.length ? { r: finalR, time: Number(points[points.length - 1].time) } : null);
+  const active = hover ?? (seriesData.length ? { val: finalVal, time: Number(seriesData[seriesData.length - 1].time) } : null);
 
   return (
     <div className="relative">
       {active && (
         <div className="pointer-events-none mb-2 flex items-center justify-between text-[13px] tabular-nums">
           <span className="text-mute">{fmtTime(active.time, localTime)}</span>
-          <span className={`font-semibold ${active.r >= 0 ? "text-jade" : "text-coral"}`}>{fmtR(active.r)}</span>
+          <span className={`font-semibold ${active.val >= 0 ? "text-jade" : "text-coral"}`}>{formatMetric(active.val, unit)}</span>
         </div>
       )}
       <div ref={box} role="img" aria-label={label} className="h-[220px] w-full" />

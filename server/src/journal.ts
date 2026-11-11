@@ -109,7 +109,7 @@ export async function listTrades(provider: Provider, db = getDb()): Promise<Jour
   return trades;
 }
 
-type NewTrade = Pick<JournalTrade, 'symbol' | 'tf' | 'dir' | 'grade' | 'entry' | 'stop' | 'target' | 'emotion' | 'note'>;
+type NewTrade = Pick<JournalTrade, 'symbol' | 'tf' | 'dir' | 'grade' | 'entry' | 'stop' | 'target' | 'emotion' | 'note' | 'chartImage'>;
 
 export async function addTrade(provider: Provider, input: NewTrade, db = getDb()): Promise<JournalTrade> {
   const { entry, stop, target } = input;
@@ -133,12 +133,13 @@ export async function addTrade(provider: Provider, input: NewTrade, db = getDb()
     status: 'pending',
     emotion: input.emotion ?? 'calm',
     note: String(input.note ?? '').slice(0, 2000),
+    ...(input.chartImage ? { chartImage: input.chartImage } : {}),
   };
   db.prepare(
     `INSERT INTO journal_trades (
        id, symbol, tf, dir, grade, entry, stop, target, rr, digits,
-       created_at, filled_at, closed_at, status, result_r, emotion, note
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?, ?)`,
+       created_at, filled_at, closed_at, status, result_r, emotion, note, chart_image
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?, ?, ?)`,
   ).run(
     trade.id,
     trade.symbol,
@@ -154,6 +155,7 @@ export async function addTrade(provider: Provider, input: NewTrade, db = getDb()
     trade.status,
     trade.emotion,
     trade.note,
+    trade.chartImage ?? null,
   );
   return trade;
 }

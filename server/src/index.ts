@@ -8,6 +8,7 @@ import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
+import { analyzeJournal } from './journalAnalytics.js';
 import { getEconomicNews } from './news.js';
 import { createProvider } from './providers/index.js';
 import { calculatePositionSize } from './risk.js';
@@ -24,7 +25,7 @@ const hub = new MarketHub(provider);
 // ---- HTTP ------------------------------------------------------------------
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '512kb' }));
 
 const schemas = makeServerSchemas(provider.symbols);
 const parseInput = <T>(schema: z.ZodType<T>, input: unknown): { ok: true; data: T } | { ok: false; error: string } => {
@@ -169,7 +170,8 @@ app.get('/api/scan', async (req, res) => {
 
 app.get('/api/journal', async (_req, res) => {
   try {
-    res.json({ trades: await listTrades(provider) });
+    const trades = await listTrades(provider);
+    res.json({ trades, analytics: analyzeJournal(trades) });
   } catch (err) {
     fail(res, 500, err);
   }

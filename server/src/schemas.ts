@@ -92,6 +92,11 @@ export function makeServerSchemas(symbols: readonly string[]) {
       target: z.number().finite().positive(),
       emotion: emotionSchema.optional().default('calm'),
       note: z.string().max(2000).optional().default(''),
+      chartImage: z
+        .string()
+        .max(400_000)
+        .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, { message: 'Invalid image data URL' })
+        .optional(),
     })
     .superRefine((v, ctx) => {
       const valid = v.dir === 'bull' ? v.stop < v.entry && v.entry < v.target : v.target < v.entry && v.entry < v.stop;

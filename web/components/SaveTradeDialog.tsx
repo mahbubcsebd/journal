@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { api, fmt, fmtR, lotSize } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
@@ -14,6 +15,7 @@ interface Props {
   symbol: string;
   tf: TF;
   setup: Setup;
+  chartImage?: string | null;
   onClose(): void;
   onSaved(): void;
 }
@@ -27,7 +29,7 @@ export function todayUsage(trades: JournalTrade[]) {
   return { count: today.length, lostR };
 }
 
-export default function SaveTradeDialog({ symbol, tf, setup, onClose, onSaved }: Props) {
+export default function SaveTradeDialog({ symbol, tf, setup, chartImage, onClose, onSaved }: Props) {
   const t = useT();
   const { s } = useSettings();
   const [entry, setEntry] = useState(String(setup.entry));
@@ -35,6 +37,7 @@ export default function SaveTradeDialog({ symbol, tf, setup, onClose, onSaved }:
   const [target, setTarget] = useState(String(setup.target));
   const [emotion, setEmotion] = useState<Emotion>("calm");
   const [note, setNote] = useState("");
+  const [attachImage, setAttachImage] = useState(Boolean(chartImage));
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [usage, setUsage] = useState<{ count: number; lostR: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +62,18 @@ export default function SaveTradeDialog({ symbol, tf, setup, onClose, onSaved }:
     try {
       await api("/api/journal", {
         method: "POST",
-        body: JSON.stringify({ symbol, tf, dir: setup.dir, grade: setup.grade, entry: Number(entry), stop: Number(stop), target: Number(target), emotion, note }),
+        body: JSON.stringify({
+          symbol,
+          tf,
+          dir: setup.dir,
+          grade: setup.grade,
+          entry: Number(entry),
+          stop: Number(stop),
+          target: Number(target),
+          emotion,
+          note,
+          ...(attachImage && chartImage ? { chartImage } : {}),
+        }),
       });
       onSaved();
     } catch (err) {
@@ -132,6 +146,30 @@ export default function SaveTradeDialog({ symbol, tf, setup, onClose, onSaved }:
         {t("save.note")}
         <textarea className={`${inputClass} mt-1 text-ink`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+
+      {chartImage && (
+        <div className="mt-4">
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-mute">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[#57bfa4]"
+              checked={attachImage}
+              onChange={(e) => setAttachImage(e.target.checked)}
+            />
+            <span>{t("journal.attachChart")}</span>
+          </label>
+          {attachImage && (
+            <Image
+              unoptimized
+              src={chartImage}
+              alt={t("journal.chartSnapshot")}
+              width={280}
+              height={158}
+              className="mt-2 h-24 w-auto rounded border border-line object-cover"
+            />
+          )}
+        </div>
+      )}
 
       {error && <p className="mt-3 text-coral">{error}</p>}
       <div className="mt-5 flex items-center gap-3">

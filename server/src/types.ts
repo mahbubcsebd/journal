@@ -347,6 +347,44 @@ export interface JournalTrade {
   pnlUsd?: number;
   volume?: number;
   exitPrice?: number;
+  chartImage?: string;
+}
+
+export interface JournalBucketStats {
+  trades: number;
+  wins: number;
+  winRate: number;
+  totalR: number;
+  avgR: number;
+  totalUsd: number;
+  rTrades: number;
+  usdTrades: number;
+}
+
+export interface JournalEquityPoint {
+  time: number;
+  cumulativeR: number;
+  cumulativeUsd: number;
+}
+
+export interface CalendarDayCell {
+  date: string;
+  weekday: number;
+  trades: number;
+  wins: number;
+  totalR: number;
+  totalUsd: number;
+}
+
+export type SetupBucketKey = Grade | 'none';
+
+export interface JournalAnalytics {
+  overall: JournalBucketStats;
+  byGrade: Record<SetupBucketKey, JournalBucketStats>;
+  bySession: Record<SessionKey, JournalBucketStats>;
+  byWeekday: Record<WeekdayKey, JournalBucketStats>;
+  equityCurve: JournalEquityPoint[];
+  calendarDays: CalendarDayCell[];
 }
 
 export interface AccountSummary {

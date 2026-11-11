@@ -1,12 +1,14 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { api, downloadFile, fmt, fmtR, fmtTime } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
-import type { Emotion, JournalTrade, TradeStatus } from "@/lib/types";
+import type { Emotion, JournalAnalytics as JournalAnalyticsData, JournalTrade, TradeStatus } from "@/lib/types";
 import { useNowSec } from "@/lib/useNews";
+import JournalAnalytics from "./JournalAnalytics";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
-import { buttonClass, inputClass, Stat } from "./ui";
+import { buttonClass, inputClass, Modal, Stat } from "./ui";
 
 const STATUS_COLOR: Record<TradeStatus, string> = {
   pending: "text-gold",
@@ -25,6 +27,7 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
   const t = useT();
   const { s } = useSettings();
   const [open, setOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [note, setNote] = useState(trade.note);
   const [closeR, setCloseR] = useState("0");
   const d = trade.digits;
@@ -143,6 +146,34 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
               {t("journal.delete")}
             </button>
           </div>
+
+          {trade.chartImage && (
+            <div className="mt-4 border-t border-line pt-3">
+              <p className="mb-2 text-[13px] text-mute">{t("journal.chartSnapshot")}</p>
+              <button type="button" onClick={() => setPreviewOpen(true)} aria-label={t("journal.viewChart")} className="block rounded border border-line hover:border-mute">
+                <Image
+                  unoptimized
+                  src={trade.chartImage}
+                  alt={t("journal.chartSnapshot")}
+                  width={320}
+                  height={180}
+                  className="h-28 w-auto rounded object-cover"
+                />
+              </button>
+              {previewOpen && (
+                <Modal title={`${trade.symbol} ${trade.tf} · ${t("journal.chartSnapshot")}`} onClose={() => setPreviewOpen(false)}>
+                  <Image
+                    unoptimized
+                    src={trade.chartImage}
+                    alt={t("journal.chartSnapshot")}
+                    width={960}
+                    height={540}
+                    className="h-auto w-full rounded border border-line"
+                  />
+                </Modal>
+              )}
+            </div>
+          )}
         </div>
       )}
     </li>
@@ -153,13 +184,15 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   const t = useT();
   const { s } = useSettings();
   const [trades, setTrades] = useState<JournalTrade[] | null>(null);
+  const [analytics, setAnalytics] = useState<JournalAnalyticsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const nowSec = useNowSec(60_000);
 
   const load = useCallback(() => {
-    api<{ trades: JournalTrade[] }>("/api/journal")
+    api<{ trades: JournalTrade[]; analytics?: JournalAnalyticsData }>("/api/journal")
       .then((r) => {
         setTrades(r.trades);
+        setAnalytics(r.analytics ?? null);
         setError(null);
       })
       .catch((err) => setError((err as Error).message));
@@ -219,6 +252,7 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   const remove = async (id: string) => {
     await api(`/api/journal/${id}`, { method: "DELETE" });
     setTrades((list) => list && list.filter((x) => x.id !== id));
+    load();
     toast(t("journal.deleted"));
   };
 
@@ -260,6 +294,8 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
               )}
             </dl>
 
+            {analytics && <JournalAnalytics analytics={analytics} localTime={s.localTime} />}
+
             {byEmotion.length > 0 && (
               <>
                 <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("journal.byEmotion")}</h2>
@@ -281,7 +317,10 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
                 <TradeRow
                   key={x.id}
                   trade={x}
-                  onChange={(next) => setTrades((list) => list && list.map((y) => (y.id === next.id ? next : y)))}
+                  onChange={(next) => {
+                    setTrades((list) => list && list.map((y) => (y.id === next.id ? next : y)));
+                    load();
+                  }}
                   onDelete={() => remove(x.id)}
                 />
               ))}

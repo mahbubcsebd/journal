@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { captureChartBlob, captureChartDataUrl } from "@/lib/chartImage";
 import { api, downloadFile, fmtTime } from "@/lib/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/settings";
 import { TIMEFRAMES, type Analysis, type Candle, type OpenPosition, type TF } from "@/lib/types";
@@ -38,7 +39,7 @@ export default function ChartScreen({ active, feed, positions, onHandlers, toast
   const replayOn = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [savingShot, setSavingShot] = useState<{ open: boolean; chartImage: string | null }>({ open: false, chartImage: null });
   const [replay, setReplay] = useState<Replay | null>(null);
 
   // Live candles go straight into the chart; replay freezes the chart but keeps collecting them.
@@ -115,14 +116,7 @@ export default function ChartScreen({ active, feed, positions, onHandlers, toast
   const screenshot = () => {
     const shot = chart.current?.screenshot();
     if (!shot) return;
-    const out = document.createElement("canvas");
-    out.width = shot.width;
-    out.height = shot.height;
-    const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#0f1c24";
-    ctx.fillRect(0, 0, out.width, out.height);
-    ctx.drawImage(shot, 0, 0);
-    out.toBlob((blob) => blob && downloadFile(`${s.symbol}-${s.tf}.png`, blob));
+    void captureChartBlob(shot).then((blob) => blob && downloadFile(`${s.symbol}-${s.tf}.png`, blob));
   };
 
   const setTf = useCallback((tf: TF) => set({ tf }), [set]);
@@ -293,18 +287,22 @@ export default function ChartScreen({ active, feed, positions, onHandlers, toast
           positions={positions}
           onSelect={setSelectedId}
           onTimeframe={setTf}
-          onSave={() => setSaving(true)}
+          onSave={() => {
+            const shot = chart.current?.screenshot();
+            setSavingShot({ open: true, chartImage: shot ? captureChartDataUrl(shot) : null });
+          }}
         />
       </aside>
 
-      {saving && feed.analysis?.setup && (
+      {savingShot.open && feed.analysis?.setup && (
         <SaveTradeDialog
           symbol={s.symbol}
           tf={s.tf}
           setup={feed.analysis.setup}
-          onClose={() => setSaving(false)}
+          chartImage={savingShot.chartImage}
+          onClose={() => setSavingShot({ open: false, chartImage: null })}
           onSaved={() => {
-            setSaving(false);
+            setSavingShot({ open: false, chartImage: null });
             toast(t("save.done"));
           }}
         />
