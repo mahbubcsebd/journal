@@ -148,6 +148,17 @@ export interface OteZone {
 }
 
 export type CheckKey = 'structure' | 'htf' | 'location' | 'displacement' | 'fvg' | 'sweep' | 'fresh' | 'killzone' | 'judas';
+export const CHECK_KEYS: readonly CheckKey[] = [
+  'structure',
+  'htf',
+  'location',
+  'displacement',
+  'fvg',
+  'sweep',
+  'fresh',
+  'killzone',
+  'judas',
+];
 export type TargetKind = LiquidityKind | 'RANGE' | 'FIXED';
 export type NoteCode = '' | 'few_candles' | 'no_structure' | 'weak_zones' | 'no_zone';
 export type Grade = 'A' | 'B' | 'C';
@@ -205,6 +216,10 @@ export type Bias = Record<TF, Trend>;
 
 // ---- Backtest ----------------------------------------------------------------
 export type ExitReason = 'tp' | 'sl' | 'be';
+export type SessionKey = 'asia' | 'london' | 'newyork' | 'off';
+export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export const SESSION_KEYS: readonly SessionKey[] = ['asia', 'london', 'newyork', 'off'];
+export const WEEKDAY_KEYS: readonly WeekdayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 export interface BacktestConfig {
   /** Bid/Ask spread in price units */
@@ -230,6 +245,7 @@ export interface BacktestTrade {
   /** Realized R after partial TP, break-even and costs */
   resultR: number;
   exitReason?: ExitReason;
+  checks?: SetupCheck[];
 }
 
 export interface BacktestStats {
@@ -239,10 +255,18 @@ export interface BacktestStats {
   winRate: number;
   totalR: number;
   avgR: number;
+  expectancy: number;
+  avgWinR: number;
+  avgLossR: number;
   profitFactor: number | null;
   maxDrawdownR: number;
   /** setups that never filled */
   cancelled: number;
+}
+
+export interface CheckBreakdown {
+  passed: BacktestStats;
+  failed: BacktestStats;
 }
 
 export interface BacktestResult {
@@ -255,6 +279,9 @@ export interface BacktestResult {
   config?: BacktestConfig;
   stats: BacktestStats;
   byGrade: Record<Grade, BacktestStats>;
+  bySession: Record<SessionKey, BacktestStats>;
+  byWeekday: Record<WeekdayKey, BacktestStats>;
+  byCheck: Record<CheckKey, CheckBreakdown>;
   trades: BacktestTrade[];
 }
 

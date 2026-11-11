@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   backtest,
+  buildCheckBreakdown,
   createHtfTrendTracker,
   DEFAULT_BACKTEST_CONFIG,
+  sessionAt,
   stepOpenTrade,
   summarize,
   tryFillPending,
+  weekdayAt,
   type OpenTradeState,
 } from './backtest.js';
 import type { BacktestConfig, Candle, Setup } from './types.js';
@@ -212,4 +215,54 @@ test('summarize and backtest compute valid stats without mutating candles', asyn
   assert.equal(s.losses, 0);
   assert.equal(s.cancelled, 1);
   assert.equal(s.totalR, 1.95);
+  assert.equal(s.expectancy, 0.975);
+  assert.equal(s.avgWinR, 1.95);
+  assert.equal(s.avgLossR, 0);
+
+  // Verify session/weekday helpers and checklist breakdowns
+  // 2024-01-08 (Monday) 08:00 UTC -> London killzone; 2024-01-09 (Tuesday) 02:00 UTC -> Asia
+  const monLondon = Date.UTC(2024, 0, 8, 8, 0) / 1000;
+  const tueAsia = Date.UTC(2024, 0, 9, 2, 0) / 1000;
+  assert.equal(sessionAt(monLondon), 'london');
+  assert.equal(weekdayAt(monLondon), 'mon');
+  assert.equal(sessionAt(tueAsia), 'asia');
+  assert.equal(weekdayAt(tueAsia), 'tue');
+
+  const checks = buildCheckBreakdown([
+    {
+      dir: 'bull',
+      grade: 'A',
+      entry: 100,
+      stop: 90,
+      target: 120,
+      rr: 2,
+      signalTime: monLondon,
+      entryTime: monLondon,
+      exitTime: monLondon + 900,
+      resultR: 2,
+      checks: [
+        { key: 'sweep', ok: true },
+        { key: 'htf', ok: false },
+      ],
+    },
+    {
+      dir: 'bear',
+      grade: 'B',
+      entry: 100,
+      stop: 110,
+      target: 80,
+      rr: 2,
+      signalTime: tueAsia,
+      entryTime: tueAsia,
+      exitTime: tueAsia + 900,
+      resultR: -1,
+      checks: [
+        { key: 'sweep', ok: false },
+        { key: 'htf', ok: true },
+      ],
+    },
+  ]);
+  assert.equal(checks.sweep.passed.wins, 1);
+  assert.equal(checks.sweep.failed.losses, 1);
+  assert.equal(checks.htf.passed.avgR, -1);
 });

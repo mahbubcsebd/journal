@@ -77,7 +77,7 @@ app.get('/api/backtest', async (req, res) => {
     const htfCandles = htf ? (await syncCandles(provider, symbol, htf, HISTORY)).slice(0, -1) : undefined;
     const lastLtf = candles[candles.length - 1]?.time ?? 0;
     const lastHtf = htfCandles?.[htfCandles.length - 1]?.time ?? 0;
-    const key = `${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
+    const key = `v2:${symbol}:${tf}:${lastLtf}:${lastHtf}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
     let result = getBacktestRun(key);
     if (!result) {
       result = await backtest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles });

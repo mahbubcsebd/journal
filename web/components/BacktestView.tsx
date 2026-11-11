@@ -1,10 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { api, fmt, fmtR, fmtTime } from "@/lib/format";
+import { api, downloadFile, fmt, fmtR, fmtTime } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
-import { TIMEFRAMES, type BacktestResult, type BacktestTrade, type Grade, type TF } from "@/lib/types";
-import { primaryClass, Segmented, Stat } from "./ui";
+import {
+  CHECK_KEYS,
+  SESSION_KEYS,
+  TIMEFRAMES,
+  WEEKDAY_KEYS,
+  type BacktestResult,
+  type BacktestStats,
+  type Grade,
+  type TF,
+} from "@/lib/types";
+import EquityChart from "./EquityChart";
+import { buttonClass, primaryClass, Segmented, Stat } from "./ui";
 
 function defaultSpread(symbol: string): number {
   if (symbol.includes("XAU")) return 0.3;
@@ -13,24 +23,84 @@ function defaultSpread(symbol: string): number {
   return 0.00015;
 }
 
-/** Running total of R after each trade, drawn as a line. */
-function EquityCurve({ trades, label }: { trades: BacktestTrade[]; label: string }) {
-  const points = [0];
-  for (const tr of trades) points.push(points[points.length - 1] + tr.resultR);
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const span = max - min || 1;
-  const W = 800;
-  const H = 200;
-  const x = (i: number) => (i / Math.max(1, points.length - 1)) * W;
-  const y = (v: number) => H - 8 - ((v - min) / span) * (H - 16);
-  const path = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const up = points[points.length - 1] >= 0;
+function csvCell(v: string | number): string {
+  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
+  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+function exportBacktestCsv(result: BacktestResult, localTime: boolean) {
+  const header = [
+    "Signal Time",
+    "Entry Time",
+    "Exit Time",
+    "Side",
+    "Grade",
+    "Entry",
+    "Stop",
+    "Target",
+    "RR",
+    "Exit",
+    "Result (R)",
+    "Checks Passed",
+  ];
+  const rows = result.trades.map((tr) => [
+    fmtTime(tr.signalTime, localTime),
+    fmtTime(tr.entryTime, localTime),
+    fmtTime(tr.exitTime, localTime),
+    tr.dir === "bull" ? "Buy" : "Sell",
+    tr.grade,
+    tr.entry.toFixed(result.digits),
+    tr.stop.toFixed(result.digits),
+    tr.target.toFixed(result.digits),
+    tr.rr.toFixed(2),
+    (tr.exitReason ?? "").toUpperCase(),
+    tr.resultR.toFixed(4),
+    (tr.checks ?? []).filter((c) => c.ok).map((c) => c.key).join(";"),
+  ]);
+  const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+  downloadFile(`backtest-${result.symbol}-${result.tf}.csv`, csv, "text/csv;charset=utf-8");
+}
+
+function BreakdownTable({
+  title,
+  colLabel,
+  rows,
+}: {
+  title: string;
+  colLabel: string;
+  rows: { key: string; label: string; stats: BacktestStats }[];
+}) {
+  const t = useT();
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[200px] w-full" preserveAspectRatio="none">
-      <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="var(--color-line)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-      <path d={path} fill="none" stroke={up ? "var(--color-jade)" : "var(--color-coral)"} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div className="min-w-0">
+      <h2 className="mb-2 text-[13px] font-semibold text-mute">{title}</h2>
+      <table className="w-full text-left text-[14px] tabular-nums">
+        <thead className="text-[13px] text-mute">
+          <tr>
+            <th className="py-1 font-normal">{colLabel}</th>
+            <th className="py-1 font-normal">{t("bt.trades")}</th>
+            <th className="py-1 font-normal">{t("bt.winRate")}</th>
+            <th className="py-1 font-normal">{t("bt.avgR")}</th>
+            <th className="py-1 text-right font-normal">{t("bt.totalR")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ key, label, stats: x }) => (
+            <tr key={key} className="border-t border-line">
+              <td className="py-1.5 font-semibold">{label}</td>
+              <td>{x.trades}</td>
+              <td>{x.trades ? `${(x.winRate * 100).toFixed(0)}%` : "—"}</td>
+              <td className={x.trades ? (x.avgR >= 0 ? "text-jade" : "text-coral") : "text-mute"}>
+                {x.trades ? fmtR(x.avgR) : "—"}
+              </td>
+              <td className={`text-right ${x.trades ? (x.totalR >= 0 ? "text-jade" : "text-coral") : "text-mute"}`}>
+                {x.trades ? fmtR(x.totalR) : "—"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -71,9 +141,12 @@ function BacktestPanel({ symbol, initialTf, localTime }: { symbol: string; initi
   const st = result?.stats;
   const digits = result?.digits ?? 2;
   const grades: Grade[] = ["A", "B", "C"];
+  const activeWeekdays = result
+    ? WEEKDAY_KEYS.filter((d) => result.byWeekday[d].trades > 0 || (d !== "sat" && d !== "sun"))
+    : [];
 
   return (
-    <div className="mx-auto max-w-[860px]">
+    <div className="mx-auto max-w-[960px]">
       <h1 className="text-[28px] font-semibold tracking-tight">{t("bt.title")}</h1>
       <p className="mt-1 max-w-[62ch] text-mute">{t("bt.lede")}</p>
 
@@ -83,6 +156,11 @@ function BacktestPanel({ symbol, initialTf, localTime }: { symbol: string; initi
         <button type="button" className={primaryClass} onClick={run} disabled={busy}>
           {busy ? t("bt.running") : t("bt.run")}
         </button>
+        {result && result.trades.length > 0 && (
+          <button type="button" className={buttonClass} onClick={() => exportBacktestCsv(result, localTime)}>
+            {t("bt.exportCsv")}
+          </button>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-line bg-hull px-3 py-2.5 text-[13px]">
@@ -131,50 +209,77 @@ function BacktestPanel({ symbol, initialTf, localTime }: { symbol: string; initi
             <p className="mt-4">{t("bt.noTrades")}</p>
           ) : (
             <>
-              <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+              <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">
                 <Stat label={t("bt.trades")} value={String(st.trades)} />
                 <Stat label={t("bt.winRate")} value={`${(st.winRate * 100).toFixed(0)}%`} />
                 <Stat label={t("bt.totalR")} value={fmtR(st.totalR)} tone={st.totalR >= 0 ? "good" : "bad"} />
-                <Stat label={t("bt.avgR")} value={fmtR(st.avgR)} tone={st.avgR >= 0 ? "good" : "bad"} />
-                <Stat label={t("bt.maxDd")} value={`${st.maxDrawdownR.toFixed(1)} R`} />
+                <Stat label={t("bt.expectancy")} value={fmtR(st.expectancy)} tone={st.expectancy >= 0 ? "good" : "bad"} />
                 <Stat label={t("bt.pf")} value={st.profitFactor === null ? "—" : st.profitFactor.toFixed(2)} />
+                <Stat label={t("bt.maxDd")} value={`${st.maxDrawdownR.toFixed(1)} R`} />
                 <Stat label={t("bt.wl")} value={`${st.wins} / ${st.losses}`} />
+                <Stat label={t("bt.avgWinLoss")} value={`+${st.avgWinR.toFixed(2)} / -${st.avgLossR.toFixed(2)} R`} />
                 <Stat label={t("bt.cancelled")} value={String(st.cancelled)} />
               </dl>
 
               <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("bt.equity")}</h2>
               <div className="rounded-lg border border-line bg-hull p-3">
-                <EquityCurve trades={result.trades} label={t("bt.equity")} />
+                <EquityChart trades={result.trades} from={result.from} localTime={localTime} label={t("bt.equity")} />
               </div>
 
-              <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("bt.byGrade")}</h2>
-              <table className="w-full max-w-[480px] text-left tabular-nums">
-                <thead className="text-[13px] text-mute">
-                  <tr>
-                    <th className="py-1 font-normal">{t("bt.grade")}</th>
-                    <th className="py-1 font-normal">{t("bt.trades")}</th>
-                    <th className="py-1 font-normal">{t("bt.winRate")}</th>
-                    <th className="py-1 font-normal">{t("bt.totalR")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {grades.map((g) => {
-                    const x = result.byGrade[g];
-                    return (
-                      <tr key={g} className="border-t border-line">
-                        <td className="py-1.5 font-semibold">{g}</td>
-                        <td>{x.trades}</td>
-                        <td>{x.trades ? `${(x.winRate * 100).toFixed(0)}%` : "—"}</td>
-                        <td className={x.totalR >= 0 ? "text-jade" : "text-coral"}>{x.trades ? fmtR(x.totalR) : "—"}</td>
+              <div className="mt-8 grid gap-8 md:grid-cols-2">
+                <BreakdownTable
+                  title={t("bt.byGrade")}
+                  colLabel={t("bt.grade")}
+                  rows={grades.map((g) => ({ key: g, label: g, stats: result.byGrade[g] }))}
+                />
+                <BreakdownTable
+                  title={t("bt.bySession")}
+                  colLabel={t("bt.session")}
+                  rows={SESSION_KEYS.map((k) => ({ key: k, label: t(`bt.session.${k}`), stats: result.bySession[k] }))}
+                />
+              </div>
+
+              <div className="mt-8 grid gap-8 md:grid-cols-2">
+                <BreakdownTable
+                  title={t("bt.byWeekday")}
+                  colLabel={t("bt.weekday")}
+                  rows={activeWeekdays.map((d) => ({ key: d, label: t(`bt.day.${d}`), stats: result.byWeekday[d] }))}
+                />
+                <div className="min-w-0">
+                  <h2 className="mb-2 text-[13px] font-semibold text-mute">{t("bt.byCheck")}</h2>
+                  <table className="w-full text-left text-[13px] tabular-nums">
+                    <thead className="text-mute">
+                      <tr>
+                        <th className="py-1 font-normal">{t("bt.rule")}</th>
+                        <th className="py-1 font-normal">{t("bt.passed")}</th>
+                        <th className="py-1 text-right font-normal">{t("bt.failed")}</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {CHECK_KEYS.map((k) => {
+                        const row = result.byCheck[k];
+                        const p = row.passed;
+                        const f = row.failed;
+                        return (
+                          <tr key={k} className="border-t border-line">
+                            <td className="py-1.5 font-medium">{t(`bt.rule.${k}`)}</td>
+                            <td className={p.trades ? (p.avgR >= 0 ? "text-jade" : "text-coral") : "text-mute"}>
+                              {p.trades ? `${p.trades} (${(p.winRate * 100).toFixed(0)}%, ${fmtR(p.avgR)})` : "—"}
+                            </td>
+                            <td className={`text-right ${f.trades ? (f.avgR >= 0 ? "text-jade" : "text-coral") : "text-mute"}`}>
+                              {f.trades ? `${f.trades} (${(f.winRate * 100).toFixed(0)}%, ${fmtR(f.avgR)})` : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
 
               <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("bt.lastTrades")}</h2>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-left text-[14px] tabular-nums">
+                <table className="w-full min-w-[560px] text-left text-[14px] tabular-nums">
                   <thead className="text-[13px] text-mute">
                     <tr>
                       <th className="py-1 font-normal">{t("bt.entryTime")}</th>
@@ -183,6 +288,7 @@ function BacktestPanel({ symbol, initialTf, localTime }: { symbol: string; initi
                       <th className="py-1 font-normal">{t("row.entry")}</th>
                       <th className="py-1 font-normal">{t("row.stop")}</th>
                       <th className="py-1 font-normal">{t("row.target")}</th>
+                      <th className="py-1 font-normal">{t("bt.exit")}</th>
                       <th className="py-1 text-right font-normal">{t("bt.result")}</th>
                     </tr>
                   </thead>
@@ -198,6 +304,7 @@ function BacktestPanel({ symbol, initialTf, localTime }: { symbol: string; initi
                           <td>{fmt(tr.entry, digits)}</td>
                           <td>{fmt(tr.stop, digits)}</td>
                           <td>{fmt(tr.target, digits)}</td>
+                          <td className="text-mute">{tr.exitReason ? t(`bt.exit.${tr.exitReason}`) : "—"}</td>
                           <td className={`text-right font-semibold ${tr.resultR > 0 ? "text-jade" : tr.resultR < 0 ? "text-coral" : "text-mute"}`}>
                             {fmtR(tr.resultR)}
                           </td>

@@ -1,6 +1,21 @@
 import { analyze } from './analysis/engine.js';
-import type { BacktestConfig, BacktestResult, BacktestStats, BacktestTrade, Candle, Grade, Setup, TF, Trend } from './types.js';
-import { HTF, TF_SECONDS } from './types.js';
+import { inSession, SESSIONS } from './analysis/sessions.js';
+import type {
+  BacktestConfig,
+  BacktestResult,
+  BacktestStats,
+  BacktestTrade,
+  Candle,
+  CheckBreakdown,
+  CheckKey,
+  Grade,
+  SessionKey,
+  Setup,
+  TF,
+  Trend,
+  WeekdayKey,
+} from './types.js';
+import { CHECK_KEYS, HTF, SESSION_KEYS, TF_SECONDS, WEEKDAY_KEYS } from './types.js';
 
 /**
  * Walk-forward backtest of the setup rules.
@@ -65,6 +80,7 @@ function makeDoneTrade(
     exitTime,
     resultR,
     exitReason,
+    checks: s.checks,
   };
 }
 
@@ -188,12 +204,29 @@ export function createHtfTrendTracker(htfCandles: readonly Candle[] | undefined,
   };
 }
 
+const UTC_DAYS: readonly WeekdayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+export function sessionAt(t: number): SessionKey {
+  const found = SESSIONS.find((r) => inSession(r, t));
+  return found ? found.name : 'off';
+}
+
+export function weekdayAt(t: number): WeekdayKey {
+  return UTC_DAYS[new Date(t * 1000).getUTCDay()];
+}
+
 export function summarize(trades: readonly BacktestTrade[], cancelled: number): BacktestStats {
   const wins = trades.filter((t) => t.resultR > 0);
   const losses = trades.filter((t) => t.resultR < 0);
   const totalR = roundR(trades.reduce((s, t) => s + t.resultR, 0));
   const gain = wins.reduce((s, t) => s + t.resultR, 0);
   const loss = -losses.reduce((s, t) => s + t.resultR, 0);
+  const avgR = trades.length ? roundR(totalR / trades.length) : 0;
+  const avgWinR = wins.length ? roundR(gain / wins.length) : 0;
+  const avgLossR = losses.length ? roundR(loss / losses.length) : 0;
+  const expectancy = trades.length
+    ? roundR((wins.length / trades.length) * avgWinR - (losses.length / trades.length) * avgLossR)
+    : 0;
   let equity = 0;
   let peak = 0;
   let maxDrawdownR = 0;
@@ -208,11 +241,34 @@ export function summarize(trades: readonly BacktestTrade[], cancelled: number): 
     losses: losses.length,
     winRate: trades.length ? wins.length / trades.length : 0,
     totalR,
-    avgR: trades.length ? totalR / trades.length : 0,
+    avgR,
+    expectancy,
+    avgWinR,
+    avgLossR,
     profitFactor: loss > 0 ? gain / loss : null,
     maxDrawdownR: roundR(maxDrawdownR),
     cancelled,
   };
+}
+
+function statsByKey<K extends string>(
+  keys: readonly K[],
+  trades: readonly BacktestTrade[],
+  pick: (t: BacktestTrade) => K,
+): Record<K, BacktestStats> {
+  return Object.fromEntries(keys.map((k) => [k, summarize(trades.filter((t) => pick(t) === k), 0)])) as Record<K, BacktestStats>;
+}
+
+export function buildCheckBreakdown(trades: readonly BacktestTrade[]): Record<CheckKey, CheckBreakdown> {
+  return Object.fromEntries(
+    CHECK_KEYS.map((key) => [
+      key,
+      {
+        passed: summarize(trades.filter((t) => t.checks?.some((c) => c.key === key && c.ok)), 0),
+        failed: summarize(trades.filter((t) => t.checks?.some((c) => c.key === key && !c.ok)), 0),
+      },
+    ]),
+  ) as Record<CheckKey, CheckBreakdown>;
 }
 
 export async function backtest(
@@ -282,7 +338,10 @@ export async function backtest(
     to: candles[n - 1]?.time ?? 0,
     config,
     stats: summarize(trades, cancelled),
-    byGrade: Object.fromEntries(grades.map((g) => [g, summarize(trades.filter((t) => t.grade === g), 0)])) as Record<Grade, BacktestStats>,
+    byGrade: statsByKey(grades, trades, (t) => t.grade),
+    bySession: statsByKey(SESSION_KEYS, trades, (t) => sessionAt(t.entryTime)),
+    byWeekday: statsByKey(WEEKDAY_KEYS, trades, (t) => weekdayAt(t.entryTime)),
+    byCheck: buildCheckBreakdown(trades),
     trades,
   };
 }
