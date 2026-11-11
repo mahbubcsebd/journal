@@ -247,3 +247,11 @@ test('riskGuardQuery validates limits and rejects out-of-range settings', () => 
   assert.equal(schemas.riskGuardQuery.safeParse({ maxLossR: '99' }).success, false);
   assert.equal(schemas.riskGuardQuery.safeParse({ maxTrades: '-1' }).success, false);
 });
+
+import { strengthQuerySchema } from './schemas.js';
+
+test('strengthQuerySchema enforces valid timeframes and lookback bounds', () => {
+  assert.deepEqual(strengthQuerySchema.safeParse({ tf: 'H4', lookback: '14' }).data, { tf: 'H4', lookback: 14 });
+  assert.deepEqual(strengthQuerySchema.safeParse({}).data, { tf: 'H1', lookback: 24 });
+  assert.equal(strengthQuerySchema.safeParse({ lookback: '999' }).success, false);
+});

@@ -246,6 +246,10 @@ const en: Record<string, string> = {
   "scan.none": "No setup",
   "scan.grade": "Grade {grade}, {rr} R",
   "scan.hint": "Refreshes every 30 seconds.",
+  "scan.strength": "Currency strength",
+  "scan.strengthNote": "Relative 0–100 score across major pairs and gold over the last {n} bars.",
+  "scan.strengthEmpty": "Currency strength unavailable.",
+  "scan.strengthTf": "Strength timeframe",
 
   "bt.title": "Backtest",
   "bt.lede": "Runs the same setup rules over past candles, one candle at a time, and shows how those trades would have ended.",
@@ -723,6 +727,10 @@ const bn: Record<string, string> = {
   "scan.none": "সেটআপ নেই",
   "scan.grade": "গ্রেড {grade}, {rr} R",
   "scan.hint": "প্রতি ৩০ সেকেন্ডে নতুন করে লোড হয়।",
+  "scan.strength": "কারেন্সি স্ট্রেংথ",
+  "scan.strengthNote": "শেষ {n}টি বারের ওপর মেজর পেয়ার ও গোল্ড জুড়ে ০–১০০ তুলনামূলক স্কোর।",
+  "scan.strengthEmpty": "কারেন্সি স্ট্রেংথ ডেটা পাওয়া যায়নি।",
+  "scan.strengthTf": "স্ট্রেংথ টাইমফ্রেম",
 
   "bt.title": "ব্যাকটেস্ট",
   "bt.lede": "একই সেটআপের নিয়ম পুরোনো ক্যান্ডেলে একটা একটা করে চালায় এবং দেখায় ওই ট্রেডগুলোর ফল কী হতো।",

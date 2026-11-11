@@ -191,6 +191,11 @@ export const riskGuardQuerySchema = z.strictObject({
   riskPct: z.coerce.number().finite().min(0.05).max(25).default(1),
 });
 
+export const strengthQuerySchema = z.strictObject({
+  tf: tfSchema.default('H1'),
+  lookback: z.coerce.number().int().min(4).max(200).default(24),
+});
+
 export const bridgeCandleTupleSchema = z.tuple([
   z.number().int().nonnegative(),
   z.number().finite(),

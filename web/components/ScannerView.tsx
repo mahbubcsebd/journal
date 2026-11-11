@@ -1,16 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Segmented } from "@/components/ui";
 import { api, fmt } from "@/lib/format";
 import { useT } from "@/lib/settings";
-import type { ScanRow, TF } from "@/lib/types";
+import type { CurrencyStrengthRow, ScanRow, StrengthResponse, TF } from "@/lib/types";
 
 const TREND_COLOR = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" } as const;
+const STRENGTH_TFS: { value: TF; label: string }[] = [
+  { value: "M15", label: "M15" },
+  { value: "H1", label: "H1" },
+  { value: "H4", label: "H4" },
+  { value: "D1", label: "D1" },
+];
 
 export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF): void }) {
   const t = useT();
   const [rows, setRows] = useState<ScanRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [strengthTf, setStrengthTf] = useState<TF>("H1");
+  const [strength, setStrength] = useState<StrengthResponse | null>(null);
+  const [strengthError, setStrengthError] = useState<string | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -31,6 +41,25 @@ export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF)
     };
   }, []);
 
+  useEffect(() => {
+    let stop = false;
+    const load = () =>
+      api<StrengthResponse>(`/api/strength?tf=${strengthTf}&lookback=24`)
+        .then((r) => {
+          if (!stop) {
+            setStrength(r);
+            setStrengthError(null);
+          }
+        })
+        .catch((err) => !stop && setStrengthError((err as Error).message));
+    load();
+    const timer = setInterval(load, 30000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [strengthTf]);
+
   // Best first: zone already reached, then by grade, then no setup.
   const sorted = rows && [...rows].sort((a, b) => rank(a) - rank(b));
 
@@ -39,6 +68,13 @@ export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF)
       <div className="mx-auto max-w-[860px]">
         <h1 className="text-[28px] font-semibold tracking-tight">{t("scan.title")}</h1>
         <p className="mt-1 max-w-[60ch] text-mute">{t("scan.lede")}</p>
+
+        <StrengthMeter
+          tf={strengthTf}
+          onTfChange={setStrengthTf}
+          data={strength}
+          error={strengthError}
+        />
 
         {error && <p className="mt-6 text-coral">{error}</p>}
         {!rows && !error && <p className="mt-6 text-mute">{t("state.loading")}</p>}
@@ -78,6 +114,60 @@ export default function ScannerView({ onOpen }: { onOpen(symbol: string, tf: TF)
         <p className="mt-4 text-[13px] text-mute">{t("scan.hint")}</p>
       </div>
     </div>
+  );
+}
+
+function StrengthMeter({
+  tf,
+  onTfChange,
+  data,
+  error,
+}: {
+  tf: TF;
+  onTfChange(tf: TF): void;
+  data: StrengthResponse | null;
+  error: string | null;
+}) {
+  const t = useT();
+  const currencies: CurrencyStrengthRow[] = data?.currencies ?? [];
+  return (
+    <section aria-labelledby="strength-heading" className="mt-6 rounded-lg border border-line bg-hull p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="strength-heading" className="text-[15px] font-semibold text-ink">
+            {t("scan.strength")}
+          </h2>
+          <p className="text-[13px] text-mute">{t("scan.strengthNote", { n: data?.lookback ?? 24 })}</p>
+        </div>
+        <Segmented value={tf} options={STRENGTH_TFS} onChange={onTfChange} label={t("scan.strengthTf")} />
+      </div>
+
+      {error && <p className="mt-3 text-[13px] text-coral">{error}</p>}
+      {!data && !error && <p className="mt-3 text-[13px] text-mute">{t("state.loading")}</p>}
+      {data && currencies.length === 0 && !error && <p className="mt-3 text-[13px] text-mute">{t("scan.strengthEmpty")}</p>}
+
+      {currencies.length > 0 && (
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+          {currencies.map((c) => {
+            const textCls = c.score >= 55 ? "text-jade" : c.score <= 45 ? "text-coral" : "text-mute";
+            const bgCls = c.score >= 55 ? "bg-jade" : c.score <= 45 ? "bg-coral" : "bg-mute";
+            const signed = `${c.changePct >= 0 ? "+" : ""}${c.changePct.toFixed(2)}%`;
+            return (
+              <div key={c.currency} className="rounded-md border border-line bg-deck/60 px-3 py-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold text-ink">{c.currency}</span>
+                  <span className={`text-[13px] font-semibold tabular-nums ${textCls}`}>{Math.round(c.score)}</span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-water">
+                  <div className={`h-full rounded-full transition-[width] ${bgCls}`} style={{ width: `${Math.max(4, Math.min(100, c.score))}%` }} />
+                </div>
+                <div className="mt-1 text-right text-[12px] tabular-nums text-mute">{signed}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 

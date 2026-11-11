@@ -11,6 +11,7 @@ import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { analyzeJournal } from './journalAnalytics.js';
 import { getEconomicNews } from './news.js';
 import { riskGuardHandler } from './riskGuard.js';
+import { strengthHandler } from './strength.js';
 import { listActiveAlertPairs } from './priceAlerts.js';
 import { registerAlertRoutes } from './routesAlerts.js';
 import { createProvider } from './providers/index.js';
@@ -44,6 +45,7 @@ app.get('/api/meta', (_req, res) =>
 );
 
 app.get('/api/risk-guard', riskGuardHandler(provider));
+app.get('/api/strength', strengthHandler(provider));
 
 app.get('/api/account', async (req, res) => {
   const q = parseInput(schemas.accountQuery, req.query);

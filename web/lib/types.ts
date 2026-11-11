@@ -518,9 +518,10 @@ export type ServerMessage =
       candles: Candle[];
       analysis: Analysis;
       bias: Bias;
+      reaction: ReactionBrief | null;
     }
   | { type: 'tick'; symbol: string; tf: TF; candle: Candle }
-  | { type: 'analysis'; symbol: string; tf: TF; analysis: Analysis; bias: Bias }
+  | { type: 'analysis'; symbol: string; tf: TF; analysis: Analysis; bias: Bias; reaction: ReactionBrief | null }
   | { type: 'alert'; alert: PriceAlert; message: string }
   | { type: 'error'; message: string };
 
@@ -576,3 +577,161 @@ export interface RiskGuardStatus {
   anyLimitHit: boolean;
 }
 
+export interface CurrencyStrengthRow {
+  currency: string;
+  /** 0–100 normalized strength (50 = neutral) */
+  score: number;
+  /** Average pairwise percentage change over lookback */
+  changePct: number;
+  pairsUsed: number;
+}
+
+export interface StrengthResponse {
+  tf: TF;
+  lookback: number;
+  updatedAt: number;
+  currencies: CurrencyStrengthRow[];
+}
+
+
+// ---- Reaction Zones ----------------------------------------------------------
+export type ZoneGroup = 'ob' | 'fvg' | 'breaker' | 'ote' | 'liquidity' | 'asia' | 'level';
+/** support = price came down into the zone (expected turn up); resistance = came up into it */
+export type ZoneSide = 'support' | 'resistance';
+export type ReactionOutcome = 'react' | 'fail' | 'timeout';
+export type HtfAlign = 'with' | 'against' | 'none';
+export type LocationBucket = 'discount' | 'premium' | 'none';
+export type AdrBucket = 'lt50' | 'r50_80' | 'r80_100' | 'gt100' | 'na';
+export type ObScoreBucket = 'low' | 'mid' | 'high' | 'na';
+export type ConfluenceBucket = 'c0' | 'c1' | 'c2plus';
+
+export interface TouchFeatures {
+  htf: HtfAlign;
+  location: LocationBucket;
+  session: SessionKey;
+  touchNo: 'first' | 'repeat';
+  obScore: ObScoreBucket;
+  adr: AdrBucket;
+  confluence: ConfluenceBucket;
+}
+
+export interface ZoneTouch {
+  /** candle time of the bar that entered the zone */
+  time: number;
+  group: ZoneGroup;
+  /** OB, FVG, BRK, OTE, a LiquidityKind, ASIA_H, ASIA_L or a KeyLevel kind */
+  kind: string;
+  side: ZoneSide;
+  outcome: ReactionOutcome;
+  /** also travelled the second-tier distance before the zone failed */
+  reactedTwo: boolean;
+  /** reacted after piercing the far edge of a level band (liquidity sweep) */
+  sweepReverse: boolean;
+  /** deepest point as a fraction of zone height; above 1 = beyond the far edge */
+  penetration: number;
+  /** largest favourable move in ATR */
+  mfeAtr: number;
+  barsToReact: number | null;
+  features: TouchFeatures;
+}
+
+export interface RateCell {
+  n: number;
+  reactions: number;
+  /** shrunk reaction rate, 0–1 */
+  rate: number;
+  /** Wilson 95% interval of the raw rate */
+  low: number;
+  high: number;
+  reactedTwo: number;
+  sweepReverse: number;
+  depthMedian: number;
+  runMedian: number;
+}
+
+export interface CalibrationBin {
+  lo: number;
+  hi: number;
+  n: number;
+  predicted: number;
+  realised: number;
+}
+
+export interface ReactionValidation {
+  trainTouches: number;
+  testTouches: number;
+  /** out-of-sample Brier score of the per-kind base rate */
+  brierBase: number | null;
+  /** out-of-sample Brier score of base rate plus feature lifts */
+  brierModel: number | null;
+  /** feature lifts beat the base rate out of sample */
+  validated: boolean;
+  bins: CalibrationBin[];
+}
+
+export interface ReactionModel {
+  version: number;
+  symbol: string;
+  tf: TF;
+  builtAt: number;
+  from: number;
+  to: number;
+  touches: number;
+  overall: RateCell;
+  /** keyed `${group}:${side}` */
+  groups: Record<string, RateCell>;
+  /** keyed `${kind}:${side}` */
+  kinds: Record<string, RateCell>;
+  /** log-odds lift per `${feature}:${bucket}` */
+  lifts: Record<string, number>;
+  validation: ReactionValidation;
+}
+export type ReactionReport = ReactionModel;
+
+export interface AdrState {
+  adr: number;
+  /** today's range so far divided by ADR */
+  used: number;
+  todayHigh: number;
+  todayLow: number;
+  projectedLow: number;
+  projectedHigh: number;
+  days: number;
+}
+
+export interface ReactionZone {
+  id: string;
+  side: ZoneSide;
+  group: ZoneGroup;
+  kinds: string[];
+  top: number;
+  bottom: number;
+  /** ATR distance from price to the near edge */
+  distanceAtr: number;
+  /** 0–1, null when there are too few past touches */
+  probability: number | null;
+  low: number | null;
+  high: number | null;
+  n: number;
+  basis: 'kind' | 'group' | 'none';
+  /** feature lifts applied (model validated out of sample) */
+  adjusted: boolean;
+  /** chance today's range stretches far enough to get there */
+  reach: number | null;
+  depthMedian: number | null;
+  runMedian: number | null;
+  /** zones merged into this cluster */
+  members: number;
+}
+
+export interface ReactionBrief {
+  price: number;
+  atr: number;
+  time: number;
+  above: ReactionZone[];
+  below: ReactionZone[];
+  adr: AdrState | null;
+  validated: boolean;
+  touches: number;
+  builtAt: number;
+}
