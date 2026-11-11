@@ -17,7 +17,9 @@ const STATUS_COLOR: Record<TradeStatus, string> = {
   closed: "text-mute",
 };
 
-const isDone = (t: JournalTrade) => t.resultR !== undefined;
+const isDone = (t: JournalTrade) => t.resultR !== undefined || t.pnlUsd !== undefined;
+const isWin = (t: JournalTrade) => (t.resultR !== undefined ? t.resultR > 0 : (t.pnlUsd ?? 0) > 0);
+const fmtUsd = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}$${fmt(Math.abs(v), 2)}`;
 
 function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange(t: JournalTrade): void; onDelete(): void }) {
   const t = useT();
@@ -26,27 +28,41 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
   const [note, setNote] = useState(trade.note);
   const [closeR, setCloseR] = useState("0");
   const d = trade.digits;
+  const isMt5 = trade.source === "mt5";
 
   const patch = async (body: object) => {
     const r = await api<{ trade: JournalTrade }>(`/api/journal/${trade.id}`, { method: "PATCH", body: JSON.stringify(body) });
     onChange(r.trade);
   };
 
+  const rightSummary =
+    trade.resultR !== undefined
+      ? fmtR(trade.resultR)
+      : trade.pnlUsd !== undefined
+        ? fmtUsd(trade.pnlUsd)
+        : `${trade.rr.toFixed(1)} R`;
+
   return (
     <li className="py-3">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 text-left">
         <span>
-          <span className="font-semibold">{trade.symbol}</span> <span className="text-mute">{trade.tf}</span>{" "}
+          <span className="font-semibold">{trade.symbol}</span>{" "}
+          {isMt5 ? (
+            <span className="rounded border border-line px-1.5 py-0.5 text-[11px] font-semibold text-gold">{t("journal.mt5Badge")}</span>
+          ) : (
+            <span className="text-mute">{trade.tf}</span>
+          )}{" "}
           <span className={trade.dir === "bull" ? "text-jade" : "text-coral"}>{t(trade.dir === "bull" ? "scan.buy" : "scan.sell")}</span>{" "}
           <span className="tabular-nums">{fmt(trade.entry, d)}</span>
           <span className="block text-[13px] text-mute">
             {fmtTime(trade.createdAt, s.localTime)}, {t(`emotion.${trade.emotion}`)}
             {trade.grade ? `, ${t("bt.grade")} ${trade.grade}` : ""}
+            {trade.volume !== undefined ? `, ${t("acct.lots", { v: trade.volume.toFixed(2) })}` : ""}
           </span>
         </span>
         <span className="text-right">
           <span className={`block font-semibold ${STATUS_COLOR[trade.status]}`}>{t(`trade.${trade.status}`)}</span>
-          <span className="block text-[13px] tabular-nums text-mute">{isDone(trade) ? fmtR(trade.resultR!) : `${trade.rr.toFixed(1)} R`}</span>
+          <span className="block text-[13px] tabular-nums text-mute">{rightSummary}</span>
         </span>
       </button>
 
@@ -57,14 +73,29 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
               <dt className="text-[13px] text-mute">{t("row.entry")}</dt>
               <dd>{fmt(trade.entry, d)}</dd>
             </div>
-            <div>
-              <dt className="text-[13px] text-mute">{t("row.stop")}</dt>
-              <dd className="text-coral">{fmt(trade.stop, d)}</dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-mute">{t("row.target")}</dt>
-              <dd className="text-jade">{fmt(trade.target, d)}</dd>
-            </div>
+            {isMt5 ? (
+              <>
+                <div>
+                  <dt className="text-[13px] text-mute">{t("journal.exitPrice")}</dt>
+                  <dd>{fmt(trade.exitPrice ?? trade.target, d)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-mute">{t("journal.volume")}</dt>
+                  <dd>{trade.volume !== undefined ? trade.volume.toFixed(2) : "—"}</dd>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <dt className="text-[13px] text-mute">{t("row.stop")}</dt>
+                  <dd className="text-coral">{fmt(trade.stop, d)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-mute">{t("row.target")}</dt>
+                  <dd className="text-jade">{fmt(trade.target, d)}</dd>
+                </div>
+              </>
+            )}
           </dl>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr]">
@@ -141,31 +172,43 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   }, [load]);
 
   const done = (trades ?? []).filter(isDone);
-  const wins = done.filter((x) => x.resultR! > 0).length;
-  const totalR = done.reduce((sum, x) => sum + x.resultR!, 0);
+  const wins = done.filter(isWin).length;
+  const rTrades = done.filter((x) => x.resultR !== undefined);
+  const totalR = rTrades.reduce((sum, x) => sum + x.resultR!, 0);
   const weekAgo = nowSec > 0 ? nowSec - 7 * 86400 : Infinity;
-  const weekR = done.filter((x) => (x.closedAt ?? x.createdAt) >= weekAgo).reduce((sum, x) => sum + x.resultR!, 0);
+  const weekR = rTrades.filter((x) => (x.closedAt ?? x.createdAt) >= weekAgo).reduce((sum, x) => sum + x.resultR!, 0);
+  const mt5Done = done.filter((x) => x.pnlUsd !== undefined);
+  const mt5Pnl = mt5Done.reduce((sum, x) => sum + x.pnlUsd!, 0);
   const usage = todayUsage(trades ?? []);
   const byEmotion = EMOTIONS.map((e) => {
     const list = done.filter((x) => x.emotion === e);
-    return { e, n: list.length, r: list.reduce((sum, x) => sum + x.resultR!, 0), wins: list.filter((x) => x.resultR! > 0).length };
+    return {
+      e,
+      n: list.length,
+      r: list.reduce((sum, x) => sum + (x.resultR ?? 0), 0),
+      wins: list.filter(isWin).length,
+    };
   }).filter((x) => x.n > 0);
 
   const exportCsv = () => {
-    const head = "created,symbol,timeframe,side,grade,entry,stop,target,planned_rr,status,result_r,emotion,note";
+    const head = "created,source,symbol,timeframe,side,grade,volume,entry,exit_price,stop,target,planned_rr,status,result_r,pnl_usd,emotion,note";
     const lines = (trades ?? []).map((x) =>
       [
         new Date(x.createdAt * 1000).toISOString(),
+        x.source ?? "paper",
         x.symbol,
         x.tf,
         x.dir === "bull" ? "buy" : "sell",
         x.grade ?? "",
+        x.volume ?? "",
         x.entry,
+        x.exitPrice ?? "",
         x.stop,
         x.target,
         x.rr.toFixed(2),
         x.status,
         x.resultR ?? "",
+        x.pnlUsd ?? "",
         x.emotion,
         `"${x.note.replaceAll('"', '""')}"`,
       ].join(","),
@@ -207,11 +250,14 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
               </p>
             )}
 
-            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+            <dl className={`mt-6 grid grid-cols-2 gap-x-6 gap-y-5 ${mt5Done.length > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
               <Stat label={t("journal.finished")} value={String(done.length)} />
               <Stat label={t("bt.winRate")} value={done.length ? `${((wins / done.length) * 100).toFixed(0)}%` : "—"} />
-              <Stat label={t("bt.totalR")} value={done.length ? fmtR(totalR) : "—"} tone={done.length ? (totalR >= 0 ? "good" : "bad") : undefined} />
+              <Stat label={t("bt.totalR")} value={rTrades.length ? fmtR(totalR) : "—"} tone={rTrades.length ? (totalR >= 0 ? "good" : "bad") : undefined} />
               <Stat label={t("journal.week")} value={fmtR(weekR)} tone={weekR > 0 ? "good" : weekR < 0 ? "bad" : undefined} />
+              {mt5Done.length > 0 && (
+                <Stat label={t("journal.mt5Pnl")} value={fmtUsd(mt5Pnl)} tone={mt5Pnl > 0 ? "good" : mt5Pnl < 0 ? "bad" : undefined} />
+              )}
             </dl>
 
             {byEmotion.length > 0 && (

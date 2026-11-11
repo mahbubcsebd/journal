@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { getDb, rowToTrade, runInTx, type TradeRow } from './db.js';
+import { getDb, rowToTrade, runInTx, upsertMt5ClosedTrades, type TradeRow } from './db.js';
+import { reconcileClosedPositions } from './mt5JournalSync.js';
 import type { Provider } from './providers/index.js';
 import type { Candle, JournalTrade } from './types.js';
 
@@ -62,6 +63,15 @@ function readAllTrades(db: DatabaseSync): JournalTrade[] {
 }
 
 export async function listTrades(provider: Provider, db = getDb()): Promise<JournalTrade[]> {
+  if (provider.name === 'mt5') {
+    try {
+      const snapshot = await provider.getAccountSnapshot(14);
+      const synced = reconcileClosedPositions(snapshot.deals, snapshot.positions, provider.symbols);
+      upsertMt5ClosedTrades(synced, db);
+    } catch {
+      // Data source unavailable: keep returning persisted journal rows.
+    }
+  }
   const trades = readAllTrades(db);
   const updates: JournalTrade[] = [];
   const live = trades.filter((t) => t.status === 'pending' || t.status === 'open');
@@ -181,6 +191,17 @@ export async function updateTrade(
 }
 
 export async function deleteTrade(id: string, db = getDb()): Promise<void> {
-  const info = db.prepare('DELETE FROM journal_trades WHERE id = ?').run(id);
-  if (Number(info.changes) === 0) throw new Error('Trade not found');
+  const row = db.prepare('SELECT external_id FROM journal_trades WHERE id = ?').get(id) as
+    | { external_id: string | null }
+    | undefined;
+  if (!row) throw new Error('Trade not found');
+  runInTx(db, () => {
+    if (row.external_id) {
+      db.prepare('INSERT OR IGNORE INTO dismissed_external_trades (external_id, dismissed_at) VALUES (?, ?)').run(
+        row.external_id,
+        Math.floor(Date.now() / 1000),
+      );
+    }
+    db.prepare('DELETE FROM journal_trades WHERE id = ?').run(id);
+  });
 }

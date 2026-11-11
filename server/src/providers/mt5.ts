@@ -1,5 +1,5 @@
-import { bridgeCandlesResponseSchema, bridgeSymbolInfoResponseSchema, formatZodError } from '../schemas.js';
-import type { Candle, SymbolInfo, TF } from '../types.js';
+import { bridgeAccountResponseSchema, bridgeCandlesResponseSchema, bridgeSymbolInfoResponseSchema, formatZodError } from '../schemas.js';
+import type { AccountSnapshot, Candle, SymbolInfo, TF } from '../types.js';
 import type { Provider } from './index.js';
 
 /**
@@ -9,6 +9,7 @@ import type { Provider } from './index.js';
 
 const POLL_MS = 1000;
 const SYMBOL_INFO_TTL_MS = 30_000;
+const ACCOUNT_TTL_MS = 1500;
 /** Log once after this many failed polls in a row, not on every one. */
 const FAILURES_BEFORE_WARN = 5;
 
@@ -17,6 +18,7 @@ export class Mt5Provider implements Provider {
   readonly symbols: string[];
   private digits = new Map<string, number>();
   private symbolInfoCache = new Map<string, { at: number; info: SymbolInfo }>();
+  private accountCache = new Map<number, { at: number; snapshot: AccountSnapshot }>();
 
   constructor(
     private readonly bridgeUrl: string,
@@ -71,6 +73,32 @@ export class Mt5Provider implements Provider {
     this.digits.set(symbol, parsed.data.digits);
     this.symbolInfoCache.set(symbol, { at: Date.now(), info: parsed.data });
     return parsed.data;
+  }
+
+  async getAccountSnapshot(days = 14): Promise<AccountSnapshot> {
+    const lookback = Math.max(1, Math.min(Math.round(days), 90));
+    const cached = this.accountCache.get(lookback);
+    if (cached && Date.now() - cached.at < ACCOUNT_TTL_MS) return cached.snapshot;
+    let res: Response;
+    try {
+      res = await fetch(`${this.bridgeUrl}/account?days=${lookback}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      throw new Error(`MT5 bridge is not reachable at ${this.bridgeUrl}.`);
+    }
+    const parsed = bridgeAccountResponseSchema.safeParse(await res.json());
+    if (!parsed.success) {
+      throw new Error(`Invalid MT5 account payload: ${formatZodError(parsed.error)}`);
+    }
+    if ('error' in parsed.data) throw new Error(parsed.data.error);
+    if (!res.ok) throw new Error(`MT5 bridge returned ${res.status}`);
+    const snapshot: AccountSnapshot = {
+      ...parsed.data,
+      updatedAt: Math.floor(Date.now() / 1000),
+    };
+    this.accountCache.set(lookback, { at: Date.now(), snapshot });
+    return snapshot;
   }
 
   getCandles(symbol: string, tf: TF, count: number) {

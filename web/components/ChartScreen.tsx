@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, downloadFile, fmtTime } from "@/lib/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/settings";
-import { TIMEFRAMES, type Analysis, type Candle, type TF } from "@/lib/types";
+import { TIMEFRAMES, type Analysis, type Candle, type OpenPosition, type TF } from "@/lib/types";
 import type { FeedHandlers, FeedState } from "@/lib/useFeed";
 import Brief from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
@@ -18,6 +18,7 @@ const REPLAY_MIN = 120;
 interface Props {
   active: boolean;
   feed: FeedState;
+  positions: OpenPosition[];
   onHandlers(h: FeedHandlers | null): void;
   toast(text: string): void;
 }
@@ -29,7 +30,7 @@ interface Replay {
   playing: boolean;
 }
 
-export default function ChartScreen({ active, feed, onHandlers, toast }: Props) {
+export default function ChartScreen({ active, feed, positions, onHandlers, toast }: Props) {
   const { s, set } = useSettings();
   const t = useT();
   const chart = useRef<ChartHandle>(null);
@@ -250,15 +251,17 @@ export default function ChartScreen({ active, feed, onHandlers, toast }: Props) 
             showSplit ? "grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : "grid-rows-1"
           } ${full ? "flex-1" : showSplit ? "h-[96svh] min-h-[600px] lg:h-auto lg:min-h-0 lg:flex-1" : "h-[58svh] min-h-[340px] lg:h-auto lg:flex-1"}`}
         >
-          {showSplit && <HtfPane tf={htfFor(s.tf, s.splitTf)} mainTf={s.tf} />}
+          {showSplit && <HtfPane tf={htfFor(s.tf, s.splitTf)} mainTf={s.tf} positions={replay ? [] : positions} />}
           <div className="relative min-h-0">
             <Chart
               ref={chart}
+              symbol={s.symbol}
               analysis={analysis}
               layers={s.layers}
               minScore={s.minScore}
               selectedId={selectedId}
               localTime={s.localTime}
+              positions={replay ? [] : positions}
               onSelect={setSelectedId}
             />
             {showSplit && (
@@ -287,6 +290,7 @@ export default function ChartScreen({ active, feed, onHandlers, toast }: Props) 
           minScore={s.minScore}
           selectedId={selectedId}
           replay={Boolean(replay)}
+          positions={positions}
           onSelect={setSelectedId}
           onTimeframe={setTf}
           onSave={() => setSaving(true)}

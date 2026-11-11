@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSettings, useT } from "@/lib/settings";
-import { TF_SECONDS, TIMEFRAMES, type TF } from "@/lib/types";
+import { TF_SECONDS, TIMEFRAMES, type OpenPosition, type TF } from "@/lib/types";
 import { useFeed, type FeedHandlers } from "@/lib/useFeed";
 import { TREND_COLOR } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
@@ -18,7 +18,7 @@ export function htfFor(tf: TF, saved: TF | null): TF {
 }
 
 /** Higher-timeframe chart for split view. It has its own live feed and follows the main chart's layers. */
-export default function HtfPane({ tf, mainTf }: { tf: TF; mainTf: TF }) {
+export default function HtfPane({ tf, mainTf, positions }: { tf: TF; mainTf: TF; positions?: OpenPosition[] }) {
   const { s, set } = useSettings();
   const t = useT();
   const chart = useRef<ChartHandle>(null);
@@ -44,11 +44,13 @@ export default function HtfPane({ tf, mainTf }: { tf: TF; mainTf: TF }) {
     <div className="relative min-h-0 border-b border-line lg:border-b-0 lg:border-r">
       <Chart
         ref={chart}
+        symbol={s.symbol}
         analysis={feed.analysis}
         layers={s.layers}
         minScore={s.minScore}
         selectedId={selectedId}
         localTime={s.localTime}
+        positions={positions}
         onSelect={setSelectedId}
       />
       <div className="absolute left-3 top-2 z-10 flex items-center gap-2 rounded-md border border-line bg-hull/90 py-0.5 pl-1 pr-2.5 text-[13px] shadow-md shadow-black/30">

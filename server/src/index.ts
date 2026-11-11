@@ -39,6 +39,16 @@ app.get('/api/meta', (_req, res) =>
   res.json({ source: provider.name, symbols: provider.symbols, timeframes: TIMEFRAMES, telegram: telegramEnabled }),
 );
 
+app.get('/api/account', async (req, res) => {
+  const q = parseInput(schemas.accountQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  try {
+    res.json(await provider.getAccountSnapshot(q.data.days));
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
 app.get('/api/news', async (req, res) => {
   const q = parseInput(schemas.newsQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);

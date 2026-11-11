@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  bridgeAccountResponseSchema,
   bridgeCandlesResponseSchema,
   bridgeSymbolInfoResponseSchema,
   formatZodError,
@@ -142,4 +143,59 @@ test('bridgeSymbolInfoResponseSchema and positionSizeQuery validate broker specs
   });
   assert.equal(okPos.success, true);
   assert.equal(schemas.positionSizeQuery.safeParse({ symbol: 'XAUUSD', entry: '2650', stop: '2645', balance: '0', riskPct: '1' }).success, false);
+});
+
+test('bridgeAccountResponseSchema validates MT5 account snapshot and errors', () => {
+  const ok = bridgeAccountResponseSchema.safeParse({
+    account: {
+      login: 416541222,
+      server: 'Exness-MT5Trial14',
+      currency: 'USD',
+      leverage: 2000,
+      balance: 500,
+      equity: 512.5,
+      margin: 25,
+      marginFree: 487.5,
+      profit: 12.5,
+    },
+    positions: [
+      {
+        ticket: 1001,
+        symbol: 'XAUUSDm',
+        dir: 'bull',
+        volume: 0.02,
+        priceOpen: 2650.5,
+        priceCurrent: 2656.75,
+        sl: 2645,
+        tp: null,
+        profit: 12.5,
+        swap: 0,
+        time: 1794387300,
+        digits: 3,
+        comment: '',
+      },
+    ],
+    deals: [
+      {
+        ticket: 2001,
+        positionId: 999,
+        symbol: 'XAUUSDm',
+        side: 'buy',
+        entry: 0,
+        volume: 0.05,
+        price: 2640,
+        profit: 0,
+        commission: -0.35,
+        swap: 0,
+        time: 1794380000,
+        digits: 3,
+        comment: '',
+      },
+    ],
+  });
+  assert.equal(ok.success, true);
+  assert.equal(bridgeAccountResponseSchema.safeParse({ error: 'Not initialized' }).success, true);
+  assert.equal(bridgeAccountResponseSchema.safeParse({ account: { balance: '500' } }).success, false);
+  assert.equal(schemas.accountQuery.safeParse({ days: '14' }).success, true);
+  assert.equal(schemas.accountQuery.safeParse({ days: '120' }).success, false);
 });

@@ -45,6 +45,9 @@ function mockProvider(m1: Candle[]): Provider {
         currencyProfit: 'USD',
       };
     },
+    async getAccountSnapshot() {
+      return { account: null, positions: [], deals: [], updatedAt: 0 };
+    },
     async getCandles() {
       return m1;
     },

@@ -1,4 +1,4 @@
-import type { Candle, SymbolInfo, TF } from '../types.js';
+import type { AccountSnapshot, Candle, SymbolInfo, TF } from '../types.js';
 import { TF_SECONDS, TIMEFRAMES } from '../types.js';
 import type { Provider } from './index.js';
 
@@ -201,6 +201,15 @@ export class MockProvider implements Provider {
       volumeMax: 100,
       volumeStep: 0.01,
       currencyProfit: 'USD',
+    };
+  }
+
+  async getAccountSnapshot(): Promise<AccountSnapshot> {
+    return {
+      account: null,
+      positions: [],
+      deals: [],
+      updatedAt: Math.floor(Date.now() / 1000),
     };
   }
 

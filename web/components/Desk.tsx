@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fmt } from "@/lib/format";
 import { SettingsProvider, useSettings, useT } from "@/lib/settings";
 import { TF_SECONDS, type TF } from "@/lib/types";
+import { useAccount } from "@/lib/useAccount";
 import { useAlerts } from "@/lib/useAlerts";
 import { useFeed, type FeedHandlers } from "@/lib/useFeed";
 import { useNews } from "@/lib/useNews";
@@ -19,6 +20,7 @@ type Tab = "chart" | "scanner" | "backtest" | "journal" | "learn";
 const TABS: Tab[] = ["chart", "scanner", "backtest", "journal", "learn"];
 
 interface Meta {
+  source?: "mock" | "mt5";
   symbols: string[];
   telegram: boolean;
 }
@@ -52,6 +54,7 @@ function Shell() {
     handlers.current = h;
   }, []);
   const feed = useFeed(s.symbol, s.tf, handlers);
+  const account = useAccount(meta.source === "mt5" || feed.source === "mt5");
   const { news, activeAlert, dismiss } = useNews(s.symbol);
 
   const toast = useCallback((text: string) => {
@@ -133,6 +136,23 @@ function Shell() {
             </select>
           </label>
           <span className="text-[18px] font-semibold tabular-nums">{feed.price !== null ? fmt(feed.price, feed.digits) : "—"}</span>
+          {account?.account && (
+            <span className="hidden items-center gap-2 rounded-md border border-line bg-hull px-2.5 py-1 text-[13px] tabular-nums sm:inline-flex">
+              <span className="text-mute">{t("acct.balance")}</span>
+              <span className="font-semibold">${fmt(account.account.balance, 2)}</span>
+              <span className="text-line">|</span>
+              <span className="text-mute">{t("acct.equity")}</span>
+              <span className="font-semibold">${fmt(account.account.equity, 2)}</span>
+              {(account.account.profit !== 0 || account.positions.length > 0) && (
+                <span className={`font-semibold ${account.account.profit >= 0 ? "text-jade" : "text-coral"}`}>
+                  {account.account.profit >= 0 ? "+" : ""}${fmt(account.account.profit, 2)}
+                </span>
+              )}
+              {account.positions.length > 0 && (
+                <span className="text-[12px] text-gold">{t("acct.openCount", { n: account.positions.length })}</span>
+              )}
+            </span>
+          )}
           <span className="flex items-center gap-2 text-[13px] text-mute">
             <span className={`h-2 w-2 rounded-full ${statusColor} ${feed.status === "live" ? "pulse-dot" : ""}`} />
             {statusText}
@@ -172,7 +192,7 @@ function Shell() {
         </p>
       )}
 
-      <ChartScreen active={tab === "chart"} feed={feed} onHandlers={setFeedHandlers} toast={toast} />
+      <ChartScreen active={tab === "chart"} feed={feed} positions={account?.positions ?? []} onHandlers={setFeedHandlers} toast={toast} />
       {tab === "scanner" && <ScannerView onOpen={openMarket} />}
       {tab === "backtest" && <BacktestView />}
       {tab === "journal" && <JournalView toast={toast} />}

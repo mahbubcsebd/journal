@@ -61,7 +61,22 @@ function initSchema(db: DatabaseSync) {
       weights_json TEXT NOT NULL,
       PRIMARY KEY (symbol, tf)
     );
+
+    CREATE TABLE IF NOT EXISTS dismissed_external_trades (
+      external_id TEXT PRIMARY KEY,
+      dismissed_at INTEGER NOT NULL
+    );
   `);
+
+  const cols = new Set(
+    (db.prepare('PRAGMA table_info(journal_trades)').all() as Array<{ name: string }>).map((c) => c.name),
+  );
+  if (!cols.has('external_id')) db.exec('ALTER TABLE journal_trades ADD COLUMN external_id TEXT');
+  if (!cols.has('pnl_usd')) db.exec('ALTER TABLE journal_trades ADD COLUMN pnl_usd REAL');
+  if (!cols.has('source')) db.exec("ALTER TABLE journal_trades ADD COLUMN source TEXT NOT NULL DEFAULT 'paper'");
+  if (!cols.has('volume')) db.exec('ALTER TABLE journal_trades ADD COLUMN volume REAL');
+  if (!cols.has('exit_price')) db.exec('ALTER TABLE journal_trades ADD COLUMN exit_price REAL');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_journal_external ON journal_trades(external_id) WHERE external_id IS NOT NULL');
 }
 
 export function runInTx<T>(db: DatabaseSync, fn: () => T): T {
@@ -272,6 +287,11 @@ export interface TradeRow {
   result_r: number | null;
   emotion: string;
   note: string;
+  source?: string | null;
+  external_id?: string | null;
+  pnl_usd?: number | null;
+  volume?: number | null;
+  exit_price?: number | null;
 }
 
 export function rowToTrade(r: TradeRow): JournalTrade {
@@ -293,5 +313,54 @@ export function rowToTrade(r: TradeRow): JournalTrade {
     ...(r.result_r !== null ? { resultR: Number(r.result_r) } : {}),
     emotion: r.emotion as Emotion,
     note: r.note,
+    source: r.source === 'mt5' ? 'mt5' : 'paper',
+    ...(r.external_id ? { externalId: r.external_id } : {}),
+    ...(r.pnl_usd !== null && r.pnl_usd !== undefined ? { pnlUsd: Number(r.pnl_usd) } : {}),
+    ...(r.volume !== null && r.volume !== undefined ? { volume: Number(r.volume) } : {}),
+    ...(r.exit_price !== null && r.exit_price !== undefined ? { exitPrice: Number(r.exit_price) } : {}),
   };
+}
+
+export function upsertMt5ClosedTrades(trades: readonly JournalTrade[], db = getDb()): number {
+  if (trades.length === 0) return 0;
+  const dismissed = db.prepare('SELECT 1 FROM dismissed_external_trades WHERE external_id = ?');
+  const insert = db.prepare(`
+    INSERT INTO journal_trades (
+      id, symbol, tf, dir, grade, entry, stop, target, rr, digits,
+      created_at, filled_at, closed_at, status, result_r, emotion, note,
+      source, external_id, pnl_usd, volume, exit_price
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 'mt5', ?, ?, ?, ?)
+    ON CONFLICT(external_id) WHERE external_id IS NOT NULL DO NOTHING
+  `);
+  let inserted = 0;
+  runInTx(db, () => {
+    for (const t of trades) {
+      if (!t.externalId) continue;
+      if (dismissed.get(t.externalId)) continue;
+      const res = insert.run(
+        t.id,
+        t.symbol,
+        t.tf,
+        t.dir,
+        t.grade,
+        t.entry,
+        t.stop,
+        t.target,
+        t.rr,
+        t.digits,
+        t.createdAt,
+        t.filledAt ?? null,
+        t.closedAt ?? null,
+        t.status,
+        t.emotion,
+        t.note,
+        t.externalId,
+        t.pnlUsd ?? null,
+        t.volume ?? null,
+        t.exitPrice ?? null,
+      );
+      inserted += Number(res.changes);
+    }
+  });
+  return inserted;
 }

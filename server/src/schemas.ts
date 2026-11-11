@@ -118,7 +118,12 @@ export function makeServerSchemas(symbols: readonly string[]) {
     tf: tfSchema,
   });
 
+  const accountQuery = z.strictObject({
+    days: z.coerce.number().int().min(1).max(90).optional(),
+  });
+
   return {
+    accountQuery,
     newsQuery,
     positionSizeQuery,
     analysisQuery,
@@ -165,6 +170,58 @@ export const bridgeSymbolInfoSchema = z.strictObject({
 });
 
 export const bridgeSymbolInfoResponseSchema = z.union([bridgeErrorSchema, bridgeSymbolInfoSchema]);
+
+export const bridgeAccountSummarySchema = z.strictObject({
+  login: z.number().int().nonnegative(),
+  server: z.string(),
+  currency: z.string().min(1),
+  leverage: z.number().int().nonnegative(),
+  balance: z.number().finite(),
+  equity: z.number().finite(),
+  margin: z.number().finite().nonnegative(),
+  marginFree: z.number().finite(),
+  profit: z.number().finite(),
+});
+
+export const bridgeOpenPositionSchema = z.strictObject({
+  ticket: z.number().int().positive(),
+  symbol: z.string().min(1),
+  dir: dirSchema,
+  volume: z.number().finite().positive(),
+  priceOpen: z.number().finite().positive(),
+  priceCurrent: z.number().finite().positive(),
+  sl: z.number().finite().positive().nullable(),
+  tp: z.number().finite().positive().nullable(),
+  profit: z.number().finite(),
+  swap: z.number().finite(),
+  time: z.number().int().nonnegative(),
+  digits: z.number().int().min(0).max(10),
+  comment: z.string(),
+});
+
+export const bridgeMt5DealSchema = z.strictObject({
+  ticket: z.number().int().positive(),
+  positionId: z.number().int().positive(),
+  symbol: z.string().min(1),
+  side: z.enum(['buy', 'sell']),
+  entry: z.number().int().min(0).max(3),
+  volume: z.number().finite().positive(),
+  price: z.number().finite().positive(),
+  profit: z.number().finite(),
+  commission: z.number().finite(),
+  swap: z.number().finite(),
+  time: z.number().int().nonnegative(),
+  digits: z.number().int().min(0).max(10),
+  comment: z.string(),
+});
+
+export const bridgeAccountSuccessSchema = z.strictObject({
+  account: bridgeAccountSummarySchema,
+  positions: z.array(bridgeOpenPositionSchema),
+  deals: z.array(bridgeMt5DealSchema),
+});
+
+export const bridgeAccountResponseSchema = z.union([bridgeErrorSchema, bridgeAccountSuccessSchema]);
 
 export const rawNewsEventSchema = z.object({
   title: z.string(),

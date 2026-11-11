@@ -19,7 +19,8 @@ import {
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { COLORS, fmtClock, rgba } from "@/lib/format";
 import type { Layers } from "@/lib/settings";
-import type { Analysis, Candle } from "@/lib/types";
+import type { Analysis, Candle, OpenPosition } from "@/lib/types";
+import { matchesSymbol } from "@/lib/useAccount";
 import { SmcOverlay } from "./overlay";
 
 export interface ChartHandle {
@@ -31,23 +32,26 @@ export interface ChartHandle {
 
 interface Props {
   ref: Ref<ChartHandle>;
+  symbol: string;
   analysis: Analysis | null;
   layers: Layers;
   minScore: number;
   selectedId: string | null;
   localTime: boolean;
+  positions?: OpenPosition[];
   onSelect(id: string | null): void;
 }
 
 const toBar = (c: Candle) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close });
 
-export default function Chart({ ref, analysis, layers, minScore, selectedId, localTime, onSelect }: Props) {
+export default function Chart({ ref, symbol, analysis, layers, minScore, selectedId, localTime, positions, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const overlay = useRef<SmcOverlay | null>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLines = useRef<IPriceLine[]>([]);
+  const positionLines = useRef<IPriceLine[]>([]);
   const firstTime = useRef(0);
   const lastTime = useRef(0);
   // Latest props for chart callbacks that are registered once.
@@ -237,6 +241,54 @@ export default function Chart({ ref, analysis, layers, minScore, selectedId, loc
       add(setup.target, "Target", COLORS.jade);
     }
   }, [analysis, layers, minScore, selectedId]);
+
+  useEffect(() => {
+    const s = series.current;
+    if (!s) return;
+    for (const line of positionLines.current) s.removePriceLine(line);
+    positionLines.current = [];
+    for (const p of positions ?? []) {
+      if (!matchesSymbol(p.symbol, symbol)) continue;
+      const net = p.profit + p.swap;
+      const sign = net >= 0 ? "+" : "";
+      const side = p.dir === "bull" ? "BUY" : "SELL";
+      const color = p.dir === "bull" ? COLORS.jade : COLORS.coral;
+      positionLines.current.push(
+        s.createPriceLine({
+          price: p.priceOpen,
+          title: `${side} ${p.volume.toFixed(2)} (${sign}$${net.toFixed(2)})`,
+          color,
+          lineWidth: 2,
+          lineStyle: LineStyle.Solid,
+          axisLabelVisible: true,
+        }),
+      );
+      if (p.sl !== null && p.sl > 0) {
+        positionLines.current.push(
+          s.createPriceLine({
+            price: p.sl,
+            title: `SL #${p.ticket}`,
+            color: COLORS.coral,
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+          }),
+        );
+      }
+      if (p.tp !== null && p.tp > 0) {
+        positionLines.current.push(
+          s.createPriceLine({
+            price: p.tp,
+            title: `TP #${p.ticket}`,
+            color: COLORS.jade,
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+          }),
+        );
+      }
+    }
+  }, [positions, symbol]);
 
   return <div ref={box} className="absolute inset-0" />;
 }

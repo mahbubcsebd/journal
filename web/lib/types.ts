@@ -340,6 +340,62 @@ export interface JournalTrade {
   resultR?: number;
   emotion: Emotion;
   note: string;
+  source?: 'paper' | 'mt5';
+  externalId?: string;
+  pnlUsd?: number;
+  volume?: number;
+  exitPrice?: number;
+}
+
+export interface AccountSummary {
+  login: number;
+  server: string;
+  currency: string;
+  leverage: number;
+  balance: number;
+  equity: number;
+  margin: number;
+  marginFree: number;
+  profit: number;
+}
+
+export interface OpenPosition {
+  ticket: number;
+  symbol: string;
+  dir: Dir;
+  volume: number;
+  priceOpen: number;
+  priceCurrent: number;
+  sl: number | null;
+  tp: number | null;
+  profit: number;
+  swap: number;
+  time: number;
+  digits: number;
+  comment: string;
+}
+
+export interface Mt5Deal {
+  ticket: number;
+  positionId: number;
+  symbol: string;
+  side: 'buy' | 'sell';
+  entry: number;
+  volume: number;
+  price: number;
+  profit: number;
+  commission: number;
+  swap: number;
+  time: number;
+  digits: number;
+  comment: string;
+}
+
+export interface AccountSnapshot {
+  account: AccountSummary | null;
+  positions: OpenPosition[];
+  deals: Mt5Deal[];
+  updatedAt: number;
 }
 
 export interface SymbolInfo {

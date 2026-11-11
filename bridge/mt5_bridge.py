@@ -10,8 +10,11 @@ prices; it cannot place or change trades.
 Endpoints
     GET /health
     GET /candles?symbol=XAUUSD&tf=M5&count=3000
+    GET /symbol_info?symbol=XAUUSD
+    GET /account?days=14
 """
 
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
@@ -152,6 +155,97 @@ def symbol_info(symbol):
     }
 
 
+def account_snapshot(days=14):
+    lookback = max(1, min(int(days), 90))
+    info = ensure_connected()
+    positions = mt5.positions_get()
+    if positions is None:
+        err = mt5.last_error()
+        if err and err[0] < 0:
+            reconnect()
+            info = ensure_connected()
+            positions = mt5.positions_get()
+    if positions is None:
+        raise RuntimeError(f"MT5 returned no positions: {mt5.last_error()}")
+
+    now = datetime.now(timezone.utc)
+    from_dt = now - timedelta(days=lookback)
+    to_dt = now + timedelta(days=1)
+    deals = mt5.history_deals_get(from_dt, to_dt)
+    if deals is None:
+        err = mt5.last_error()
+        if err and err[0] < 0:
+            reconnect()
+            info = ensure_connected()
+            deals = mt5.history_deals_get(from_dt, to_dt)
+    if deals is None:
+        raise RuntimeError(f"MT5 returned no deals: {mt5.last_error()}")
+
+    digits_cache = {}
+
+    def sym_digits(name):
+        if name not in digits_cache:
+            si = mt5.symbol_info(name)
+            digits_cache[name] = int(si.digits) if si and getattr(si, "digits", None) is not None else 2
+        return digits_cache[name]
+
+    open_positions = [
+        {
+            "ticket": int(p.ticket),
+            "symbol": str(p.symbol),
+            "dir": "bull" if int(p.type) == 0 else "bear",
+            "volume": float(p.volume),
+            "priceOpen": float(p.price_open),
+            "priceCurrent": float(p.price_current),
+            "sl": float(p.sl) if float(p.sl) > 0 else None,
+            "tp": float(p.tp) if float(p.tp) > 0 else None,
+            "profit": float(p.profit),
+            "swap": float(getattr(p, "swap", 0.0) or 0.0),
+            "time": int(p.time),
+            "digits": sym_digits(str(p.symbol)),
+            "comment": str(getattr(p, "comment", "") or ""),
+        }
+        for p in sorted(positions, key=lambda x: int(x.time), reverse=True)
+        if int(p.type) in (0, 1)
+    ]
+
+    trade_deals = [
+        {
+            "ticket": int(d.ticket),
+            "positionId": int(d.position_id),
+            "symbol": str(d.symbol),
+            "side": "buy" if int(d.type) == 0 else "sell",
+            "entry": int(d.entry),
+            "volume": float(d.volume),
+            "price": float(d.price),
+            "profit": float(d.profit),
+            "commission": float(d.commission),
+            "swap": float(d.swap),
+            "time": int(d.time),
+            "digits": sym_digits(str(d.symbol)),
+            "comment": str(getattr(d, "comment", "") or ""),
+        }
+        for d in sorted(deals, key=lambda x: (int(x.time), int(x.ticket)))
+        if int(d.type) in (0, 1) and int(d.entry) in (0, 1, 2, 3) and int(d.position_id) > 0
+    ]
+
+    return {
+        "account": {
+            "login": int(info.login),
+            "server": str(info.server or ""),
+            "currency": str(info.currency or "USD"),
+            "leverage": int(getattr(info, "leverage", 0) or 0),
+            "balance": float(info.balance),
+            "equity": float(info.equity),
+            "margin": float(info.margin),
+            "marginFree": float(info.margin_free),
+            "profit": float(info.profit),
+        },
+        "positions": open_positions,
+        "deals": trade_deals,
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, status, body):
         data = json.dumps(body).encode()
@@ -176,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, candles(query.get("symbol", "XAUUSD"), query.get("tf", "M5"), query.get("count", 500)))
                 elif url.path == "/symbol_info":
                     self._send(200, symbol_info(query.get("symbol", "XAUUSD")))
+                elif url.path == "/account":
+                    self._send(200, account_snapshot(query.get("days", 14)))
                 else:
                     self._send(404, {"error": "Not found"})
         except Exception as exc:  # report every failure to the Node server as JSON
