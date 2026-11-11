@@ -10,6 +10,7 @@ import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } f
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { analyzeJournal } from './journalAnalytics.js';
 import { getEconomicNews } from './news.js';
+import { riskGuardHandler } from './riskGuard.js';
 import {
   createPriceAlert,
   deletePriceAlert,
@@ -47,6 +48,8 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, source: provider.name
 app.get('/api/meta', (_req, res) =>
   res.json({ source: provider.name, symbols: provider.symbols, timeframes: TIMEFRAMES, telegram: telegramEnabled }),
 );
+
+app.get('/api/risk-guard', riskGuardHandler(provider));
 
 app.get('/api/account', async (req, res) => {
   const q = parseInput(schemas.accountQuery, req.query);

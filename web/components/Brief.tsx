@@ -3,7 +3,7 @@
 import { fmt, lotSize } from "@/lib/format";
 import { useSettings, useT, type T } from "@/lib/settings";
 import { useSymbolInfo } from "@/lib/useSymbolInfo";
-import { TIMEFRAMES, type Analysis, type Bias, type OpenPosition, type OrderBlock, type TF, type Trend } from "@/lib/types";
+import { TIMEFRAMES, type Analysis, type Bias, type OpenPosition, type OrderBlock, type RiskGuardStatus, type TF, type Trend } from "@/lib/types";
 import { matchesSymbol } from "@/lib/useAccount";
 import { lightOf, type Light } from "@/lib/useAlerts";
 import { buttonClass } from "./ui";
@@ -18,6 +18,7 @@ interface Props {
   selectedId: string | null;
   replay: boolean;
   positions?: OpenPosition[];
+  riskGuard?: RiskGuardStatus | null;
   onSelect(id: string | null): void;
   onTimeframe(tf: TF): void;
   onSave(): void;
@@ -71,7 +72,7 @@ function summary(a: Analysis, price: number, digits: number, t: T) {
   return parts.join(" ");
 }
 
-function SetupBlock({ analysis, price, digits, replay, onSave }: { analysis: Analysis; price: number; digits: number; replay: boolean; onSave(): void }) {
+function SetupBlock({ analysis, price, digits, replay, riskGuard, onSave }: { analysis: Analysis; price: number; digits: number; replay: boolean; riskGuard?: RiskGuardStatus | null; onSave(): void }) {
   const t = useT();
   const { s: settings } = useSettings();
   const symbolInfo = useSymbolInfo(analysis.symbol);
@@ -149,6 +150,11 @@ function SetupBlock({ analysis, price, digits, replay, onSave }: { analysis: Ana
         ))}
       </ul>
 
+      {!replay && riskGuard?.anyLimitHit && (
+        <p className="mt-4 rounded-md border border-coral/50 bg-coral/15 px-3 py-2 text-[13px] font-medium text-ink">
+          {t("riskGuard.briefNotice")}
+        </p>
+      )}
       {!replay && (
         <button type="button" onClick={onSave} className={`${buttonClass} mt-5`}>
           {t("setup.save")}
@@ -194,7 +200,7 @@ function ZoneDetail({ ob, digits, onClose }: { ob: OrderBlock; digits: number; o
   );
 }
 
-export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, onSelect, onTimeframe, onSave }: Props) {
+export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, onSelect, onTimeframe, onSave }: Props) {
   const t = useT();
   if (!analysis || price === null) {
     return <div className="px-5 py-6 text-mute">{t("state.reading")}</div>;
@@ -212,7 +218,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
 
   return (
     <div>
-      <SetupBlock analysis={analysis} price={price} digits={digits} replay={replay} onSave={onSave} />
+      <SetupBlock analysis={analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} onSave={onSave} />
 
       {!replay && openPositions.length > 0 && (
         <Section title={t("acct.positions")}>

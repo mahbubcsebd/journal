@@ -10,12 +10,14 @@ import { useFeed, type FeedHandlers } from "@/lib/useFeed";
 import { useNews } from "@/lib/useNews";
 import { usePriceAlerts } from "@/lib/usePriceAlerts";
 import { usePush } from "@/lib/usePush";
+import { useRiskGuard } from "@/lib/useRiskGuard";
 import AlertsSheet from "./AlertsSheet";
 import BacktestView from "./BacktestView";
 import ChartScreen from "./ChartScreen";
 import JournalView from "./JournalView";
 import LearnView from "./LearnView";
 import NewsAlertBanner, { NewsPill } from "./NewsAlertBanner";
+import RiskGuardBanner from "./RiskGuardBanner";
 import ScannerView from "./ScannerView";
 import SettingsSheet from "./SettingsSheet";
 
@@ -76,6 +78,13 @@ function Shell() {
   }, []);
   const feed = useFeed(s.symbol, s.tf, handlers);
   const account = useAccount(meta.source === "mt5" || feed.source === "mt5");
+  const riskGuard = useRiskGuard({
+    maxTrades: s.maxTrades,
+    maxLossR: s.maxLossR,
+    balance: s.balance,
+    riskPct: s.riskPct,
+    syncKey: (account?.deals.length ?? 0) + (account?.positions.length ?? 0),
+  });
   const { news, activeAlert, dismiss } = useNews(s.symbol);
 
   useAlerts(feed.analysis, feed.price, feed.digits, toast);
@@ -213,13 +222,15 @@ function Shell() {
         onDismiss={dismiss}
       />
 
+      <RiskGuardBanner status={riskGuard} onOpenSettings={() => setSettingsOpen(true)} />
+
       {feed.source === "mock" && (
         <p className="border-b border-line bg-hull px-4 py-2 text-[13px] text-mute lg:px-5">
           <span className="font-semibold text-gold">{t("demo.title")}</span> {t("demo.body")}
         </p>
       )}
 
-      <ChartScreen active={tab === "chart"} feed={feed} positions={account?.positions ?? []} alerts={alerts} onHandlers={setFeedHandlers} toast={toast} />
+      <ChartScreen active={tab === "chart"} feed={feed} positions={account?.positions ?? []} alerts={alerts} riskGuard={riskGuard} onHandlers={setFeedHandlers} toast={toast} />
       {tab === "scanner" && <ScannerView onOpen={openMarket} />}
       {tab === "backtest" && <BacktestView />}
       {tab === "journal" && <JournalView toast={toast} />}

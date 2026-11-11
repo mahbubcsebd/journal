@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, fmt, fmtR, lotSize } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 import type { Emotion, JournalTrade, Setup, TF } from "@/lib/types";
+import { notifyJournalChanged } from "@/lib/useRiskGuard";
 import { useSymbolInfo } from "@/lib/useSymbolInfo";
 import { inputClass, Modal, primaryClass } from "./ui";
 
@@ -21,12 +22,22 @@ interface Props {
 }
 
 /** Trades saved today and the R lost today, for the daily-limit warning. */
-export function todayUsage(trades: JournalTrade[]) {
+export function todayUsage(trades: JournalTrade[], riskMoneyUsd = 0) {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
-  const today = trades.filter((t) => t.createdAt * 1000 >= start.getTime() && t.status !== "cancelled");
-  const lostR = today.reduce((sum, t) => sum + Math.max(0, -(t.resultR ?? 0)), 0);
-  return { count: today.length, lostR };
+  const startSec = Math.floor(start.getTime() / 1000);
+  let count = 0;
+  let netR = 0;
+  for (const t of trades) {
+    if (t.status === "cancelled") continue;
+    if (t.createdAt >= startSec) count += 1;
+    const realizedAt = t.closedAt ?? t.createdAt;
+    if (t.status === "pending" || t.status === "open" || realizedAt < startSec) continue;
+    if (t.resultR !== undefined && Number.isFinite(t.resultR)) netR += t.resultR;
+    else if (t.pnlUsd !== undefined && Number.isFinite(t.pnlUsd) && riskMoneyUsd > 0) netR += t.pnlUsd / riskMoneyUsd;
+  }
+  const lostR = Math.round(Math.max(0, -netR) * 100) / 100;
+  return { count, lostR };
 }
 
 export default function SaveTradeDialog({ symbol, tf, setup, chartImage, onClose, onSaved }: Props) {
@@ -43,17 +54,18 @@ export default function SaveTradeDialog({ symbol, tf, setup, chartImage, onClose
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const riskMoney = (s.balance * s.riskPct) / 100;
+
   useEffect(() => {
     api<{ trades: JournalTrade[] }>("/api/journal")
-      .then((r) => setUsage(todayUsage(r.trades)))
+      .then((r) => setUsage(todayUsage(r.trades, riskMoney)))
       .catch(() => setUsage(null));
-  }, []);
+  }, [riskMoney]);
 
   const allTicked = CHECKLIST.every((k) => ticks[k]);
-  const overTrades = usage !== null && usage.count >= s.maxTrades;
-  const overLoss = usage !== null && usage.lostR >= s.maxLossR;
+  const overTrades = usage !== null && s.maxTrades > 0 && usage.count >= s.maxTrades;
+  const overLoss = usage !== null && s.maxLossR > 0 && usage.lostR >= s.maxLossR;
   const symbolInfo = useSymbolInfo(symbol);
-  const riskMoney = (s.balance * s.riskPct) / 100;
   const lot = lotSize(symbol, Number(entry), Number(stop), riskMoney, symbolInfo);
 
   const save = async () => {
@@ -75,6 +87,7 @@ export default function SaveTradeDialog({ symbol, tf, setup, chartImage, onClose
           ...(attachImage && chartImage ? { chartImage } : {}),
         }),
       });
+      notifyJournalChanged();
       onSaved();
     } catch (err) {
       setError((err as Error).message);

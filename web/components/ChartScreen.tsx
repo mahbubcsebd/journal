@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { captureChartBlob, captureChartDataUrl } from "@/lib/chartImage";
 import { api, downloadFile, fmtTime } from "@/lib/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/settings";
-import { TIMEFRAMES, type Analysis, type Candle, type OpenPosition, type PriceAlert, type TF } from "@/lib/types";
+import { TIMEFRAMES, type Analysis, type Candle, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF } from "@/lib/types";
 import type { FeedHandlers, FeedState } from "@/lib/useFeed";
 import Brief from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
@@ -21,6 +21,7 @@ interface Props {
   feed: FeedState;
   positions: OpenPosition[];
   alerts?: PriceAlert[];
+  riskGuard?: RiskGuardStatus | null;
   onHandlers(h: FeedHandlers | null): void;
   toast(text: string): void;
 }
@@ -32,7 +33,7 @@ interface Replay {
   playing: boolean;
 }
 
-export default function ChartScreen({ active, feed, positions, alerts, onHandlers, toast }: Props) {
+export default function ChartScreen({ active, feed, positions, alerts, riskGuard, onHandlers, toast }: Props) {
   const { s, set } = useSettings();
   const t = useT();
   const chart = useRef<ChartHandle>(null);
@@ -287,6 +288,7 @@ export default function ChartScreen({ active, feed, positions, alerts, onHandler
           selectedId={selectedId}
           replay={Boolean(replay)}
           positions={positions}
+          riskGuard={riskGuard}
           onSelect={setSelectedId}
           onTimeframe={setTf}
           onSave={() => {

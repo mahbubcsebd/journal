@@ -461,6 +461,15 @@ const en: Record<string, string> = {
   "news.high": "High",
   "news.medium": "Medium",
   "news.low": "Low",
+
+  "riskGuard.title": "Daily risk guard",
+  "riskGuard.lossHit": "You are down {r} today (limit {max} R). Step away for today.",
+  "riskGuard.tradesHit": "You reached {n} of {max} trades today. Consider stopping.",
+  "riskGuard.bothHit": "Hit {n}/{maxT} trades and {r} (limit {maxR} R) today. Stop trading for the day.",
+  "riskGuard.tradesCount": "{n}/{max} trades",
+  "riskGuard.floating": "Open {v}",
+  "riskGuard.limits": "Limits",
+  "riskGuard.briefNotice": "Daily limit reached — hold off on new entries today.",
 };
 
 const bn: Record<string, string> = {
@@ -920,6 +929,15 @@ const bn: Record<string, string> = {
   "news.high": "হাই",
   "news.medium": "মিডিয়াম",
   "news.low": "লো",
+
+  "riskGuard.title": "দৈনিক ঝুঁকি সীমা",
+  "riskGuard.lossHit": "আজ আপনি {r} পিছিয়ে আছেন (সীমা {max} R)। আজকের মতো থামুন।",
+  "riskGuard.tradesHit": "আজকের {n}/{max}টি ট্রেডের সীমা পূর্ণ হয়েছে। নতুন এন্ট্রি বন্ধ রাখুন।",
+  "riskGuard.bothHit": "আজ {n}/{maxT}টি ট্রেড এবং {r} লস (সীমা {maxR} R) পূর্ণ। আজকের ট্রেডিং বন্ধ করুন।",
+  "riskGuard.tradesCount": "{n}/{max} ট্রেড",
+  "riskGuard.floating": "খোলা {v}",
+  "riskGuard.limits": "সীমা",
+  "riskGuard.briefNotice": "দৈনিক ঝুঁকি সীমা পূর্ণ — আজ নতুন এন্ট্রি না নেওয়াই নিরাপদ।",
 };
 
 export const DICT: Record<Lang, Record<string, string>> = { en, bn };

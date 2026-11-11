@@ -239,3 +239,11 @@ test('alert and push schemas enforce price requirements and subscription keys', 
   );
   assert.equal(schemas.pushSubscribeBody.safeParse({ endpoint: 'not-a-url', keys: { p256dh: 'short', auth: 'x' } }).success, false);
 });
+
+test('riskGuardQuery validates limits and rejects out-of-range settings', () => {
+  const ok = schemas.riskGuardQuery.safeParse({ dayStartSec: '1700000000', maxTrades: '3', maxLossR: '2.5', balance: '500', riskPct: '1' });
+  assert.equal(ok.success, true);
+  assert.equal(schemas.riskGuardQuery.safeParse({}).success, true);
+  assert.equal(schemas.riskGuardQuery.safeParse({ maxLossR: '99' }).success, false);
+  assert.equal(schemas.riskGuardQuery.safeParse({ maxTrades: '-1' }).success, false);
+});

@@ -1,0 +1,119 @@
+import type { RequestHandler } from 'express';
+import { listTrades } from './journal.js';
+import type { Provider } from './providers/index.js';
+import { formatZodError, riskGuardQuerySchema } from './schemas.js';
+import type { AccountSnapshot, JournalTrade, RiskGuardStatus } from './types.js';
+
+export interface RiskGuardInput {
+  trades: readonly JournalTrade[];
+  dayStartSec: number;
+  maxTrades: number;
+  maxLossR: number;
+  balance: number;
+  riskPct: number;
+  account?: AccountSnapshot | null;
+}
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** Default UTC midnight timestamp (unix seconds) when client dayStartSec is omitted. */
+export function utcDayStartSec(nowSec = Math.floor(Date.now() / 1000)): number {
+  return Math.floor(nowSec / 86_400) * 86_400;
+}
+
+function resolveTradeR(trade: JournalTrade, riskMoneyUsd: number): number {
+  if (trade.resultR !== undefined && Number.isFinite(trade.resultR)) return trade.resultR;
+  if (trade.pnlUsd !== undefined && Number.isFinite(trade.pnlUsd) && riskMoneyUsd > 0) {
+    return trade.pnlUsd / riskMoneyUsd;
+  }
+  return 0;
+}
+
+/**
+ * Pure daily risk guard evaluator.
+ * Combines today's manual paper trades, synced MT5 closed trades, and negative open drawdown.
+ */
+export function evaluateRiskGuard(input: RiskGuardInput): RiskGuardStatus {
+  const { trades, dayStartSec, maxTrades, maxLossR, balance, riskPct, account } = input;
+  const acct = account?.account ?? null;
+  const safeBalance =
+    Number.isFinite(balance) && balance > 0
+      ? balance
+      : acct && Number.isFinite(acct.balance) && acct.balance > 0
+        ? acct.balance
+        : 0;
+  const riskMoneyUsd = safeBalance > 0 && Number.isFinite(riskPct) && riskPct > 0 ? round2((safeBalance * riskPct) / 100) : 0;
+
+  let tradesToday = 0;
+  let netR = 0;
+  let netUsd = 0;
+
+  for (const t of trades) {
+    if (t.status === 'cancelled') continue;
+    if (t.createdAt >= dayStartSec) tradesToday += 1;
+
+    const realizedAt = t.closedAt ?? t.createdAt;
+    if (t.status === 'pending' || t.status === 'open' || realizedAt < dayStartSec) continue;
+
+    netR += resolveTradeR(t, riskMoneyUsd);
+    if (t.pnlUsd !== undefined && Number.isFinite(t.pnlUsd)) netUsd += t.pnlUsd;
+  }
+
+  const lostR = round2(Math.max(0, -netR));
+  const openPositions = account?.positions.length ?? 0;
+  const floatingUsd = round2(account?.positions.reduce((sum, p) => sum + p.profit + p.swap, 0) ?? 0);
+  const negativeFloatingR = floatingUsd < 0 && riskMoneyUsd > 0 ? floatingUsd / riskMoneyUsd : 0;
+  // Floating profit never masks closed daily losses, while live negative drawdown counts toward effective loss.
+  const effectiveLostR = round2(Math.max(lostR, -(netR + negativeFloatingR)));
+
+  const tradesLimitHit = maxTrades > 0 && tradesToday >= maxTrades;
+  const lossLimitHit = maxLossR > 0 && effectiveLostR >= maxLossR;
+
+  return {
+    dayStartSec,
+    tradesToday,
+    maxTrades,
+    netR: round2(netR),
+    lostR,
+    netUsd: round2(netUsd),
+    floatingUsd,
+    effectiveLostR,
+    maxLossR,
+    openPositions,
+    riskMoneyUsd,
+    tradesLimitHit,
+    lossLimitHit,
+    anyLimitHit: tradesLimitHit || lossLimitHit,
+  };
+}
+
+/** Express handler for GET /api/risk-guard. */
+export function riskGuardHandler(provider: Provider): RequestHandler {
+  return async (req, res) => {
+    const parsed = riskGuardQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: formatZodError(parsed.error) });
+      return;
+    }
+    const { dayStartSec = utcDayStartSec(), maxTrades, maxLossR, balance, riskPct } = parsed.data;
+    try {
+      const [trades, account] = await Promise.all([
+        listTrades(provider),
+        provider.getAccountSnapshot(14).catch(() => null),
+      ]);
+      res.json(
+        evaluateRiskGuard({
+          trades,
+          dayStartSec,
+          maxTrades,
+          maxLossR,
+          balance,
+          riskPct,
+          account,
+        }),
+      );
+    } catch (err) {
+      res.status(502).json({ error: (err as Error).message });
+    }
+  };
+}

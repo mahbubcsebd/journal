@@ -531,3 +531,25 @@ export interface NewsResponse {
   alert: NewsAlert | null;
 }
 
+export interface RiskGuardStatus {
+  dayStartSec: number;
+  tradesToday: number;
+  maxTrades: number;
+  /** Realized net R today (negative = net loss) */
+  netR: number;
+  /** Realized daily drawdown in R (>= 0) */
+  lostR: number;
+  /** Realized net P&L in USD today */
+  netUsd: number;
+  /** Floating P&L USD across open MT5 positions */
+  floatingUsd: number;
+  /** Effective loss in R including any negative floating drawdown */
+  effectiveLostR: number;
+  maxLossR: number;
+  openPositions: number;
+  riskMoneyUsd: number;
+  tradesLimitHit: boolean;
+  lossLimitHit: boolean;
+  anyLimitHit: boolean;
+}
+

@@ -168,6 +168,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     accountQuery,
     newsQuery,
     positionSizeQuery,
+    riskGuardQuery: riskGuardQuerySchema,
     analysisQuery,
     backtestQuery,
     scanQuery,
@@ -181,6 +182,14 @@ export function makeServerSchemas(symbols: readonly string[]) {
     pushUnsubscribeBody,
   };
 }
+
+export const riskGuardQuerySchema = z.strictObject({
+  dayStartSec: z.coerce.number().int().min(0).optional(),
+  maxTrades: z.coerce.number().int().min(0).max(100).default(3),
+  maxLossR: z.coerce.number().finite().min(0).max(50).default(2),
+  balance: z.coerce.number().finite().min(0).max(100_000_000).default(0),
+  riskPct: z.coerce.number().finite().min(0.05).max(25).default(1),
+});
 
 export const bridgeCandleTupleSchema = z.tuple([
   z.number().int().nonnegative(),

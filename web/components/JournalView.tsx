@@ -6,6 +6,7 @@ import { api, downloadFile, fmt, fmtR, fmtTime } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 import type { Emotion, JournalAnalytics as JournalAnalyticsData, JournalTrade, TradeStatus } from "@/lib/types";
 import { useNowSec } from "@/lib/useNews";
+import { notifyJournalChanged } from "@/lib/useRiskGuard";
 import JournalAnalytics from "./JournalAnalytics";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
 import { buttonClass, inputClass, Modal, Stat } from "./ui";
@@ -35,6 +36,7 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
 
   const patch = async (body: object) => {
     const r = await api<{ trade: JournalTrade }>(`/api/journal/${trade.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    notifyJournalChanged();
     onChange(r.trade);
   };
 
@@ -212,7 +214,9 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   const weekR = rTrades.filter((x) => (x.closedAt ?? x.createdAt) >= weekAgo).reduce((sum, x) => sum + x.resultR!, 0);
   const mt5Done = done.filter((x) => x.pnlUsd !== undefined);
   const mt5Pnl = mt5Done.reduce((sum, x) => sum + x.pnlUsd!, 0);
-  const usage = todayUsage(trades ?? []);
+  const usage = todayUsage(trades ?? [], (s.balance * s.riskPct) / 100);
+  const overTrades = s.maxTrades > 0 && usage.count >= s.maxTrades;
+  const overLoss = s.maxLossR > 0 && usage.lostR >= s.maxLossR;
   const byEmotion = EMOTIONS.map((e) => {
     const list = done.filter((x) => x.emotion === e);
     return {
@@ -252,6 +256,7 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
   const remove = async (id: string) => {
     await api(`/api/journal/${id}`, { method: "DELETE" });
     setTrades((list) => list && list.filter((x) => x.id !== id));
+    notifyJournalChanged();
     load();
     toast(t("journal.deleted"));
   };
@@ -278,9 +283,9 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
 
         {trades && trades.length > 0 && (
           <>
-            {(usage.count >= s.maxTrades || usage.lostR >= s.maxLossR) && (
+            {(overTrades || overLoss) && (
               <p className="mt-5 rounded-md border border-coral px-3 py-2">
-                {usage.lostR >= s.maxLossR ? t("save.overLoss", { r: fmtR(-usage.lostR), max: s.maxLossR }) : t("save.overTrades", { n: usage.count, max: s.maxTrades })}
+                {overLoss ? t("save.overLoss", { r: fmtR(-usage.lostR), max: s.maxLossR }) : t("save.overTrades", { n: usage.count, max: s.maxTrades })}
               </p>
             )}
 
