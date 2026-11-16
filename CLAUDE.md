@@ -22,6 +22,10 @@ Smart Money Concepts (SMC) & ICT trading analysis engine and dashboard for Gold/
 - `web/` — Next.js dashboard, TradingView lightweight-charts, multilingual UI (EN/BN)
 - `bridge/` — Python MetaTrader 5 bridge script for real candle streaming
 
+## Deploy
+- Web on Vercel (root `web`, env `NEXT_PUBLIC_API_URL`); server + bridge stay on the PC behind a tunnel. Guide: `docs/DEPLOY.md`
+- `ACCESS_KEY` (server/.env) guards all `/api/*` (except `/api/health`) via `x-access-key` header and `/ws` via `?key=`; `CORS_ORIGINS` limits origins. Web keeps the key in localStorage (`smc.accessKey`, Settings → Server access).
+
 ## Conventions
 - TypeScript strict everywhere
 - Monorepo-style prefix scripts (`npm --prefix server ...`, `npm --prefix web ...`)

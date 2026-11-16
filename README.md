@@ -128,15 +128,8 @@ pm2 save
 
 Eki Wi-Fi te mobile theke: `http://<PC-er-IP>:3000`.
 
-Baire theke (Cloudflare Tunnel) ba Vercel e frontend rakhle server er public URL ta
-`web/.env.local` e din, tarpor abar build korun:
-
-```
-NEXT_PUBLIC_API_URL=https://apnar-server-tunnel-url
-```
-
-Server e kono login nei. Public URL e dile je keu link jane se journal dekhte o bodlate
-parbe, tai tunnel e access control (jemon Cloudflare Access) lagan.
+Vercel e site live korte (server PC te, tunnel diye): [docs/DEPLOY.md](docs/DEPLOY.md).
+Public URL e dile `server/.env` e `ACCESS_KEY` obossoi din.
 
 ## API
 

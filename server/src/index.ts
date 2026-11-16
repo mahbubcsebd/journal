@@ -4,6 +4,7 @@ import cors from 'cors';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
+import { ACCESS_KEY, accessWarnings, corsOptions, keyMatches, originAllowed, requireAccessKey, wsKeyFromRequest } from './access.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
@@ -31,7 +32,8 @@ const hub = new MarketHub(provider);
 
 // ---- HTTP ------------------------------------------------------------------
 const app = express();
-app.use(cors());
+app.use(cors(corsOptions()));
+app.use(requireAccessKey);
 app.use(express.json({ limit: '512kb' }));
 
 const schemas = makeServerSchemas(provider.symbols);
@@ -246,7 +248,11 @@ registerAlertRoutes({ app, provider, schemas, pinStream: (sym, tf) => pinStream(
 
 // ---- WebSocket -------------------------------------------------------------
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  verifyClient: ({ origin, req }: { origin: string; req: http.IncomingMessage }) => originAllowed(origin) && keyMatches(wsKeyFromRequest(req)),
+});
 
 wss.on('connection', (ws) => {
   let current: Stream | undefined;
@@ -345,6 +351,8 @@ function checkFeeds() {
 
 server.listen(PORT, () => {
   console.log(`SMC desk server on http://localhost:${PORT}  (data: ${provider.name})`);
+  console.log(ACCESS_KEY ? 'Access key required for API and WebSocket.' : 'No ACCESS_KEY set: API is open (fine on localhost only).');
+  for (const w of accessWarnings()) console.warn(w);
   for (const pair of listActiveAlertPairs()) {
     if (provider.symbols.includes(pair.symbol)) pinStream(pair.symbol, pair.tf);
   }

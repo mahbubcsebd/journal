@@ -338,6 +338,10 @@ const en: Record<string, string> = {
   'set.shortcuts': 'Keyboard',
   'set.shortcuts.help':
     'Keys 1 to 6 change the timeframe. F toggles full screen.',
+  'set.server': 'Server access',
+  'set.accessKey': 'Access key',
+  'set.accessKey.save': 'Save and reconnect',
+  'set.accessKey.help': 'Only needed when the site is online (Vercel). Use the same ACCESS_KEY as server/.env. Stored in this browser only.',
 
   'scan.title': 'Scanner',
   'scan.lede':
@@ -969,6 +973,10 @@ const bn: Record<string, string> = {
   'set.limits.help': 'যেকোনো সীমা পার হলে জার্নাল আপনাকে সতর্ক করবে।',
   'set.shortcuts': 'কিবোর্ড',
   'set.shortcuts.help': '১ থেকে ৬ চাপলে টাইমফ্রেম বদলায়। F চাপলে ফুল স্ক্রিন।',
+  'set.server': 'সার্ভার অ্যাক্সেস',
+  'set.accessKey': 'অ্যাক্সেস কী',
+  'set.accessKey.save': 'সেভ করে আবার সংযোগ',
+  'set.accessKey.help': 'শুধু অনলাইনে (Vercel) চালালে লাগে। server/.env-এর ACCESS_KEY-টাই দিন। কী শুধু এই ব্রাউজারে থাকে।',
 
   'scan.title': 'স্ক্যানার',
   'scan.lede':

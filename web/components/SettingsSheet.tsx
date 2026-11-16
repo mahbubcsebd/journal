@@ -1,6 +1,7 @@
 "use client";
 
-import { fmt } from "@/lib/format";
+import { useState } from "react";
+import { fmt, getAccessKey, setAccessKey } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 import { inputClass, Modal, Segmented, Switch } from "./ui";
 
@@ -20,6 +21,41 @@ function NumberField({ label, value, onChange, step = 1, min = 0 }: { label: str
         }}
       />
     </label>
+  );
+}
+
+function AccessKeyField() {
+  const t = useT();
+  const [key, setKey] = useState(getAccessKey);
+  const save = () => {
+    setAccessKey(key);
+    window.location.reload();
+  };
+  return (
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label className="block flex-1 text-[13px] text-mute">
+        {t("set.accessKey")}
+        <input
+          type="password"
+          autoComplete="off"
+          className={`${inputClass} mt-1 text-ink`}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+      </label>
+      <button
+        type="submit"
+        className="rounded-md border border-gold/60 px-3 py-2 text-[13px] font-semibold text-gold transition-colors hover:bg-gold/10 focus-visible:outline-2 focus-visible:outline-gold"
+      >
+        {t("set.accessKey.save")}
+      </button>
+    </form>
   );
 }
 
@@ -86,6 +122,11 @@ export default function SettingsSheet({ telegram, onClose }: { telegram: boolean
           <NumberField label={t("set.maxLossR")} value={s.maxLossR} onChange={(maxLossR) => set({ maxLossR })} step={0.5} min={0.5} />
         </div>
         <p className="mt-2 text-[13px] text-mute">{t("set.limits.help")}</p>
+      </Group>
+
+      <Group title={t("set.server")}>
+        <AccessKeyField />
+        <p className="mt-2 text-[13px] text-mute">{t("set.accessKey.help")}</p>
       </Group>
 
       <Group title={t("set.shortcuts")}>

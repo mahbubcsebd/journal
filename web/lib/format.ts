@@ -52,10 +52,47 @@ export function apiBase() {
   return `${window.location.protocol}//${window.location.hostname}:4000`;
 }
 
+const ACCESS_KEY_STORAGE = "smc.accessKey";
+
+/** Server access key (only needed when the server sets ACCESS_KEY). Kept in this browser only. */
+export function getAccessKey(): string {
+  try {
+    return window.localStorage.getItem(ACCESS_KEY_STORAGE) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAccessKey(key: string) {
+  try {
+    const trimmed = key.trim();
+    if (trimmed) window.localStorage.setItem(ACCESS_KEY_STORAGE, trimmed);
+    else window.localStorage.removeItem(ACCESS_KEY_STORAGE);
+  } catch {
+    // storage blocked (private mode): key just will not persist
+  }
+}
+
+/** Headers for every server request: JSON body type plus the access key when set. */
+export function apiHeaders(json = false): Record<string, string> {
+  const key = getAccessKey();
+  return {
+    ...(json ? { "Content-Type": "application/json" } : {}),
+    ...(key ? { "x-access-key": key } : {}),
+  };
+}
+
+/** WebSocket URL; the key goes in the query because browsers cannot set WS headers. */
+export function wsUrl(): string {
+  const key = getAccessKey();
+  const base = `${apiBase().replace(/^http/, "ws")}/ws`;
+  return key ? `${base}?key=${encodeURIComponent(key)}` : base;
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(apiBase() + path, {
     ...init,
-    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+    headers: apiHeaders(Boolean(init?.body)),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);

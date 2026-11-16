@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type RefObject } from 'react';
-import { apiBase } from './format';
+import { wsUrl } from './format';
 import type {
   Analysis,
   Bias,
@@ -73,7 +73,7 @@ export function useFeed(
         analysis: null,
         reaction: null,
       }));
-      ws = new WebSocket(`${apiBase().replace(/^http/, 'ws')}/ws`);
+      ws = new WebSocket(wsUrl());
       ws.onopen = () =>
         ws?.send(JSON.stringify({ type: 'subscribe', symbol, tf }));
       ws.onmessage = (ev) => {

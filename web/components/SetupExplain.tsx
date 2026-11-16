@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { apiBase } from "@/lib/format";
+import { apiBase, apiHeaders } from "@/lib/format";
 import { useSettings, useT } from "@/lib/settings";
 import type { ExplainResponse, TF } from "@/lib/types";
 
@@ -26,7 +26,7 @@ export default function SetupExplain({ symbol, tf, until }: Props) {
       const payload = until !== undefined ? { symbol, tf, lang: settings.lang, until } : { symbol, tf, lang: settings.lang };
       const res = await fetch(`${apiBase()}/api/explain`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: apiHeaders(true),
         body: JSON.stringify(payload),
       });
       const json = (await res.json()) as ExplainResponse & { error?: string };
