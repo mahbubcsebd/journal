@@ -4,7 +4,7 @@ import cors from 'cors';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
-import { ACCESS_KEY, accessWarnings, corsOptions, keyMatches, originAllowed, requireAccessKey, wsKeyFromRequest } from './access.js';
+import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized } from './access.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
@@ -251,7 +251,7 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({
   server,
   path: '/ws',
-  verifyClient: ({ origin, req }: { origin: string; req: http.IncomingMessage }) => originAllowed(origin) && keyMatches(wsKeyFromRequest(req)),
+  verifyClient: ({ origin, req }: { origin: string; req: http.IncomingMessage }) => originAllowed(origin) && wsAuthorized(req),
 });
 
 wss.on('connection', (ws) => {

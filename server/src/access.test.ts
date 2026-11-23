@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import type { IncomingMessage } from 'node:http';
 import { test } from 'node:test';
-import { corsOptions, keyMatches, originAllowed, wsKeyFromRequest } from './access.js';
+import { createHmac } from 'node:crypto';
+import { corsOptions, keyMatches, originAllowed, verifyWsToken, wsKeyFromRequest } from './access.js';
+
+const sign = (payload: object, secret: string) => {
+  const p = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return `${p}.${createHmac('sha256', secret).update(p).digest('base64url')}`;
+};
+
+test('verifyWsToken accepts a fresh token signed with the secret', () => {
+  const secret = 'journal-shared-secret-123';
+  assert.equal(verifyWsToken(sign({ sub: 'u1', exp: 2000 }, secret), secret, 1000), true);
+});
+
+test('verifyWsToken rejects expired, forged, malformed or unconfigured tokens', () => {
+  const secret = 'journal-shared-secret-123';
+  assert.equal(verifyWsToken(sign({ sub: 'u1', exp: 999 }, secret), secret, 1000), false);
+  assert.equal(verifyWsToken(sign({ sub: 'u1', exp: 2000 }, 'other-secret'), secret, 1000), false);
+  assert.equal(verifyWsToken('garbage', secret, 1000), false);
+  assert.equal(verifyWsToken(null, secret, 1000), false);
+  assert.equal(verifyWsToken(sign({ sub: 'u1', exp: 2000 }, secret), '', 1000), false);
+});
 
 test('keyMatches accepts only the exact key', () => {
   assert.equal(keyMatches('secret-key-1234567', 'secret-key-1234567'), true);

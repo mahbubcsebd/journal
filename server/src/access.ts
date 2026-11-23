@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { CorsOptions } from 'cors';
 import type { NextFunction, Request, Response } from 'express';
@@ -34,6 +34,34 @@ export function requireAccessKey(req: Request, res: Response, next: NextFunction
 export function wsKeyFromRequest(req: IncomingMessage): string | null {
   const url = new URL(req.url ?? '/', 'http://localhost');
   return url.searchParams.get('key');
+}
+
+/**
+ * Optional secret shared with the Journal site. Journal signs short-lived
+ * `?token=` values so its users can open the WebSocket without ever seeing
+ * ACCESS_KEY. Format: base64url(JSON {sub, exp}) + "." + base64url(HMAC-SHA256).
+ */
+export const WS_SECRET = (process.env.WS_TOKEN_SECRET ?? '').trim();
+
+export function verifyWsToken(token: string | null, secret: string = WS_SECRET, nowSec = Math.floor(Date.now() / 1000)): boolean {
+  if (!secret || !token) return false;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return false;
+  const expected = createHmac('sha256', secret).update(payload).digest('base64url');
+  if (!timingSafeEqual(digest(sig), digest(expected))) return false;
+  try {
+    const { exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { exp?: unknown };
+    return typeof exp === 'number' && exp > nowSec;
+  } catch {
+    return false;
+  }
+}
+
+/** WebSocket upgrade is allowed with the raw key (own site) or a valid Journal token. */
+export function wsAuthorized(req: IncomingMessage): boolean {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (verifyWsToken(url.searchParams.get('token'))) return true;
+  return keyMatches(url.searchParams.get('key'));
 }
 
 /** CORS_ORIGINS=https://a.vercel.app,https://b.com limits browser origins; unset = any. */
