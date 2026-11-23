@@ -21,3 +21,4 @@ test("buildWatchlistPanes fans a single symbol into M15/H1/H4 grid", () => {
   );
   assert.equal(panes.every((p) => p.symbol === "XAUUSD"), true);
 });
+

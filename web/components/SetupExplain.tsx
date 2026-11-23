@@ -68,3 +68,4 @@ export default function SetupExplain({ symbol, tf, until }: Props) {
     </div>
   );
 }
+

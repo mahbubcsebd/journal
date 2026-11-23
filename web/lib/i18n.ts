@@ -640,6 +640,30 @@ const en: Record<string, string> = {
   'riskGuard.limits': 'Limits',
   'riskGuard.briefNotice':
     'Daily limit reached — hold off on new entries today.',
+
+  'chat.button': 'Ask AI',
+  'chat.title': 'AI assistant',
+  'chat.context': 'Looking at {symbol} · {tf}',
+  'chat.intro': 'Ask about the current setup, zones, news or your journal. Answers use live data from this desk.',
+  'chat.suggest1': 'Explain the current setup in simple words',
+  'chat.suggest2': 'Which zones matter most right now?',
+  'chat.suggest3': 'How is my trading this month?',
+  'chat.placeholder': 'Ask in English or বাংলা…',
+  'chat.send': 'Send',
+  'chat.stop': 'Stop',
+  'chat.clear': 'Clear',
+  'chat.close': 'Close chat',
+  'chat.thinking': 'Thinking…',
+  'chat.tool': 'Checking {name}…',
+  'chat.tool.get_market_analysis': 'market analysis',
+  'chat.tool.get_reaction_zones': 'reaction zones',
+  'chat.tool.get_news': 'news calendar',
+  'chat.tool.get_currency_strength': 'currency strength',
+  'chat.tool.get_journal_stats': 'your journal',
+  'chat.tool.get_risk_guard': 'daily risk limits',
+  'chat.off': 'Chat is off. Add GEMINI_API_KEY in server/.env and restart the server.',
+  'chat.error': 'Could not reach the assistant. Try again.',
+  'chat.disclaimer': 'Learning aid, not financial advice. AI can make mistakes.',
 };
 
 const bn: Record<string, string> = {
@@ -1274,6 +1298,30 @@ const bn: Record<string, string> = {
   'riskGuard.limits': 'সীমা',
   'riskGuard.briefNotice':
     'দৈনিক ঝুঁকি সীমা পূর্ণ — আজ নতুন এন্ট্রি না নেওয়াই নিরাপদ।',
+
+  'chat.button': 'AI-কে জিজ্ঞেস করুন',
+  'chat.title': 'AI সহকারী',
+  'chat.context': 'দেখছেন {symbol} · {tf}',
+  'chat.intro': 'বর্তমান সেটআপ, জোন, খবর বা আপনার জার্নাল নিয়ে প্রশ্ন করুন। উত্তর আসবে এই ডেস্কের লাইভ ডেটা থেকে।',
+  'chat.suggest1': 'বর্তমান সেটআপটা সহজ ভাষায় বুঝিয়ে দাও',
+  'chat.suggest2': 'এখন কোন জোনগুলো সবচেয়ে গুরুত্বপূর্ণ?',
+  'chat.suggest3': 'এই মাসে আমার ট্রেডিং কেমন যাচ্ছে?',
+  'chat.placeholder': 'বাংলা বা English-এ লিখুন…',
+  'chat.send': 'পাঠান',
+  'chat.stop': 'থামান',
+  'chat.clear': 'মুছুন',
+  'chat.close': 'চ্যাট বন্ধ করুন',
+  'chat.thinking': 'ভাবছি…',
+  'chat.tool': '{name} দেখছি…',
+  'chat.tool.get_market_analysis': 'মার্কেট বিশ্লেষণ',
+  'chat.tool.get_reaction_zones': 'রিঅ্যাকশন জোন',
+  'chat.tool.get_news': 'খবরের ক্যালেন্ডার',
+  'chat.tool.get_currency_strength': 'কারেন্সির শক্তি',
+  'chat.tool.get_journal_stats': 'আপনার জার্নাল',
+  'chat.tool.get_risk_guard': 'দৈনিক ঝুঁকি সীমা',
+  'chat.off': 'চ্যাট বন্ধ আছে। server/.env-এ GEMINI_API_KEY দিয়ে সার্ভার রিস্টার্ট করুন।',
+  'chat.error': 'সহকারীর সাথে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।',
+  'chat.disclaimer': 'শেখার সহায়ক, আর্থিক পরামর্শ নয়। AI ভুল করতে পারে।',
 };
 
 export const DICT: Record<Lang, Record<string, string>> = { en, bn };

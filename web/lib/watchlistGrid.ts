@@ -32,3 +32,4 @@ export function buildWatchlistPanes(symbols: readonly string[], baseTf: TF): Gri
     defaultTf: baseTf,
   }));
 }
+
