@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { CorsOptions } from 'cors';
 import type { NextFunction, Request, Response } from 'express';
+import { resolveUser } from './users.js';
 
 /**
  * Optional shared key that guards every API route and the WebSocket when the
@@ -43,19 +44,40 @@ export function wsKeyFromRequest(req: IncomingMessage): string | null {
  */
 export const WS_SECRET = (process.env.WS_TOKEN_SECRET ?? '').trim();
 
-export function verifyWsToken(token: string | null, secret: string = WS_SECRET, nowSec = Math.floor(Date.now() / 1000)): boolean {
-  if (!secret || !token) return false;
+/** Returns the token's `sub` (Journal user id) when it is signed and unexpired, else null. */
+export function verifyWsTokenSub(
+  token: string | null,
+  secret: string = WS_SECRET,
+  nowSec = Math.floor(Date.now() / 1000),
+): string | null {
+  if (!secret || !token) return null;
   const [payload, sig] = token.split('.');
-  if (!payload || !sig) return false;
+  if (!payload || !sig) return null;
   const expected = createHmac('sha256', secret).update(payload).digest('base64url');
-  if (!timingSafeEqual(digest(sig), digest(expected))) return false;
+  if (!timingSafeEqual(digest(sig), digest(expected))) return null;
   try {
-    const { exp } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { exp?: unknown };
-    return typeof exp === 'number' && exp > nowSec;
+    const { exp, sub } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { exp?: unknown; sub?: unknown };
+    if (typeof exp !== 'number' || exp <= nowSec) return null;
+    return typeof sub === 'string' ? sub : '';
   } catch {
-    return false;
+    return null;
   }
 }
+
+export function verifyWsToken(token: string | null, secret: string = WS_SECRET, nowSec = Math.floor(Date.now() / 1000)): boolean {
+  return verifyWsTokenSub(token, secret, nowSec) !== null;
+}
+
+/** Storage user for a token-authenticated WebSocket, or null for key/localhost clients. */
+export function wsTokenUser(req: IncomingMessage): string | null {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const sub = verifyWsTokenSub(url.searchParams.get('token'));
+  if (sub === null) return null;
+  // A signed token always names a user; a missing or malformed one gets an isolated bucket, never the owner's.
+  return (sub && resolveUser(sub)) || UNKNOWN_TOKEN_USER;
+}
+
+const UNKNOWN_TOKEN_USER = 'unknown-token-user';
 
 /** WebSocket upgrade is allowed with the raw key (own site) or a valid Journal token. */
 export function wsAuthorized(req: IncomingMessage): boolean {

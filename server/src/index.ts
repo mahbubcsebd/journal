@@ -4,10 +4,10 @@ import cors from 'cors';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
-import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized } from './access.js';
+import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized, wsTokenUser } from './access.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
-import { getBacktestRun, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
+import { getBacktestRun, getDb, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
 import { addTrade, deleteTrade, listTrades, updateTrade } from './journal.js';
 import { analyzeJournal } from './journalAnalytics.js';
 import { getEconomicNews } from './news.js';
@@ -24,6 +24,7 @@ import { formatZodError, makeServerSchemas } from './schemas.js';
 import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
 import type { ScanRow, ServerMessage, TF } from './types.js';
 import { TIMEFRAMES } from './types.js';
+import { attachUser, isOwner, OWNER, OWNER_USER_ID, setSocketUser, userOf } from './users.js';
 import { backtestWithWalkForward } from './walkForward.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -34,6 +35,7 @@ const hub = new MarketHub(provider);
 const app = express();
 app.use(cors(corsOptions()));
 app.use(requireAccessKey);
+app.use(attachUser);
 app.use(express.json({ limit: '512kb' }));
 
 const schemas = makeServerSchemas(provider.symbols);
@@ -53,6 +55,8 @@ app.get('/api/risk-guard', riskGuardHandler(provider));
 app.get('/api/strength', strengthHandler(provider));
 
 app.get('/api/account', async (req, res) => {
+  // Balance and deals belong to the owner's MT5 account.
+  if (!isOwner(userOf(res))) return fail(res, 403, 'The MT5 account is only visible to the desk owner.');
   const q = parseInput(schemas.accountQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);
   try {
@@ -197,7 +201,7 @@ app.get('/api/scan', async (req, res) => {
 
 app.get('/api/journal', async (_req, res) => {
   try {
-    const trades = await listTrades(provider);
+    const trades = await listTrades(provider, getDb(), userOf(res));
     res.json({ trades, analytics: analyzeJournal(trades) });
   } catch (err) {
     fail(res, 500, err);
@@ -208,7 +212,7 @@ app.post('/api/journal', async (req, res) => {
   const body = parseInput(schemas.createTradeBody, req.body);
   if (!body.ok) return fail(res, 400, body.error);
   try {
-    res.json({ trade: await addTrade(provider, body.data) });
+    res.json({ trade: await addTrade(provider, body.data, getDb(), userOf(res)) });
   } catch (err) {
     fail(res, 400, err);
   }
@@ -220,7 +224,7 @@ app.patch('/api/journal/:id', async (req, res) => {
   const body = parseInput(schemas.patchTradeBody, req.body);
   if (!body.ok) return fail(res, 400, body.error);
   try {
-    res.json({ trade: await updateTrade(params.data.id, body.data) });
+    res.json({ trade: await updateTrade(params.data.id, body.data, getDb(), userOf(res)) });
   } catch (err) {
     fail(res, 404, err);
   }
@@ -230,7 +234,7 @@ app.delete('/api/journal/:id', async (req, res) => {
   const params = parseInput(schemas.tradeIdParams, req.params);
   if (!params.ok) return fail(res, 400, params.error);
   try {
-    await deleteTrade(params.data.id);
+    await deleteTrade(params.data.id, getDb(), userOf(res));
     res.json({ ok: true });
   } catch (err) {
     fail(res, 404, err);
@@ -254,7 +258,9 @@ const wss = new WebSocketServer({
   verifyClient: ({ origin, req }: { origin: string; req: http.IncomingMessage }) => originAllowed(origin) && wsAuthorized(req),
 });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  // Journal users connect with a signed token (sub = their id); key/localhost clients are the owner.
+  setSocketUser(ws, wsTokenUser(req) ?? OWNER);
   let current: Stream | undefined;
   let request = 0;
 
@@ -353,6 +359,9 @@ server.listen(PORT, () => {
   console.log(`SMC desk server on http://localhost:${PORT}  (data: ${provider.name})`);
   console.log(ACCESS_KEY ? 'Access key required for API and WebSocket.' : 'No ACCESS_KEY set: API is open (fine on localhost only).');
   for (const w of accessWarnings()) console.warn(w);
+  if (process.env.WS_TOKEN_SECRET && !OWNER_USER_ID) {
+    console.warn('OWNER_USER_ID is not set: your own Journal login is treated as a separate user (no MT5 account or MT5 trades).');
+  }
   for (const pair of listActiveAlertPairs()) {
     if (provider.symbols.includes(pair.symbol)) pinStream(pair.symbol, pair.tf);
   }

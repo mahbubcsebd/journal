@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
+import { getDb } from './db.js';
 import { listTrades } from './journal.js';
+import { isOwner, userOf } from './users.js';
 import type { Provider } from './providers/index.js';
 import { formatZodError, riskGuardQuerySchema } from './schemas.js';
 import type { AccountSnapshot, JournalTrade, RiskGuardStatus } from './types.js';
@@ -96,10 +98,12 @@ export function riskGuardHandler(provider: Provider): RequestHandler {
       return;
     }
     const { dayStartSec = utcDayStartSec(), maxTrades, maxLossR, balance, riskPct } = parsed.data;
+    const user = userOf(res);
     try {
       const [trades, account] = await Promise.all([
-        listTrades(provider),
-        provider.getAccountSnapshot(14).catch(() => null),
+        listTrades(provider, getDb(), user),
+        // Account data is the owner's MT5 account; other users are guarded on their own journal only.
+        isOwner(user) ? provider.getAccountSnapshot(14).catch(() => null) : Promise.resolve(null),
       ]);
       res.json(
         evaluateRiskGuard({

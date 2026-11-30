@@ -4,6 +4,7 @@ import { getDb, rowToTrade, runInTx, upsertMt5ClosedTrades, type TradeRow } from
 import { reconcileClosedPositions } from './mt5JournalSync.js';
 import type { Provider } from './providers/index.js';
 import type { Candle, JournalTrade } from './types.js';
+import { isOwner, OWNER } from './users.js';
 
 /**
  * Paper-trade journal stored in SQLite (`journal_trades` table).
@@ -57,13 +58,16 @@ export function settle(input: JournalTrade, m1: readonly Candle[]): { trade: Jou
   return { trade, changed };
 }
 
-function readAllTrades(db: DatabaseSync): JournalTrade[] {
-  const rows = db.prepare('SELECT * FROM journal_trades ORDER BY created_at DESC').all() as unknown as TradeRow[];
+function readAllTrades(db: DatabaseSync, user: string): JournalTrade[] {
+  const rows = db
+    .prepare('SELECT * FROM journal_trades WHERE user_id = ? ORDER BY created_at DESC')
+    .all(user) as unknown as TradeRow[];
   return rows.map((r) => rowToTrade({ ...r }));
 }
 
-export async function listTrades(provider: Provider, db = getDb()): Promise<JournalTrade[]> {
-  if (provider.name === 'mt5') {
+/** Lists one user's journal. MT5-synced trades come from the owner's account, so only the owner gets them. */
+export async function listTrades(provider: Provider, db = getDb(), user: string = OWNER): Promise<JournalTrade[]> {
+  if (provider.name === 'mt5' && isOwner(user)) {
     try {
       const snapshot = await provider.getAccountSnapshot(14);
       const synced = reconcileClosedPositions(snapshot.deals, snapshot.positions, provider.symbols);
@@ -72,7 +76,7 @@ export async function listTrades(provider: Provider, db = getDb()): Promise<Jour
       // Data source unavailable: keep returning persisted journal rows.
     }
   }
-  const trades = readAllTrades(db);
+  const trades = readAllTrades(db, user);
   const updates: JournalTrade[] = [];
   const live = trades.filter((t) => t.status === 'pending' || t.status === 'open');
 
@@ -96,11 +100,11 @@ export async function listTrades(provider: Provider, db = getDb()): Promise<Jour
     const stmt = db.prepare(`
       UPDATE journal_trades
       SET status = ?, filled_at = ?, closed_at = ?, result_r = ?
-      WHERE id = ?
+      WHERE id = ? AND user_id = ?
     `);
     runInTx(db, () => {
       for (const t of updates) {
-        stmt.run(t.status, t.filledAt ?? null, t.closedAt ?? null, t.resultR ?? null, t.id);
+        stmt.run(t.status, t.filledAt ?? null, t.closedAt ?? null, t.resultR ?? null, t.id, user);
       }
     });
     const byId = new Map(updates.map((u) => [u.id, u]));
@@ -111,7 +115,7 @@ export async function listTrades(provider: Provider, db = getDb()): Promise<Jour
 
 type NewTrade = Pick<JournalTrade, 'symbol' | 'tf' | 'dir' | 'grade' | 'entry' | 'stop' | 'target' | 'emotion' | 'note' | 'chartImage'>;
 
-export async function addTrade(provider: Provider, input: NewTrade, db = getDb()): Promise<JournalTrade> {
+export async function addTrade(provider: Provider, input: NewTrade, db = getDb(), user: string = OWNER): Promise<JournalTrade> {
   const { entry, stop, target } = input;
   if (![entry, stop, target].every(Number.isFinite) || entry === stop) throw new Error('Entry, stop and target must be numbers');
   const long = input.dir === 'bull';
@@ -138,8 +142,8 @@ export async function addTrade(provider: Provider, input: NewTrade, db = getDb()
   db.prepare(
     `INSERT INTO journal_trades (
        id, symbol, tf, dir, grade, entry, stop, target, rr, digits,
-       created_at, filled_at, closed_at, status, result_r, emotion, note, chart_image
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?, ?, ?)`,
+       created_at, filled_at, closed_at, status, result_r, emotion, note, chart_image, user_id
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?, ?, ?, ?)`,
   ).run(
     trade.id,
     trade.symbol,
@@ -156,6 +160,7 @@ export async function addTrade(provider: Provider, input: NewTrade, db = getDb()
     trade.emotion,
     trade.note,
     trade.chartImage ?? null,
+    user,
   );
   return trade;
 }
@@ -164,8 +169,9 @@ export async function updateTrade(
   id: string,
   patch: Partial<Pick<JournalTrade, 'note' | 'emotion' | 'status' | 'resultR'>>,
   db = getDb(),
+  user: string = OWNER,
 ): Promise<JournalTrade> {
-  const row = db.prepare('SELECT * FROM journal_trades WHERE id = ?').get(id) as TradeRow | undefined;
+  const row = db.prepare('SELECT * FROM journal_trades WHERE id = ? AND user_id = ?').get(id, user) as TradeRow | undefined;
   if (!row) throw new Error('Trade not found');
   const current = rowToTrade({ ...row });
 
@@ -187,13 +193,13 @@ export async function updateTrade(
   }
 
   db.prepare(
-    `UPDATE journal_trades SET note = ?, emotion = ?, status = ?, closed_at = ?, result_r = ? WHERE id = ?`,
-  ).run(next.note, next.emotion, next.status, next.closedAt ?? null, next.resultR ?? null, id);
+    `UPDATE journal_trades SET note = ?, emotion = ?, status = ?, closed_at = ?, result_r = ? WHERE id = ? AND user_id = ?`,
+  ).run(next.note, next.emotion, next.status, next.closedAt ?? null, next.resultR ?? null, id, user);
   return next;
 }
 
-export async function deleteTrade(id: string, db = getDb()): Promise<void> {
-  const row = db.prepare('SELECT external_id FROM journal_trades WHERE id = ?').get(id) as
+export async function deleteTrade(id: string, db = getDb(), user: string = OWNER): Promise<void> {
+  const row = db.prepare('SELECT external_id FROM journal_trades WHERE id = ? AND user_id = ?').get(id, user) as
     | { external_id: string | null }
     | undefined;
   if (!row) throw new Error('Trade not found');
@@ -204,6 +210,6 @@ export async function deleteTrade(id: string, db = getDb()): Promise<void> {
         Math.floor(Date.now() / 1000),
       );
     }
-    db.prepare('DELETE FROM journal_trades WHERE id = ?').run(id);
+    db.prepare('DELETE FROM journal_trades WHERE id = ? AND user_id = ?').run(id, user);
   });
 }

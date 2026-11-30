@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from 'web-push';
 import { getDb } from './db.js';
+import { OWNER } from './users.js';
 
 export interface VapidConfig {
   publicKey: string;
@@ -49,27 +50,33 @@ export function getVapidConfig(db = getDb()): VapidConfig {
   return { publicKey: keys.publicKey, privateKey: keys.privateKey, subject };
 }
 
-export function savePushSubscription(sub: StoredSubscription, db = getDb()): void {
+/** A browser endpoint belongs to whoever subscribed it last. */
+export function savePushSubscription(sub: StoredSubscription, db = getDb(), user: string = OWNER): void {
   db.prepare(
-    `INSERT INTO push_subscriptions (endpoint, subscription_json, created_at)
-     VALUES (?, ?, ?)
+    `INSERT INTO push_subscriptions (endpoint, subscription_json, created_at, user_id)
+     VALUES (?, ?, ?, ?)
      ON CONFLICT(endpoint) DO UPDATE SET
        subscription_json = excluded.subscription_json,
-       created_at = excluded.created_at`,
-  ).run(sub.endpoint, JSON.stringify(sub), Math.floor(Date.now() / 1000));
+       created_at = excluded.created_at,
+       user_id = excluded.user_id`,
+  ).run(sub.endpoint, JSON.stringify(sub), Math.floor(Date.now() / 1000), user);
 }
 
-export function deletePushSubscription(endpoint: string, db = getDb()): void {
-  db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint);
+export function deletePushSubscription(endpoint: string, db = getDb(), user: string = OWNER): void {
+  db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').run(endpoint, user);
 }
 
-export function countPushSubscriptions(db = getDb()): number {
-  const row = db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get() as { n: number } | undefined;
+export function countPushSubscriptions(db = getDb(), user: string = OWNER): number {
+  const row = db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').get(user) as
+    | { n: number }
+    | undefined;
   return Number(row?.n ?? 0);
 }
 
-export function listPushSubscriptions(db = getDb()): StoredSubscription[] {
-  const rows = db.prepare('SELECT subscription_json FROM push_subscriptions').all() as Array<{ subscription_json: string }>;
+export function listPushSubscriptions(db = getDb(), user: string = OWNER): StoredSubscription[] {
+  const rows = db
+    .prepare('SELECT subscription_json FROM push_subscriptions WHERE user_id = ?')
+    .all(user) as Array<{ subscription_json: string }>;
   const out: StoredSubscription[] = [];
   for (const r of rows) {
     try {
@@ -81,8 +88,13 @@ export function listPushSubscriptions(db = getDb()): StoredSubscription[] {
   return out;
 }
 
-export async function broadcastWebPush(payload: PushPayload, db = getDb()): Promise<{ sent: number; removed: number }> {
-  const subs = listPushSubscriptions(db);
+/** Sends a notification to every browser one user subscribed. */
+export async function broadcastWebPush(
+  payload: PushPayload,
+  db = getDb(),
+  user: string = OWNER,
+): Promise<{ sent: number; removed: number }> {
+  const subs = listPushSubscriptions(db, user);
   if (subs.length === 0) return { sent: 0, removed: 0 };
 
   const vapid = getVapidConfig(db);
@@ -98,7 +110,7 @@ export async function broadcastWebPush(payload: PushPayload, db = getDb()): Prom
     } catch (err) {
       const code = (err as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) {
-        deletePushSubscription(sub.endpoint, db);
+        deletePushSubscription(sub.endpoint, db, user);
         removed += 1;
       } else {
         console.warn(`[Push] Failed delivering notification: ${(err as Error).message}`);

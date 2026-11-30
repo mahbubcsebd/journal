@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { BacktestResult, Candle, CheckWeights, Dir, Emotion, Grade, JournalTrade, ReactionModel, TF, TradeStatus } from './types.js';
+import { OWNER } from './users.js';
 
 export function defaultDataDir(): string {
   return process.env.DATA_DIR ?? path.join(process.cwd(), 'data');
@@ -119,6 +120,21 @@ function initSchema(db: DatabaseSync) {
     if (!cols.has(col)) db.exec(`ALTER TABLE journal_trades ADD COLUMN ${col} ${def}`);
   }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_journal_external ON journal_trades(external_id) WHERE external_id IS NOT NULL');
+
+  // Per-user rows. Rows from before multi-user support belong to the owner.
+  for (const table of USER_TABLES) addUserColumn(db, table);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_journal_user ON journal_trades(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_price_alerts_user ON price_alerts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
+  `);
+}
+
+const USER_TABLES = ['journal_trades', 'price_alerts', 'push_subscriptions'] as const;
+
+function addUserColumn(db: DatabaseSync, table: (typeof USER_TABLES)[number]) {
+  const has = (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === 'user_id');
+  if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN user_id TEXT NOT NULL DEFAULT '${OWNER}'`);
 }
 
 export function runInTx<T>(db: DatabaseSync, fn: () => T): T {

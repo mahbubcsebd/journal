@@ -8,6 +8,7 @@ import type { GetJson } from './chat/tools.js';
 import { ACCESS_KEY, KEY_HEADER } from './access.js';
 import { formatZodError } from './schemas.js';
 import { TIMEFRAMES, type TF } from './types.js';
+import { USER_HEADER, userOf } from './users.js';
 
 export interface ChatRouteDeps {
   app: Express;
@@ -40,11 +41,12 @@ function send(res: Response, event: ChatEvent) {
 }
 
 /** Loopback reader for our own API, so tools reuse the exact logic the dashboard uses. */
-function loopback(port: number): GetJson {
+function loopback(port: number, user: string): GetJson {
+  // Tools read the asking user's own journal and alerts, never another user's.
+  const headers: Record<string, string> = { [USER_HEADER]: user };
+  if (ACCESS_KEY) headers[KEY_HEADER] = ACCESS_KEY;
   return async (path) => {
-    const res = await fetch(`http://127.0.0.1:${port}${path}`, {
-      headers: ACCESS_KEY ? { [KEY_HEADER]: ACCESS_KEY } : undefined,
-    });
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers });
     const body: unknown = await res.json();
     if (!res.ok) {
       const message = (body as { error?: string }).error ?? `HTTP ${res.status}`;
@@ -66,7 +68,9 @@ export function registerChatRoutes({ app, symbols, port }: ChatRouteDeps) {
     }
     const parsed = body.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) });
-    const decision = limiter(req.ip ?? 'local');
+    const user = userOf(res);
+    // Behind the Journal proxy every request shares one IP, so limit per user.
+    const decision = limiter(`user:${user}`);
     if (!decision.allowed) return res.status(429).json({ error: decision.reason });
 
     res.status(200).set({
@@ -83,7 +87,7 @@ export function registerChatRoutes({ app, symbols, port }: ChatRouteDeps) {
       await runAgent({
         history: messages,
         context,
-        env: { getJson: loopback(port), symbols, defaultSymbol: context.symbol, defaultTf: context.tf },
+        env: { getJson: loopback(port, user), symbols, defaultSymbol: context.symbol, defaultTf: context.tf },
         emit: (event) => send(res, event),
         signal: abort.signal,
       });

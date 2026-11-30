@@ -3,8 +3,10 @@ import type { z } from 'zod';
 import { createPriceAlert, deletePriceAlert, listPriceAlerts, updatePriceAlert } from './priceAlerts.js';
 import type { Provider } from './providers/index.js';
 import { countPushSubscriptions, deletePushSubscription, getVapidConfig, savePushSubscription } from './push.js';
+import { getDb } from './db.js';
 import { formatZodError, type makeServerSchemas } from './schemas.js';
 import type { TF } from './types.js';
+import { userOf } from './users.js';
 
 export interface AlertRouteDeps {
   app: Express;
@@ -24,7 +26,7 @@ function fail(res: Response, status: number, err: unknown) {
 
 export function registerAlertRoutes({ app, provider, schemas, pinStream }: AlertRouteDeps) {
   app.get('/api/alerts', (_req, res) => {
-    res.json({ alerts: listPriceAlerts() });
+    res.json({ alerts: listPriceAlerts(getDb(), userOf(res)) });
   });
 
   app.post('/api/alerts', async (req, res) => {
@@ -32,7 +34,7 @@ export function registerAlertRoutes({ app, provider, schemas, pinStream }: Alert
     if (!body.ok) return fail(res, 400, body.error);
     try {
       const digits = await provider.getDigits(body.data.symbol);
-      const alert = createPriceAlert({ ...body.data, digits });
+      const alert = createPriceAlert({ ...body.data, digits }, getDb(), userOf(res));
       pinStream(alert.symbol, alert.tf);
       res.json({ alert });
     } catch (err) {
@@ -46,7 +48,7 @@ export function registerAlertRoutes({ app, provider, schemas, pinStream }: Alert
     const body = parseInput(schemas.patchAlertBody, req.body);
     if (!body.ok) return fail(res, 400, body.error);
     try {
-      const alert = updatePriceAlert(params.data.id, body.data);
+      const alert = updatePriceAlert(params.data.id, body.data, getDb(), userOf(res));
       if (alert.active) pinStream(alert.symbol, alert.tf);
       res.json({ alert });
     } catch (err) {
@@ -58,7 +60,7 @@ export function registerAlertRoutes({ app, provider, schemas, pinStream }: Alert
     const params = parseInput(schemas.tradeIdParams, req.params);
     if (!params.ok) return fail(res, 400, params.error);
     try {
-      deletePriceAlert(params.data.id);
+      deletePriceAlert(params.data.id, getDb(), userOf(res));
       res.json({ ok: true });
     } catch (err) {
       fail(res, 404, err);
@@ -67,20 +69,20 @@ export function registerAlertRoutes({ app, provider, schemas, pinStream }: Alert
 
   app.get('/api/push/public-key', (_req, res) => {
     const { publicKey } = getVapidConfig();
-    res.json({ publicKey, subscribedCount: countPushSubscriptions() });
+    res.json({ publicKey, subscribedCount: countPushSubscriptions(getDb(), userOf(res)) });
   });
 
   app.post('/api/push/subscribe', (req, res) => {
     const body = parseInput(schemas.pushSubscribeBody, req.body);
     if (!body.ok) return fail(res, 400, body.error);
-    savePushSubscription(body.data);
+    savePushSubscription(body.data, getDb(), userOf(res));
     res.json({ ok: true });
   });
 
   app.delete('/api/push/subscribe', (req, res) => {
     const body = parseInput(schemas.pushUnsubscribeBody, req.body);
     if (!body.ok) return fail(res, 400, body.error);
-    deletePushSubscription(body.data.endpoint);
+    deletePushSubscription(body.data.endpoint, getDb(), userOf(res));
     res.json({ ok: true });
   });
 }

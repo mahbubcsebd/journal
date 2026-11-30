@@ -6,6 +6,7 @@ import { loadCandles, loadCheckWeights, mergeCandles, saveCandles } from './db.j
 import { buildBrief } from './reaction/live.js';
 import { cachedReactionModel, ensureReactionModel, isStale, type ReactionInputs } from './reaction/service.js';
 import { checkAndDispatchAlerts } from './priceAlerts.js';
+import { socketUser } from './users.js';
 import type { Provider } from './providers/index.js';
 import type { Analysis, Bias, Candle, ReactionBrief, ServerMessage, TF, Trend } from './types.js';
 import { HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
@@ -196,7 +197,7 @@ export class Stream {
   private evalAlerts(k: Candle) {
     const fired = checkAndDispatchAlerts(this.symbol, this.tf, k, this.analysis);
     for (const ev of fired) {
-      this.broadcast({ type: 'alert', alert: ev.alert, message: ev.message });
+      this.broadcast({ type: 'alert', alert: ev.alert, message: ev.message }, ev.user);
     }
   }
 
@@ -220,10 +221,15 @@ export class Stream {
     });
   }
 
-  broadcast(msg: ServerMessage) {
+  /** Sends to every client on this stream, or only to one user's sockets when `onlyUser` is set. */
+  broadcast(msg: ServerMessage, onlyUser?: string) {
     if (!this.clients.size) return;
     const data = JSON.stringify(msg);
-    for (const ws of this.clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
+    for (const ws of this.clients) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      if (onlyUser !== undefined && socketUser(ws) !== onlyUser) continue;
+      ws.send(data);
+    }
   }
 
   stop() {
