@@ -32,3 +32,14 @@ export function proxyPath(segments: string[]): string | null {
   if (segments.some((s) => !SEGMENT.test(s) || s === "." || s === "..")) return null;
   return `/${segments.join("/")}`;
 }
+
+/**
+ * Headers for server-to-server calls to the SMC Desk: the access key plus the
+ * signed-in Journal user, so the SMC server keeps each user's journal and alerts apart.
+ * Must match smc-desk/server/src/users.ts USER_HEADER.
+ */
+export function smcHeaders(accessKey: string, userId: string): Record<string, string> {
+  const headers: Record<string, string> = { "x-smc-user": userId };
+  if (accessKey) headers["x-access-key"] = accessKey;
+  return headers;
+}

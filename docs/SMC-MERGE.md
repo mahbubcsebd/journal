@@ -40,3 +40,10 @@ Charts / scanner / backtest / reaction UI move into Journal. Trades land in Supa
 - smc-desk/web is no longer deployed. smc-desk keeps only server + bridge.
 - Run typecheck, lint, Vitest for the moved libs, and a smoke test on Vercel (desk loads, WS connects, a trade is saved).
 - Update CLAUDE.md, docs/DESIGN.md (desk components), DEPLOY.md (tunnel + env).
+
+## Multi-user (2026-11-30)
+- Journal proxy and paper sync send `x-smc-user: <journal user id>` (`smcHeaders` in src/lib/desk/ws-token.ts); WS user = signed token `sub`.
+- SMC server (`server/src/users.ts`) scopes journal_trades, price_alerts, push_subscriptions by `user_id` (old rows = owner). AI chat tools and rate limit are per user.
+- `OWNER_USER_ID` in smc-desk/server/.env = desk owner: only they get /api/account, MT5-synced trades, risk-guard account data and Telegram alerts. Others get 403 on /api/account.
+- Market data (candles, analysis, scanner, backtest) stays shared.
+

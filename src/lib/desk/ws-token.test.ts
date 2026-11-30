@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
-import { proxyPath, signWsToken, wsUrlFor } from "./ws-token";
+import { describe, expect, it, test } from "vitest";
+import { proxyPath, signWsToken, smcHeaders, wsUrlFor } from "./ws-token";
 
 describe("signWsToken", () => {
   it("signs a payload the SMC server can verify", () => {
@@ -35,4 +35,9 @@ describe("proxyPath", () => {
     expect(proxyPath(["api", "a%2F.."])).toBeNull();
     expect(proxyPath(["api", "a b"])).toBeNull();
   });
+});
+
+test("smcHeaders always names the user and adds the key only when set", () => {
+  expect(smcHeaders("key-123", "user-1")).toEqual({ "x-smc-user": "user-1", "x-access-key": "key-123" });
+  expect(smcHeaders("", "user-1")).toEqual({ "x-smc-user": "user-1" });
 });

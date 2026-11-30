@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { proxyPath } from "@/lib/desk/ws-token";
+import { proxyPath, smcHeaders } from "@/lib/desk/ws-token";
 import { smcConfig } from "@/lib/env";
 import { getSession } from "@/lib/session";
 
@@ -21,17 +21,18 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 async function proxy(req: NextRequest, ctx: Ctx): Promise<Response> {
   const cfg = smcConfig();
   if (!cfg) return fail(503, "SMC Desk is not configured (SMC_API_URL).");
-  if (!(await getSession())) return fail(401, "Sign in to use the desk.");
+  const session = await getSession();
+  if (!session) return fail(401, "Sign in to use the desk.");
 
   const path = proxyPath((await ctx.params).path);
   if (!path) return fail(404, "Not found");
 
-  const headers = new Headers();
+  // Access key and user id come from the server; only content-type/accept are forwarded, so a browser can't forge them.
+  const headers = new Headers(smcHeaders(cfg.accessKey, session.user.id));
   for (const h of FORWARD_REQUEST_HEADERS) {
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
   }
-  if (cfg.accessKey) headers.set("x-access-key", cfg.accessKey);
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   let upstream: Response;

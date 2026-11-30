@@ -9,6 +9,7 @@ import { tradingAccount } from "@/db/schema";
 import { mapPaperTrades } from "@/lib/desk/paper-trades";
 import type { JournalTrade } from "@/lib/desk/types";
 import { smcConfig } from "@/lib/env";
+import { smcHeaders } from "@/lib/desk/ws-token";
 import { getCurrentUser } from "@/lib/session";
 import { rebuildDailyStats, upsertTrades } from "@/server/services/trades";
 
@@ -64,9 +65,9 @@ async function paperAccountId(userId: string): Promise<string> {
   return row.id;
 }
 
-async function fetchPaperTrades(apiUrl: string, accessKey: string) {
+async function fetchPaperTrades(apiUrl: string, accessKey: string, userId: string) {
   const res = await fetch(`${apiUrl}/api/journal`, {
-    headers: accessKey ? { "x-access-key": accessKey } : {},
+    headers: smcHeaders(accessKey, userId),
     signal: AbortSignal.timeout(SMC_TIMEOUT_MS),
     cache: "no-store",
   });
@@ -83,7 +84,7 @@ export async function syncPaperTrades(): Promise<PaperSyncResult> {
 
   let trades: JournalTrade[];
   try {
-    trades = await fetchPaperTrades(cfg.apiUrl, cfg.accessKey);
+    trades = await fetchPaperTrades(cfg.apiUrl, cfg.accessKey, u.id);
   } catch (e) {
     console.error("[desk] paper trade fetch failed", e);
     return { ok: false, error: "Could not reach the SMC server. Is the PC/tunnel running?" };
