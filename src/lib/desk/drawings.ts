@@ -1,4 +1,11 @@
-export type DrawingTool = "select" | "hline" | "rect" | "fib";
+export type DrawingTool = "select" | "hline" | "rect" | "fib" | "poi";
+
+/** Tools placed with two clicks (start point, end point). */
+export type TwoPointTool = Extract<DrawingTool, "rect" | "fib" | "poi">;
+
+export function isTwoPointTool(tool: DrawingTool): tool is TwoPointTool {
+  return tool === "rect" || tool === "fib" || tool === "poi";
+}
 
 export interface DrawingAnchor {
   time: number;
@@ -7,8 +14,14 @@ export interface DrawingAnchor {
 
 export type ChartDrawing =
   | { id: string; kind: "hline"; price: number }
-  | { id: string; kind: "rect"; a: DrawingAnchor; b: DrawingAnchor }
-  | { id: string; kind: "fib"; a: DrawingAnchor; b: DrawingAnchor };
+  | { id: string; kind: TwoPointTool; a: DrawingAnchor; b: DrawingAnchor };
+
+/** POI zone bounds and its 50% consequent-encroachment (CE) price. */
+export function poiZone(aPrice: number, bPrice: number): { top: number; bottom: number; mid: number } {
+  const top = Math.max(aPrice, bPrice);
+  const bottom = Math.min(aPrice, bPrice);
+  return { top, bottom, mid: (top + bottom) / 2 };
+}
 
 export const FIB_LEVELS = [0, 0.5, 0.618, 0.705, 0.79, 1] as const;
 
@@ -50,7 +63,7 @@ export function parseDrawingsJson(raw: string | null): ChartDrawing[] {
       if (typeof o.id !== "string" || !o.id) continue;
       if (o.kind === "hline" && typeof o.price === "number" && Number.isFinite(o.price)) {
         out.push({ id: o.id, kind: "hline", price: o.price });
-      } else if ((o.kind === "rect" || o.kind === "fib") && isAnchor(o.a) && isAnchor(o.b)) {
+      } else if ((o.kind === "rect" || o.kind === "fib" || o.kind === "poi") && isAnchor(o.a) && isAnchor(o.b)) {
         out.push({ id: o.id, kind: o.kind, a: o.a, b: o.b });
       }
     }
@@ -139,8 +152,10 @@ export function hitTestDrawing(
     const high = Math.max(d.a.price, d.b.price) + priceTolerance;
     if (price < low || price > high) continue;
     const minT = Math.min(d.a.time, d.b.time);
-    const maxT = Math.max(d.a.time, d.b.time);
+    // A POI zone extends to the right edge, so any time after its start hits.
+    const maxT = d.kind === "poi" ? Number.POSITIVE_INFINITY : Math.max(d.a.time, d.b.time);
     if (time === null || (time >= minT && time <= maxT)) {
+      if (d.kind === "poi") return d;
       if (d.kind === "rect") return d;
       const lines = fibLevels(d.a.price, d.b.price);
       if (lines.some((l) => Math.abs(price - l.price) <= priceTolerance)) return d;

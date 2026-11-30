@@ -9,6 +9,7 @@ const TOOLS: { id: DrawingTool; labelKey: string }[] = [
   { id: "hline", labelKey: "draw.hline" },
   { id: "rect", labelKey: "draw.rect" },
   { id: "fib", labelKey: "draw.fib" },
+  { id: "poi", labelKey: "draw.poi" },
 ];
 
 export default function DrawingToolbar({

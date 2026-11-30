@@ -15,7 +15,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { hitTestDrawing, newDrawingId, type ChartDrawing, type DrawingAnchor, type DrawingTool } from "@/lib/desk/drawings";
+import { hitTestDrawing, isTwoPointTool, newDrawingId, type ChartDrawing, type DrawingAnchor, type DrawingTool } from "@/lib/desk/drawings";
 import { COLORS, fmtClock, rgba } from "@/lib/desk/format";
 import type { Layers } from "@/lib/desk/settings";
 import type { Analysis, Candle, OpenPosition, PriceAlert, ReactionBrief } from "@/lib/desk/types";
@@ -171,7 +171,7 @@ export default function Chart({
       d.set({
         drawings: ds,
         selectedId: sel,
-        draft: draftStart.current && draftEnd.current && (tool === "rect" || tool === "fib") ? { kind: tool, a: draftStart.current, b: draftEnd.current } : null,
+        draft: draftStart.current && draftEnd.current && isTwoPointTool(tool) ? { kind: tool, a: draftStart.current, b: draftEnd.current } : null,
         digits: digitsRef.current,
         firstTime: firstTime.current,
         lastTime: lastTime.current,
@@ -193,7 +193,7 @@ export default function Chart({
 
     c.subscribeCrosshairMove((param) => {
       const { drawingTool: tool } = live.current;
-      if (!draftStart.current || !param.point || (tool !== "rect" && tool !== "fib")) return;
+      if (!draftStart.current || !param.point || !isTwoPointTool(tool)) return;
       const anchor = pointToAnchor(param.point, param.time);
       if (!anchor) return;
       draftEnd.current = anchor;
@@ -214,7 +214,7 @@ export default function Chart({
         return;
       }
 
-      if (tool === "rect" || tool === "fib") {
+      if (isTwoPointTool(tool)) {
         const anchor = pointToAnchor(param.point, param.time);
         if (!anchor) return;
         if (!draftStart.current) {
@@ -363,7 +363,7 @@ export default function Chart({
       drawings,
       selectedId: selectedDrawingId,
       draft:
-        draftStart.current && draftEnd.current && (drawingTool === "rect" || drawingTool === "fib")
+        draftStart.current && draftEnd.current && isTwoPointTool(drawingTool)
           ? { kind: drawingTool, a: draftStart.current, b: draftEnd.current }
           : null,
       digits: digitsRef.current,

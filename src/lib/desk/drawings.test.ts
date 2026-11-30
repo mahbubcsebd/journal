@@ -6,6 +6,7 @@ import {
   fibLevels,
   hitTestDrawing,
   parseDrawingsJson,
+  poiZone,
   removeDrawing,
   type ChartDrawing,
 } from "./drawings";
@@ -55,4 +56,16 @@ test("appendDrawing, removeDrawing and hitTestDrawing are pure and accurate", ()
   const removed = removeDrawing(withRect, "r1");
   assert.equal(removed.length, 1);
   assert.equal(withRect.length, 2);
+});
+
+test("POI zones parse, compute CE and hit-test to the right edge", () => {
+  const list = parseDrawingsJson(
+    JSON.stringify([{ id: "p1", kind: "poi", a: { time: 100, price: 4030 }, b: { time: 200, price: 4010 } }]),
+  );
+  assert.equal(list[0]?.kind, "poi");
+  assert.deepEqual(poiZone(4030, 4010), { top: 4030, bottom: 4010, mid: 4020 });
+
+  assert.equal(hitTestDrawing(list, 9_999, 4020, 1)?.id, "p1");
+  assert.equal(hitTestDrawing(list, 50, 4020, 1), null);
+  assert.equal(hitTestDrawing(list, 150, 4050, 1), null);
 });

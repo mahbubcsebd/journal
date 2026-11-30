@@ -11,13 +11,13 @@ import type {
   Time,
   UTCTimestamp,
 } from "lightweight-charts";
-import { fibLevels, type ChartDrawing, type DrawingAnchor, type DrawingTool } from "@/lib/desk/drawings";
+import { fibLevels, poiZone, type ChartDrawing, type DrawingAnchor, type TwoPointTool } from "@/lib/desk/drawings";
 import { COLORS, fmt, rgba } from "@/lib/desk/format";
 
 export interface DrawingOverlayData {
   drawings: readonly ChartDrawing[];
   selectedId: string | null;
-  draft: { kind: Extract<DrawingTool, "rect" | "fib">; a: DrawingAnchor; b: DrawingAnchor } | null;
+  draft: { kind: TwoPointTool; a: DrawingAnchor; b: DrawingAnchor } | null;
   digits: number;
   firstTime: number;
   lastTime: number;
@@ -149,6 +149,12 @@ export class DrawingOverlay implements ISeriesPrimitive<Time> {
     const right = Math.max(x1, x2);
     const spanX = Math.max(2, right - left);
 
+    if (d.kind === "poi") {
+      this.drawPoi(ctx, width, d.a.price, d.b.price, Math.min(x1, x2), selected, isDraft, digits);
+      if (selected) this.drawHandles(ctx, [x1, x2], [y1, y2]);
+      return;
+    }
+
     if (d.kind === "rect") {
       const top = Math.min(y1, y2);
       const height = Math.max(2, Math.abs(y2 - y1));
@@ -190,6 +196,48 @@ export class DrawingOverlay implements ISeriesPrimitive<Time> {
       ctx.fillText(label, left + 6, ly - 7);
     }
     if (selected) this.drawHandles(ctx, [x1, x2], [y1, y2]);
+    ctx.restore();
+  }
+
+  /** POI zone: shaded from its start to the right edge, dashed 50% (CE) line, "POI" label with range. */
+  private drawPoi(ctx: Ctx, width: number, aPrice: number, bPrice: number, left: number, selected: boolean, isDraft: boolean, digits: number) {
+    const zone = poiZone(aPrice, bPrice);
+    const yTop = this.y(zone.top);
+    const yBottom = this.y(zone.bottom);
+    const yMid = this.y(zone.mid);
+    if (yTop === null || yBottom === null) return;
+    const height = Math.max(2, yBottom - yTop);
+    const spanX = Math.max(2, width - left);
+
+    ctx.save();
+    ctx.fillStyle = rgba(COLORS.gold, isDraft ? 0.08 : 0.14);
+    ctx.fillRect(left, yTop, spanX, height);
+    ctx.strokeStyle = selected ? COLORS.ink : COLORS.gold;
+    ctx.lineWidth = selected ? 2 : 1.25;
+    if (isDraft) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(width, yTop);
+    ctx.lineTo(left, yTop);
+    ctx.lineTo(left, yBottom);
+    ctx.lineTo(width, yBottom);
+    ctx.stroke();
+
+    if (yMid !== null) {
+      ctx.strokeStyle = rgba(COLORS.gold, 0.7);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(left, yMid);
+      ctx.lineTo(width, yMid);
+      ctx.stroke();
+    }
+
+    const label = `POI ${fmt(zone.bottom, digits)} – ${fmt(zone.top, digits)}`;
+    ctx.setLineDash([]);
+    ctx.fillStyle = rgba("#15262f", 0.85);
+    ctx.fillRect(left + 4, yTop + 3, ctx.measureText(label).width + 10, 18);
+    ctx.fillStyle = selected ? COLORS.ink : COLORS.gold;
+    ctx.fillText(label, left + 9, yTop + 12);
     ctx.restore();
   }
 
