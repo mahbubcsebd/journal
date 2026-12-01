@@ -25,6 +25,7 @@ Next.js 16.4 (App Router), React 19.3, TypeScript, Tailwind v4, Motion, Radix/cv
 - Server Components default; `proxy.ts` not middleware. Read node_modules/next/dist/docs before using unsure Next APIs.
 - Server actions in src/server/actions, reads in src/server/queries; validate input with zod.
 - Env vars via src/lib/env.ts; secrets never client-side.
+- Served under basePath `/journal` (https://mahbub.me/journal; `/` redirects there). Link/router/redirect() add it; plain fetch/<a>/<img>/form/window.location/SW URLs use `withBase()` from src/lib/base-path.ts. NEXT_PUBLIC_APP_URL includes `/journal`; BETTER_AUTH_URL is origin only (server auth stays /api/auth, client uses /journal/api/auth). Vercel cron path includes `/journal`.
 - Tests: Vitest, next to the logic in src/lib.
 - Node 25 gives EBADENGINE warn for vitest 5 — harmless; prefer Node 22/24 LTS.
 

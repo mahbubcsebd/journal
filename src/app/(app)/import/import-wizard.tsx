@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { withBase } from "@/lib/base-path";
 import {
   AlertTriangle,
   ArrowRight,
@@ -334,7 +335,7 @@ export function ImportWizard({ accounts }: { accounts: Account[] }) {
           </p>
           <p>Re-importing is safe: trades already in your journal are updated, never duplicated.</p>
           <a
-            href="/templates/journal-trades-template.csv"
+            href={withBase("/templates/journal-trades-template.csv")}
             download
             className="mt-1 inline-flex items-center gap-1.5 font-medium text-brand-ink hover:underline"
           >

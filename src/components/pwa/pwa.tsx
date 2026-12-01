@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { withBase } from "@/lib/base-path";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -11,7 +12,7 @@ const emit = () => listeners.forEach((l) => l());
 /** Registers the service worker and remembers the browser's install prompt. */
 export function PwaRegister() {
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register(withBase("/sw.js")).catch(() => {});
     const onPrompt = (e: Event) => {
       e.preventDefault();
       deferred = e as InstallEvent;

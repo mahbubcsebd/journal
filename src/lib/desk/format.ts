@@ -1,4 +1,5 @@
 import type { SymbolInfo } from "./types";
+import { withBase } from "@/lib/base-path";
 
 export function fmt(value: number, digits: number) {
   return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -50,7 +51,7 @@ export function rgba(hex: string, alpha: number) {
  * server access key on the server side. The browser never holds that key.
  */
 export function apiBase() {
-  return "/api/desk";
+  return withBase("/api/desk");
 }
 
 /** Headers for every proxied request (the proxy adds the access key). */
@@ -60,7 +61,7 @@ export function apiHeaders(json = false): Record<string, string> {
 
 /** WebSocket URL with a short-lived signed token issued by Journal. */
 export async function wsUrl(): Promise<string> {
-  const res = await fetch("/api/desk/ws", { cache: "no-store" });
+  const res = await fetch(withBase("/api/desk/ws"), { cache: "no-store" });
   const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!res.ok || !body.url) throw new Error(body.error ?? `Live feed unavailable (${res.status})`);
   return body.url;

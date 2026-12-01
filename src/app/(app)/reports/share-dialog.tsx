@@ -5,11 +5,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { withBase } from "@/lib/base-path";
 
 export function ShareDialog({ query, label, children }: { query: string; label: string; children: React.ReactNode }) {
   const [hide, setHide] = useState(false);
   const [loaded, setLoaded] = useState<string | null>(null);
-  const src = `/api/share/card?${query}${hide ? "&hide=1" : ""}`;
+  const src = withBase(`/api/share/card?${query}${hide ? "&hide=1" : ""}`);
   const filename = `journal-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`;
 
   const share = async () => {

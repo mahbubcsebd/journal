@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { deleteTradeImage, updateImageCaption, uploadTradeImages } from "@/server/actions/trade-images";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { withBase } from "@/lib/base-path";
 
 type Img = { id: string; caption: string | null };
 
@@ -115,7 +116,7 @@ export function TradeImages({ tradeId, initial }: { tradeId: string; initial: Im
                   className="group relative aspect-video overflow-hidden rounded-lg border bg-muted"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-gated image */}
-                  <img src={`/api/trade-images/${img.id}`} alt={img.caption ?? `Screenshot ${i + 1}`} loading="lazy" className="size-full object-cover transition group-hover:scale-[1.03]" />
+                  <img src={withBase(`/api/trade-images/${img.id}`)} alt={img.caption ?? `Screenshot ${i + 1}`} loading="lazy" className="size-full object-cover transition group-hover:scale-[1.03]" />
                   {img.caption && (
                     <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-2 pt-4 pb-1.5 text-left text-[11px] text-white">
                       {img.caption}
@@ -226,7 +227,7 @@ function Lightbox({
         <AnimatePresence mode="wait">
           <motion.img
             key={img.id}
-            src={`/api/trade-images/${img.id}`}
+            src={withBase(`/api/trade-images/${img.id}`)}
             alt={img.caption ?? "Screenshot"}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}

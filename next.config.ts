@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
+import { BASE_PATH } from "./src/lib/base-path";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Served at https://mahbub.me/journal; see src/lib/base-path.ts.
+  basePath: BASE_PATH,
   cacheComponents: true,
   partialPrefetching: true,
   // The MetaApi SDK uses Node-only websocket code; keep it out of the bundle.
@@ -9,6 +11,10 @@ const nextConfig: NextConfig = {
   // Ship the EA source with the download route.
   outputFileTracingIncludes: { "/api/ea/download": ["./mql5/**"] },
   poweredByHeader: false,
+  async redirects() {
+    // The domain root has no site of its own yet: send visitors to the journal.
+    return [{ source: "/", destination: BASE_PATH, basePath: false, permanent: false }];
+  },
   async headers() {
     return [
       {

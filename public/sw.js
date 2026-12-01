@@ -1,4 +1,7 @@
 /* Journal service worker: push alerts and app install. No offline caching. */
+// App paths ("/trades/1") resolve under this worker's scope, so the app's base path (/journal) is kept.
+const appUrl = (path, fallback) => new URL(String(path || fallback).replace(/^\/+/, ""), self.registration.scope).href;
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -12,8 +15,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "Journal", {
       body: data.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: appUrl("/icons/icon-192.png"),
+      badge: appUrl("/icons/icon-192.png"),
       tag: data.tag,
       renotify: true,
       data: { url: data.url || "/dashboard" },
@@ -23,7 +26,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/dashboard", self.location.origin).href;
+  const url = appUrl(event.notification.data && event.notification.data.url, "/dashboard");
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {

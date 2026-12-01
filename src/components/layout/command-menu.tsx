@@ -33,6 +33,7 @@ import { createNote } from "@/server/actions/notes";
 import { searchTrades } from "@/server/actions/search";
 import { ALL_NAV_ITEMS } from "./nav-config";
 import { useT } from "@/components/i18n/t";
+import { withBase } from "@/lib/base-path";
 
 type Account = { id: string; nickname: string; login: string; color: string };
 type Hit = Awaited<ReturnType<typeof searchTrades>>[number];
@@ -261,7 +262,7 @@ export function CommandMenu({ accounts, today }: { accounts: Account[]; today: s
                     onSelect={() =>
                       run(async () => {
                         await signOut();
-                        window.location.replace("/login");
+                        window.location.replace(withBase("/login"));
                       })
                     }
                     className={item}

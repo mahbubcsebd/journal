@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./format";
+import { withBase } from "@/lib/base-path";
 
 export interface PushState {
   supported: boolean;
@@ -37,7 +38,7 @@ export function usePush(): PushState {
     if (!canPush) return;
     let active = true;
     navigator.serviceWorker
-      .register("/desk-sw.js")
+      .register(withBase("/desk-sw.js"))
       .then((reg) => reg.pushManager.getSubscription())
       .then((sub) => {
         if (!active) return;
@@ -65,7 +66,7 @@ export function usePush(): PushState {
         return;
       }
       const { publicKey } = await api<{ publicKey: string }>("/api/push/public-key");
-      const reg = await navigator.serviceWorker.register("/desk-sw.js");
+      const reg = await navigator.serviceWorker.register(withBase("/desk-sw.js"));
       await navigator.serviceWorker.ready;
       const existing = await reg.pushManager.getSubscription();
       const sub =

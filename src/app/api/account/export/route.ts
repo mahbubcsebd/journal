@@ -16,6 +16,7 @@ import {
   transaction,
 } from "@/db/schema";
 import { getCurrentUser } from "@/lib/session";
+import { withBase } from "@/lib/base-path";
 
 /** Everything the user has stored, as JSON (secrets and key hashes excluded). */
 export async function GET() {
@@ -53,7 +54,7 @@ export async function GET() {
     transactions,
     tags,
     tradeTags,
-    screenshots: images.map((i) => ({ ...i, url: `/api/trade-images/${i.id}` })),
+    screenshots: images.map((i) => ({ ...i, url: withBase(`/api/trade-images/${i.id}`) })),
     setups,
     journal,
     notes,

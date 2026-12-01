@@ -21,6 +21,7 @@ import {
   type ProfileState,
 } from "@/server/actions/profile";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { withBase } from "@/lib/base-path";
 
 const noop = () => () => {};
 
@@ -209,7 +210,7 @@ function YourData({ email }: { email: string }) {
             <span className="text-[13px] text-muted-foreground">Accounts, trades, deals, journal, notes, playbook, goals and AI reviews as JSON.</span>
           </div>
           <Button asChild variant="outline" size="sm">
-            <a href="/api/account/export">Download JSON</a>
+            <a href={withBase("/api/account/export")}>Download JSON</a>
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-loss/30 bg-loss-soft/40 p-4">

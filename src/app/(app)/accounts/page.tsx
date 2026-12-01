@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BASE_PATH } from "@/lib/base-path";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -55,7 +56,7 @@ async function Accounts() {
     db.select().from(syncKey).where(eq(syncKey.userId, user.id)).orderBy(desc(syncKey.createdAt)),
     headers(),
   ]);
-  const origin = (process.env.NEXT_PUBLIC_APP_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`).replace(/\/$/, "");
+  const origin = (process.env.NEXT_PUBLIC_APP_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}${BASE_PATH}`).replace(/\/$/, "");
   return (
     <AccountList
       accounts={accounts}

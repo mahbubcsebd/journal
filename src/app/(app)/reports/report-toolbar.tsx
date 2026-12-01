@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PERIODS, type Period } from "@/lib/periods";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "./share-dialog";
+import { withBase } from "@/lib/base-path";
 
 type Props = {
   period: Period;
@@ -82,7 +83,7 @@ export function ReportToolbar({ period, label, prevAnchor, nextAnchor, today, fr
       <div className="flex-1" />
       <div className="flex items-center gap-2">
         <Button asChild variant="outline" size="sm">
-          <a href={`/api/trades/export?from=${from}&to=${to}`}>
+          <a href={withBase(`/api/trades/export?from=${from}&to=${to}`)}>
             <Download /> CSV
           </a>
         </Button>

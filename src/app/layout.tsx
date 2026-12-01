@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { withBase } from "@/lib/base-path";
 import { Geist, Geist_Mono, Noto_Sans_Bengali } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { PwaRegister } from "@/components/pwa/pwa";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     "Auto-sync your Exness MT5 trades, see every day in a profit & loss calendar, and get deep analytics and AI insights.",
   applicationName: "Journal",
   appleWebApp: { capable: true, title: "Journal", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { apple: withBase("/icons/apple-touch-icon.png") },
 };
 
 export const viewport: Viewport = {

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { createSyncKey, revokeSyncKey } from "@/server/actions/sync-keys";
 import { connectMetaApiAccount } from "@/server/actions/sync";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { withBase } from "@/lib/base-path";
 
 export type KeyInfo = { id: string; name: string; prefix: string; lastUsedAt: string | null; revoked: boolean };
 
@@ -127,7 +128,7 @@ export function ConnectDialog({
               </Step>
               <Step n={2} title="Download the EA">
                 <Button asChild size="sm" variant="outline" className="w-fit">
-                  <a href="/api/ea/download" download>
+                  <a href={withBase("/api/ea/download")} download>
                     <Download /> JournalSync.mq5
                   </a>
                 </Button>

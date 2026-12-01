@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import type { CoachStreamEvent } from "@/app/api/coach/route";
 import { deleteConversation, rateCoachMessage, renameConversation, saveCoachAnswerToNotebook, saveCoachPrefs } from "@/server/actions/coach";
 import type { CoachMessageView } from "@/server/queries/coach";
+import { withBase } from "@/lib/base-path";
 
 type Conv = { id: string; title: string; updatedAt: string };
 type Msg = CoachMessageView & { error?: boolean; stopped?: boolean };
@@ -197,7 +198,7 @@ export function CoachChat({
       setMessages((m) => [...m, { id: errId, role: "assistant", content: error, toolsUsed: null, error: true }]);
     };
     try {
-      const res = await fetch("/api/coach", {
+      const res = await fetch(withBase("/api/coach"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ conversationId, message, images: attach.map(({ mimeType, data }) => ({ mimeType, data })) }),
@@ -311,7 +312,7 @@ export function CoachChat({
     setReviewError(null);
     setHistoryOpen(false);
     try {
-      const res = await fetch("/api/coach/report", {
+      const res = await fetch(withBase("/api/coach/report"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, today: kind === "daily" }),

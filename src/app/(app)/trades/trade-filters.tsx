@@ -10,6 +10,7 @@ import { ResponsivePopover } from "@/components/ui/responsive-popover";
 import { SESSION_LABEL } from "@/lib/trading/metrics";
 import { filtersToQuery, type TradeFilters } from "@/lib/trade-filters";
 import { cn } from "@/lib/utils";
+import { withBase } from "@/lib/base-path";
 
 type Options = {
   symbols: string[];
@@ -262,7 +263,7 @@ export function TradeFiltersBar({ filters, options }: { filters: TradeFilters; o
           </div>
         </ResponsivePopover>
         <Button asChild variant="outline" size="icon" aria-label="Export CSV">
-          <a href={`/api/trades/export${exportQuery ? `?${exportQuery}` : ""}`}>
+          <a href={withBase(`/api/trades/export${exportQuery ? `?${exportQuery}` : ""}`)}>
             <Download />
           </a>
         </Button>
@@ -286,7 +287,7 @@ export function TradeFiltersBar({ filters, options }: { filters: TradeFilters; o
         {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         <div className="flex-1" />
         <Button asChild variant="outline" size="sm">
-          <a href={`/api/trades/export${exportQuery ? `?${exportQuery}` : ""}`}>
+          <a href={withBase(`/api/trades/export${exportQuery ? `?${exportQuery}` : ""}`)}>
             <Download /> CSV
           </a>
         </Button>

@@ -22,6 +22,9 @@ async function blockedByEmail(email: unknown) {
 
 export const auth = betterAuth({
   appName: process.env.NEXT_PUBLIC_APP_NAME ?? "Journal",
+  // BETTER_AUTH_URL is the origin only (https://mahbub.me). Next strips the /journal base path
+  // from request.url before the route handler, so the server keeps the default /api/auth;
+  // the browser client calls /journal/api/auth (AUTH_BASE_PATH).
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {

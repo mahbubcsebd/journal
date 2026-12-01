@@ -14,6 +14,7 @@ import {
 import { signOut } from "@/lib/auth-client";
 import { initials } from "@/lib/utils";
 import { useT } from "@/components/i18n/t";
+import { withBase } from "@/lib/base-path";
 
 export function UserMenu({ name, email, isAdmin = false }: { name: string; email: string; isAdmin?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
@@ -57,7 +58,7 @@ export function UserMenu({ name, email, isAdmin = false }: { name: string; email
           onSelect={async () => {
             await signOut();
             // Full page load so nothing from this session stays in the client cache.
-            window.location.replace("/login");
+            window.location.replace(withBase("/login"));
           }}
         >
           <LogOut /> {t("Sign out")}

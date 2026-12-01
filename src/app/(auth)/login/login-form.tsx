@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-next";
+import { withBase } from "@/lib/base-path";
 
 const RESEND_SECONDS = 30;
 
@@ -68,7 +69,7 @@ export function LoginForm() {
     }
     // Full page load: start the new session with no client cache or page state
     // left over from a previous user in this browser.
-    window.location.replace(safeNext(params.get("next")));
+    window.location.replace(withBase(safeNext(params.get("next"))));
   }
 
   return (
