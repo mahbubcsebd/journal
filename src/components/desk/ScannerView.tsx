@@ -8,12 +8,7 @@ import type { CurrencyStrengthRow, OpenPosition, ScanRow, StrengthResponse, TF }
 import WatchlistGrid from "./WatchlistGrid";
 
 const TREND_COLOR = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" } as const;
-const STRENGTH_TFS: { value: TF; label: string }[] = [
-  { value: "M15", label: "M15" },
-  { value: "H1", label: "H1" },
-  { value: "H4", label: "H4" },
-  { value: "D1", label: "D1" },
-];
+const STRENGTH_TFS: { value: TF; label: string }[] = (["M15", "M30", "H1", "H4", "D1", "W1", "MN1"] as const).map((x) => ({ value: x, label: x }));
 
 export default function ScannerView({
   symbols = ["XAUUSD", "EURUSD", "GBPUSD"],

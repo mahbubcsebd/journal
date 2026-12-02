@@ -192,7 +192,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
 
       {!replay && (
         <Section title={t("sec.trend")}>
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-5 gap-1.5">
             {TIMEFRAMES.map((x) => {
               const trend = bias?.[x] ?? "neutral";
               return (

@@ -1,14 +1,18 @@
 // Copy of server/src/types.ts — keep the two files identical.
 
-export type TF = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
-export const TIMEFRAMES: TF[] = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'];
+export type TF = 'M1' | 'M3' | 'M5' | 'M15' | 'M30' | 'H1' | 'H4' | 'D1' | 'W1' | 'MN1';
+export const TIMEFRAMES: TF[] = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'];
 export const TF_SECONDS: Record<TF, number> = {
   M1: 60,
+  M3: 180,
   M5: 300,
   M15: 900,
+  M30: 1800,
   H1: 3600,
   H4: 14400,
   D1: 86400,
+  W1: 604800,
+  MN1: 2592000, // nominal: calendar months vary
 };
 
 export type Dir = 'bull' | 'bear';

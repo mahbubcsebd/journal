@@ -136,7 +136,9 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       const el = e.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= TIMEFRAMES.length) setTf(TIMEFRAMES[n - 1]);
+      // Keys 1-9 pick the first nine timeframes, 0 the tenth.
+      const slot = e.key === "0" ? 10 : n;
+      if (slot >= 1 && slot <= TIMEFRAMES.length) setTf(TIMEFRAMES[slot - 1]);
       else if (e.key === "f") setFull((v) => !v);
       else if ((e.key === "Delete" || e.key === "Backspace") && selectedDrawingId) {
         deleteDrawing(selectedDrawingId);

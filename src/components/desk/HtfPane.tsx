@@ -7,7 +7,9 @@ import { useFeed, type FeedHandlers } from "@/lib/desk/useFeed";
 import { TREND_COLOR } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
 
-const DEFAULT_HTF: Record<TF, TF> = { M1: "M15", M5: "H1", M15: "H1", H1: "H4", H4: "D1", D1: "D1" };
+const DEFAULT_HTF: Record<TF, TF> = {
+  M1: "M15", M3: "M15", M5: "H1", M15: "H1", M30: "H4", H1: "H4", H4: "D1", D1: "W1", W1: "MN1", MN1: "MN1",
+};
 
 /** Timeframes that can sit next to `tf` as the bigger picture. */
 export const higherTimeframes = (tf: TF) => TIMEFRAMES.filter((x) => TF_SECONDS[x] > TF_SECONDS[tf]);

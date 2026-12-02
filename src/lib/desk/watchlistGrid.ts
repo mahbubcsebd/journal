@@ -6,7 +6,7 @@ export interface GridPaneSpec {
   defaultTf: TF;
 }
 
-export const GRID_TFS: readonly TF[] = ["M5", "M15", "H1", "H4", "D1"];
+export const GRID_TFS: readonly TF[] = ["M3", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1"];
 export const SINGLE_SYMBOL_TFS: readonly TF[] = ["M15", "H1", "H4"];
 const MAX_PANES = 6;
 

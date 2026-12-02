@@ -338,7 +338,7 @@ const en: Record<string, string> = {
   'set.limits.help': 'The journal warns you when you pass either limit.',
   'set.shortcuts': 'Keyboard',
   'set.shortcuts.help':
-    'Keys 1 to 6 change the timeframe. F toggles full screen.',
+    'Keys 1 to 9 and 0 change the timeframe. F toggles full screen.',
   'set.server': 'Server access',
   'set.accessKey': 'Access key',
   'set.accessKey.save': 'Save and reconnect',
@@ -998,7 +998,7 @@ const bn: Record<string, string> = {
   'set.maxLossR': 'দিনে সর্বোচ্চ লস (R)',
   'set.limits.help': 'যেকোনো সীমা পার হলে জার্নাল আপনাকে সতর্ক করবে।',
   'set.shortcuts': 'কিবোর্ড',
-  'set.shortcuts.help': '১ থেকে ৬ চাপলে টাইমফ্রেম বদলায়। F চাপলে ফুল স্ক্রিন।',
+  'set.shortcuts.help': '১ থেকে ৯ ও ০ চাপলে টাইমফ্রেম বদলায়। F চাপলে ফুল স্ক্রিন।',
   'set.server': 'সার্ভার অ্যাক্সেস',
   'set.accessKey': 'অ্যাক্সেস কী',
   'set.accessKey.save': 'সেভ করে আবার সংযোগ',
