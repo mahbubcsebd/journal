@@ -38,7 +38,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
         className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-[13px] text-muted-foreground shadow-xs transition hover:bg-accent"
       >
         <Newspaper className="size-4" />
-        <span className="hidden xl:inline">{t("No major news")}</span>
+        <span className="hidden @6xl:inline">{t("No major news")}</span>
       </Link>
     );
   }
@@ -54,7 +54,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
       title={`${event.currency} ${event.title} — ${label}`}
       aria-label={`${event.currency} ${event.title}, ${phase === "after" ? "released" : "in"} ${time}. ${label}.`}
       className={cn(
-        "inline-flex h-9 max-w-[min(52vw,380px)] min-w-0 items-center gap-1.5 rounded-lg border px-2 text-[13px] font-medium shadow-xs transition sm:gap-2 sm:px-2.5",
+        "inline-flex h-9 max-w-[min(52vw,380px)] min-w-0 @max-6xl:max-w-64 items-center gap-1.5 rounded-lg border px-2 text-[13px] font-medium shadow-xs transition sm:gap-2 sm:px-2.5",
         danger ? "border-loss bg-loss text-white dark:text-background" : style.pill,
       )}
     >
@@ -72,7 +72,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
           />
         </span>
       )}
-      <span className="hidden min-w-0 truncate lg:inline">
+      <span className="hidden min-w-0 truncate @4xl:inline">
         {event.currency} {event.title}
       </span>
       <span className={cn("shrink-0 font-mono tabular", !danger && style.time)}>{time}</span>

@@ -129,13 +129,13 @@ export function CommandMenu({ accounts, today }: { accounts: Account[]; today: s
       <button
         type="button"
         onClick={() => show()}
-        className="hidden h-9 w-56 items-center gap-2 rounded-lg border bg-card px-3 text-[13px] text-muted-foreground shadow-xs transition hover:bg-accent xl:inline-flex"
+        className="hidden h-9 w-48 shrink-0 items-center gap-2 rounded-lg border bg-card px-3 text-[13px] text-muted-foreground shadow-xs transition hover:bg-accent @6xl:inline-flex @7xl:w-56"
       >
         <Search className="size-4" />
-        <span className="flex-1 text-left">{tr("Search or jump to…")}</span>
+        <span className="flex-1 truncate text-left">{tr("Search or jump to…")}</span>
         <Kbd>⌘K</Kbd>
       </button>
-      <button type="button" onClick={() => show()} aria-label="Search" className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-accent xl:hidden">
+      <button type="button" onClick={() => show()} aria-label="Search" className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-accent @6xl:hidden">
         <Search className="size-4" />
       </button>
 

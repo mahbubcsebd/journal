@@ -70,7 +70,7 @@ function Label({ now }: { now: number }) {
     return (
       <>
         <span className="size-2 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden />
-        <span className="max-2xl:hidden">{t("Market closed")}</span>
+        <span className="@max-7xl:hidden">{t("Market closed")}</span>
         <span className="font-mono tabular text-muted-foreground">{cd(sum.weekReopens - now)}</span>
       </>
     );
@@ -83,10 +83,10 @@ function Label({ now }: { now: number }) {
         <span className={cn("relative inline-flex size-2 rounded-full", sum.open.length ? "bg-profit" : "bg-muted-foreground/50")} />
       </span>
       <span className="truncate">{sum.open.length ? sum.open.map((s) => s.flag).join(" ") : "—"}</span>
-      <span className="truncate max-2xl:hidden">{sum.open.map((s) => t(s.name)).join(" + ") || t("Between sessions")}</span>
+      <span className="truncate @max-7xl:hidden">{sum.open.map((s) => t(s.name)).join(" + ") || t("Between sessions")}</span>
       {first && <span className="font-mono tabular">{cd(first.msToChange)}</span>}
       {sum.nextOpen && (
-        <span className="hidden items-center gap-1 text-muted-foreground 2xl:inline-flex">
+        <span className="hidden items-center gap-1 text-muted-foreground @7xl:inline-flex">
           · {sum.nextOpen.flag} <span className="font-mono tabular">{cd(sum.nextOpen.msToChange)}</span>
         </span>
       )}

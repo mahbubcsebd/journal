@@ -71,6 +71,11 @@ export const BN: Record<string, string> = {
 
   // Sessions
   "Market sessions": "মার্কেট সেশন",
+  "Open sidebar": "সাইডবার খুলুন",
+  "Close sidebar": "সাইডবার বন্ধ করুন",
+  "Expand sidebar": "সাইডবার বড় করুন",
+  "Collapse sidebar": "সাইডবার ছোট করুন",
+  "Collapse": "ছোট করুন",
   Sydney: "সিডনি",
   Tokyo: "টোকিও",
   London: "লন্ডন",

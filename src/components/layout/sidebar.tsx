@@ -1,15 +1,18 @@
 "use client";
 
+import { ChevronsLeft, ChevronsRight, PanelLeftClose } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Logo } from "@/components/brand/logo";
+import { Logo, LogoMark } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav-config";
+import { setSidebarMode, useSidebarMode } from "./sidebar-state";
 import { useT } from "@/components/i18n/t";
 
-type NavListProps = { layoutKey: string; onNavigate?: () => void };
+type NavListProps = { layoutKey: string; onNavigate?: () => void; collapsed?: boolean };
 
 /**
  * On dynamic routes the pathname is request data, so the active state streams
@@ -27,13 +30,13 @@ function ActiveNavLinks(props: NavListProps) {
   return <NavLinks {...props} pathname={usePathname()} />;
 }
 
-function NavLinks({ layoutKey, onNavigate, pathname }: NavListProps & { pathname: string | null }) {
+function NavLinks({ layoutKey, onNavigate, collapsed, pathname }: NavListProps & { pathname: string | null }) {
   const t = useT();
   return (
-    <nav className="grid gap-6">
+    <nav className={cn("grid", collapsed ? "gap-3" : "gap-6")}>
       {NAV.map((group) => (
-        <div key={group.label} className="grid gap-0.5">
-          <p className="px-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+        <div key={group.label} className={cn("grid gap-0.5", collapsed && "border-t pt-3 first:border-t-0 first:pt-0")}>
+          <p className={cn("px-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase", collapsed && "sr-only")}>
             {t(group.label)}
           </p>
           {group.items.map((item) => {
@@ -44,8 +47,10 @@ function NavLinks({ layoutKey, onNavigate, pathname }: NavListProps & { pathname
                 key={item.href}
                 href={item.href}
                 onClick={onNavigate}
+                title={collapsed ? t(item.label) : undefined}
                 className={cn(
                   "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors",
+                  collapsed && "justify-center px-0",
                   active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -62,7 +67,7 @@ function NavLinks({ layoutKey, onNavigate, pathname }: NavListProps & { pathname
                     active ? "text-brand-ink" : "text-muted-foreground/80 group-hover:text-foreground",
                   )}
                 />
-                <span className="relative">{t(item.label)}</span>
+                <span className={cn("relative", collapsed && "sr-only")}>{t(item.label)}</span>
               </Link>
             );
           })}
@@ -73,15 +78,46 @@ function NavLinks({ layoutKey, onNavigate, pathname }: NavListProps & { pathname
 }
 
 export function Sidebar() {
+  const t = useT();
+  const mode = useSidebarMode();
+  if (mode === "closed") return null;
+  const collapsed = mode === "collapsed";
+  const toggleLabel = t(collapsed ? "Expand sidebar" : "Collapse sidebar");
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
-      <div className="flex h-16 items-center px-5">
-        <Link href="/dashboard">
-          <Logo />
+    <aside
+      className={cn(
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar transition-[width] duration-200 lg:flex print:hidden",
+        collapsed ? "w-[4.25rem]" : "w-56 xl:w-64",
+      )}
+    >
+      <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
+        <Link href="/dashboard" aria-label="Journal">
+          {collapsed ? <LogoMark /> : <Logo />}
         </Link>
       </div>
-      <div className="flex-1 overflow-y-auto px-3 pt-2 pb-6">
-        <NavList layoutKey="desktop" />
+      <div className={cn("flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-6", collapsed ? "px-2" : "px-3")}>
+        <NavList layoutKey="desktop" collapsed={collapsed} />
+      </div>
+      <div className={cn("flex shrink-0 gap-1 border-t p-2", collapsed ? "flex-col items-center" : "justify-between")}>
+        <Button
+          variant="ghost"
+          size={collapsed ? "icon" : "sm"}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => setSidebarMode(collapsed ? "open" : "collapsed")}
+        >
+          {collapsed ? <ChevronsRight /> : <ChevronsLeft />}
+          {!collapsed && t("Collapse")}
+        </Button>
+        <Button
+          variant="ghost"
+          size={collapsed ? "icon" : "icon-sm"}
+          aria-label={t("Close sidebar")}
+          title={t("Close sidebar")}
+          onClick={() => setSidebarMode("closed")}
+        >
+          <PanelLeftClose />
+        </Button>
       </div>
     </aside>
   );

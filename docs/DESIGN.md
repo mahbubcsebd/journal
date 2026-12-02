@@ -13,6 +13,7 @@ Source of truth: src/app/globals.css (CSS vars + `@theme inline`). Light + `.dar
 
 ## Layout
 App shell in src/app/(app)/layout.tsx: sidebar (components/layout/sidebar.tsx, nav-config.ts) + topbar + page-header.tsx per page. Command menu (cmdk).
+Desktop sidebar has three modes (open / collapsed icon rail / closed), stored per device in `jr_sidebar` (layout/sidebar-state.ts); a closed sidebar is reopened from the header. The topbar is a `@container`: header items size with `@4xl`/`@6xl`/`@7xl`, not viewport breakpoints.
 
 ## Components
 src/components/ui (shadcn/ui pattern, Radix + cmdk): button, card, badge, input, dialog, sheet, popover, command, combobox, confirm-dialog, dropdown-menu, skeleton, otp-input, list-editor. Feature components in charts/, dashboard/, calendar/, etc. Motion helpers in components/motion.
