@@ -1,17 +1,23 @@
 // Shared between server and web (web/lib/types.ts is a copy of this file).
 
-export type TF = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
-export const TIMEFRAMES: TF[] = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'];
+export type TF = 'M1' | 'M3' | 'M5' | 'M15' | 'M30' | 'H1' | 'H4' | 'D1' | 'W1' | 'MN1';
+export const TIMEFRAMES: TF[] = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'];
 export const TF_SECONDS: Record<TF, number> = {
   M1: 60,
+  M3: 180,
   M5: 300,
   M15: 900,
+  M30: 1800,
   H1: 3600,
   H4: 14400,
   D1: 86400,
+  W1: 604800,
+  MN1: 2592000, // nominal: calendar months vary
 };
 
-export const HTF: Record<TF, TF | null> = { M1: 'M15', M5: 'H1', M15: 'H4', H1: 'H4', H4: 'D1', D1: null };
+export const HTF: Record<TF, TF | null> = {
+  M1: 'M15', M3: 'M15', M5: 'H1', M15: 'H4', M30: 'H4', H1: 'H4', H4: 'D1', D1: null, W1: null, MN1: null,
+};
 
 export type Dir = 'bull' | 'bear';
 export type Trend = Dir | 'neutral';

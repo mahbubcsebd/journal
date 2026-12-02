@@ -35,6 +35,17 @@ function mulberry32(seed: number) {
   };
 }
 
+/** Candle open time. Weeks open on Sunday (as in MT5); months follow the calendar. */
+function bucketStart(time: number, tf: TF): number {
+  if (tf === 'MN1') {
+    const d = new Date(time * 1000);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000;
+  }
+  // Unix epoch was a Thursday; shift so weekly buckets start on Sunday.
+  const offset = tf === 'W1' ? 3 * 86400 : 0;
+  return Math.floor((time - offset) / TF_SECONDS[tf]) * TF_SECONDS[tf] + offset;
+}
+
 class Sim {
   private rand: () => number;
   private series = new Map<TF, Candle[]>();
@@ -119,7 +130,7 @@ class Sim {
         if (isNewMinute) arr.push(m1);
         continue;
       }
-      const bucket = Math.floor(m1.time / TF_SECONDS[tf]) * TF_SECONDS[tf];
+      const bucket = bucketStart(m1.time, tf);
       const last = arr[arr.length - 1];
       if (!last || bucket > last.time) {
         arr.push({ time: bucket, open: m1.open, high: m1.high, low: m1.low, close: m1.close });

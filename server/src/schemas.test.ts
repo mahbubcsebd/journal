@@ -23,7 +23,7 @@ test('query schemas accept valid defaults and reject invalid values', () => {
   const okScan = schemas.scanQuery.safeParse({ tfs: 'M15, H1' });
   assert.equal(okScan.success, true);
   if (okScan.success) assert.deepEqual(okScan.data.tfs, ['M15', 'H1']);
-  assert.equal(schemas.scanQuery.safeParse({ tfs: 'M15,W1' }).success, false);
+  assert.equal(schemas.scanQuery.safeParse({ tfs: 'M15,H2' }).success, false);
 
   const okBt = schemas.backtestQuery.safeParse({
     symbol: 'XAUUSD',
