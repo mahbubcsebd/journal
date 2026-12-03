@@ -4,6 +4,7 @@ import { fmt, fmtClock } from "@/lib/desk/format";
 import type { LondonBreakout } from "@/lib/desk/londonBreakout";
 import { useT } from "@/lib/desk/settings";
 import { TradePlan } from "./ConfirmEntryPanel";
+import { CopyTile } from "./PriceTiles";
 import { buttonClass } from "./ui";
 
 interface Props {
@@ -48,20 +49,18 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
         </span>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center tabular-nums">
-        {(
-          [
-            ["lb.high", read.high],
-            ["lb.mid", read.mid],
-            ["lb.low", read.low],
-          ] as const
-        ).map(([key, value]) => (
-          <div key={key} className="rounded-md bg-deck px-2 py-2">
-            <dt className="text-[12px] text-mute">{t(key)}</dt>
-            <dd className="font-medium">{fmt(value, digits)}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <CopyTile tone="jade" label={t("lb.high")} text={fmt(read.high, digits)} plain={read.high.toFixed(digits)} caption={t("lb.high.hint")} />
+        <CopyTile tone="coral" label={t("lb.low")} text={fmt(read.low, digits)} plain={read.low.toFixed(digits)} caption={t("lb.low.hint")} />
+        <CopyTile
+          tone="gold"
+          label={t("lb.mid")}
+          text={fmt(read.mid, digits)}
+          plain={read.mid.toFixed(digits)}
+          caption={t("lb.mid.hint", { x: fmt(read.high - read.low, digits) })}
+          className="col-span-2"
+        />
+      </div>
 
       <p className={`mt-3 border-l-2 pl-3 text-[14px] ${STATUS_CLASS[shown]}`}>
         <span className="font-semibold">
