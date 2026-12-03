@@ -24,7 +24,7 @@ import { calculatePositionSize } from './risk.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
 import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
 import { datBacktest } from './datBacktest.js';
-import { smcConfirmBacktest } from './smcConfirmBacktest.js';
+import { ALIGN_MID_TF, ALIGN_TF, smcConfirmBacktest } from './smcConfirmBacktest.js';
 import type { DatBacktestResult, ScanRow, ServerMessage, TF } from './types.js';
 import { TIMEFRAMES } from './types.js';
 import { attachUser, isOwner, OWNER, OWNER_USER_ID, setSocketUser, userOf } from './users.js';
@@ -181,18 +181,20 @@ app.get('/api/backtest/dat', async (req, res) => {
   const config = { spread, commissionR, partialTp, breakEven, killzone };
   try {
     const htf = HTF[tf];
-    const [rawCandles, rawHtf] = await Promise.all([
+    const [rawCandles, rawHtf, rawMid] = await Promise.all([
       syncCandles(provider, symbol, tf, HISTORY),
       htf ? syncCandles(provider, symbol, htf, HISTORY) : Promise.resolve(undefined),
+      tf === ALIGN_TF ? syncCandles(provider, symbol, ALIGN_MID_TF, HISTORY) : Promise.resolve(undefined),
     ]);
     const candles = rawCandles.slice(0, -1);
     const htfCandles = rawHtf?.slice(0, -1);
-    const key = `${symbol}:${tf}:${candles.at(-1)?.time ?? 0}:${htfCandles?.at(-1)?.time ?? 0}:${spread}:${commissionR}:${partialTp}:${breakEven}:${killzone}`;
+    const midCandles = rawMid?.slice(0, -1);
+    const key = `${symbol}:${tf}:${candles.at(-1)?.time ?? 0}:${htfCandles?.at(-1)?.time ?? 0}:${midCandles?.at(-1)?.time ?? 0}:${spread}:${commissionR}:${partialTp}:${breakEven}:${killzone}`;
     let result = datRuns.get(key);
     if (!result) {
       const [dat, smc] = await Promise.all([
         datBacktest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles }),
-        smcConfirmBacktest(candles, symbol, tf, { config, htfCandles }),
+        smcConfirmBacktest(candles, symbol, tf, { config, htfCandles, midCandles }),
       ]);
       result = { ...dat, ...smc, breakout: londonBreakout(candles, tf, { config }) };
       if (datRuns.size >= DAT_CACHE_MAX) datRuns.delete(datRuns.keys().next().value!);

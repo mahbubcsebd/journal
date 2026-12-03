@@ -119,7 +119,7 @@ export async function datBacktest(
   tf: TF,
   digits: number,
   options: { config?: Partial<BacktestConfig>; htfCandles?: readonly Candle[] } = {},
-): Promise<Omit<DatBacktestResult, 'smcLimit' | 'smcZone' | 'smcCandle' | 'breakout'>> {
+): Promise<Omit<DatBacktestResult, 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned' | 'breakout'>> {
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
   const htf = options.htfCandles?.length ? HTF[tf] : null;
   const htfTrendAt = createHtfTrendTracker(options.htfCandles, htf, symbol);

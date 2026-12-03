@@ -354,7 +354,7 @@ export interface BacktestResult {
 }
 
 // ---- D.A.T backtest ------------------------------------------------------------
-export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle';
+export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned';
 
 export interface DatBacktestTrade extends BacktestTrade {
   /** candlestick pattern that triggered the entry */
@@ -391,6 +391,8 @@ export interface DatBacktestResult {
   smcZone: DatVariantResult;
   /** same, stop beyond the confirmation candle */
   smcCandle: DatVariantResult;
+  /** smcLimit only when H4, H1 and M15 agree (M15 runs only) */
+  smcAligned?: DatVariantResult;
   /** London breakout of the Asia range, a non-SMC benchmark */
   breakout: DatVariantResult;
 }

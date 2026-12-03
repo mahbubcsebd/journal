@@ -21,12 +21,17 @@ import { HTF, TF_SECONDS } from './types.js';
  *            the setup's direction that overlaps the zone; enter at the next open,
  *            keep the SMC stop beyond the zone.
  * smcCandle: same entry, stop beyond the confirmation candle instead.
+ * smcAligned: smcLimit, taken only when H4, H1 and M15 trends all agree with the setup
+ *            (D.A.T triple alignment). M15 only, needs H1 candles.
  * A confirmation setup is dropped, with no loss, when price hits the SMC stop or
  * no confirmation comes within CONFIRM_BARS of the touch.
  */
 
-export type SmcVariant = 'smcLimit' | 'smcZone' | 'smcCandle';
-const VARIANTS: readonly SmcVariant[] = ['smcLimit', 'smcZone', 'smcCandle'];
+export type SmcVariant = 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned';
+const VARIANTS: readonly SmcVariant[] = ['smcLimit', 'smcZone', 'smcCandle', 'smcAligned'];
+/** Triple alignment needs this chart timeframe, its HTF (H4) and the middle timeframe. */
+export const ALIGN_TF: TF = 'M15';
+export const ALIGN_MID_TF: TF = 'H1';
 
 const WINDOW = 500;
 const PATTERN_WINDOW = 60;
@@ -151,31 +156,37 @@ export async function smcConfirmBacktest(
   candles: readonly Candle[],
   symbol: string,
   tf: TF,
-  options: { config?: Partial<BacktestConfig>; htfCandles?: readonly Candle[] } = {},
-): Promise<Record<SmcVariant, DatVariantResult>> {
+  options: { config?: Partial<BacktestConfig>; htfCandles?: readonly Candle[]; midCandles?: readonly Candle[] } = {},
+): Promise<Record<Exclude<SmcVariant, 'smcAligned'>, DatVariantResult> & { smcAligned?: DatVariantResult }> {
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
   const htf = options.htfCandles?.length ? HTF[tf] : null;
   const htfTrendAt = createHtfTrendTracker(options.htfCandles, htf, symbol);
+  const canAlign = tf === ALIGN_TF && htf !== null && Boolean(options.midCandles?.length);
+  const midTrendAt = createHtfTrendTracker(canAlign ? options.midCandles : undefined, ALIGN_MID_TF, symbol);
   const ltfSec = TF_SECONDS[tf];
   const atr = atrSeries(candles);
   const n = candles.length;
-  const states: Record<SmcVariant, State> = { smcLimit: newState(), smcZone: newState(), smcCandle: newState() };
+  const states: Record<SmcVariant, State> = { smcLimit: newState(), smcZone: newState(), smcCandle: newState(), smcAligned: newState() };
+  const variants = canAlign ? VARIANTS : VARIANTS.filter((v) => v !== 'smcAligned');
   const start = Math.min(120, Math.max(60, n - 1));
 
   for (let i = start; i < n; i++) {
-    for (const v of VARIANTS) stepState(v, states[v], candles, i, atr[i], config);
+    for (const v of variants) stepState(v, states[v], candles, i, atr[i], config);
 
-    const idle = VARIANTS.filter((v) => !busy(states[v]));
+    const idle = variants.filter((v) => !busy(states[v]));
     if (idle.length) {
       const k = candles[i];
-      const a = analyze(candles.slice(Math.max(0, i - WINDOW + 1), i + 1), { symbol, tf, htf, htfTrend: htfTrendAt(k.time + ltfSec) });
+      const htfTrend = htfTrendAt(k.time + ltfSec);
+      const a = analyze(candles.slice(Math.max(0, i - WINDOW + 1), i + 1), { symbol, tf, htf, htfTrend });
       const setup = a.setup;
       if (setup && !setup.tapped) {
+        const aligned = canAlign && a.trend === setup.dir && htfTrend === setup.dir && midTrendAt(k.time + ltfSec) === setup.dir;
         for (const v of idle) {
           const st = states[v];
           if (st.used.has(setup.obId)) continue;
+          if (v === 'smcAligned' && !aligned) continue;
           st.used.add(setup.obId);
-          if (v === 'smcLimit') st.pending = { setup, signalTime: k.time, index: i };
+          if (v === 'smcLimit' || v === 'smcAligned') st.pending = { setup, signalTime: k.time, index: i };
           else st.waiting = { setup, signalTime: k.time, index: i, touchIndex: null };
         }
       }
@@ -188,5 +199,6 @@ export async function smcConfirmBacktest(
     smcLimit: variantResult(states.smcLimit.trades, states.smcLimit.dropped, recentFrom),
     smcZone: variantResult(states.smcZone.trades, states.smcZone.dropped, recentFrom),
     smcCandle: variantResult(states.smcCandle.trades, states.smcCandle.dropped, recentFrom),
+    ...(canAlign ? { smcAligned: variantResult(states.smcAligned.trades, states.smcAligned.dropped, recentFrom) } : {}),
   };
 }
