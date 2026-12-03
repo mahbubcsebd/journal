@@ -7,6 +7,8 @@ import { TF_SECONDS, TIMEFRAMES, type OpenPosition, type TF } from "@/lib/desk/t
 import { useFeed, type FeedHandlers } from "@/lib/desk/useFeed";
 import { TREND_COLOR } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
+import { Combobox } from "@/components/ui/combobox";
+import { deskOverlayTriggerClass } from "./DeskMenu";
 
 const DEFAULT_HTF: Record<TF, TF> = {
   M1: "M15", M3: "M15", M5: "H1", M15: "H1", M30: "H4", H1: "H4", H4: "D1", D1: "W1", W1: "MN1", MN1: "MN1",
@@ -57,20 +59,16 @@ export default function HtfPane({ tf, mainTf, positions }: { tf: TF; mainTf: TF;
         onSelect={setSelectedId}
       />
       <div className="absolute left-3 top-2 z-10 flex items-center gap-2 rounded-md border border-line bg-hull/90 py-0.5 pl-1 pr-2.5 text-[13px] shadow-md shadow-black/30">
-        <label>
-          <span className="sr-only">{t("split.htf")}</span>
-          <select
-            value={tf}
-            onChange={(e) => set({ splitTf: e.target.value as TF })}
-            className="rounded bg-transparent px-1 py-0.5 font-semibold hover:bg-deck"
-          >
-            {higherTimeframes(mainTf).map((x) => (
-              <option key={x} value={x} className="bg-hull">
-                {tfLabel(x)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Combobox
+          aria-label={t("split.htf")}
+          value={tf}
+          onValueChange={(v) => set({ splitTf: v as TF })}
+          options={higherTimeframes(mainTf).map((x) => ({ value: x, label: tfLabel(x) }))}
+          searchable={false}
+          size="sm"
+          className={deskOverlayTriggerClass}
+          contentClassName="w-36 min-w-0"
+        />
         <span className={`font-semibold ${TREND_COLOR[trend]}`}>{t(`trend.${trend}`)}</span>
       </div>
       {feed.status !== "live" && (

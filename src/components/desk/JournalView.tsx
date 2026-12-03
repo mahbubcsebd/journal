@@ -10,7 +10,9 @@ import { notifyJournalChanged } from "@/lib/desk/useRiskGuard";
 import ConditionStats from "./ConditionStats";
 import JournalAnalytics from "./JournalAnalytics";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
-import { buttonClass, inputClass, Modal, Stat } from "./ui";
+import { Combobox } from "@/components/ui/combobox";
+import { Input, Textarea } from "@/components/ui/input";
+import { buttonClass, DeskField, Modal, Stat } from "./ui";
 
 const STATUS_COLOR: Record<TradeStatus, string> = {
   pending: "text-gold",
@@ -105,27 +107,27 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
           </dl>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr]">
-            <label className="text-[13px] text-mute">
-              {t("save.emotion")}
-              <select className={`${inputClass} mt-1 text-ink`} value={trade.emotion} onChange={(e) => patch({ emotion: e.target.value as Emotion })}>
-                {EMOTIONS.map((e) => (
-                  <option key={e} value={e}>
-                    {t(`emotion.${e}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-[13px] text-mute">
-              {t("journal.review")}
-              <textarea
-                className={`${inputClass} mt-1 text-ink`}
+            <DeskField label={t("save.emotion")} htmlFor={`jv-emotion-${trade.id}`} className="content-start">
+              <Combobox
+                id={`jv-emotion-${trade.id}`}
+                size="sm"
+                value={trade.emotion}
+                onValueChange={(v) => patch({ emotion: v as Emotion })}
+                options={EMOTIONS.map((e) => ({ value: e, label: t(`emotion.${e}`) }))}
+                searchable={false}
+              />
+            </DeskField>
+            <DeskField label={t("journal.review")} htmlFor={`jv-note-${trade.id}`}>
+              <Textarea
+                id={`jv-note-${trade.id}`}
+                size="sm"
                 rows={2}
                 value={note}
                 placeholder={t("journal.reviewHint")}
                 onChange={(e) => setNote(e.target.value)}
                 onBlur={() => note !== trade.note && patch({ note })}
               />
-            </label>
+            </DeskField>
           </div>
 
           <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -136,10 +138,9 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
             )}
             {trade.status === "open" && (
               <>
-                <label className="text-[13px] text-mute">
-                  {t("journal.closeAt")}
-                  <input className={`${inputClass} mt-1 w-24 text-ink`} inputMode="decimal" value={closeR} onChange={(e) => setCloseR(e.target.value)} />
-                </label>
+                <DeskField label={t("journal.closeAt")} htmlFor={`jv-close-${trade.id}`}>
+                  <Input id={`jv-close-${trade.id}`} size="sm" className="w-24 tabular-nums" inputMode="decimal" value={closeR} onChange={(e) => setCloseR(e.target.value)} />
+                </DeskField>
                 <button type="button" className={buttonClass} onClick={() => patch({ status: "closed", resultR: Number(closeR) })}>
                   {t("journal.closeNow")}
                 </button>

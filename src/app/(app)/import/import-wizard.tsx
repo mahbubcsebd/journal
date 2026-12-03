@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
-import { Field } from "@/components/ui/input";
+import { Checkbox, Field } from "@/components/ui/input";
 import { cn, formatMoney } from "@/lib/utils";
 import { commitImport, previewImport, type ImportPreview, type ImportResult } from "@/server/actions/import";
 
@@ -196,12 +196,7 @@ export function ImportWizard({ accounts }: { accounts: Account[] }) {
               </div>
 
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3.5 text-sm transition hover:bg-accent/40">
-                <input
-                  type="checkbox"
-                  checked={backtest}
-                  onChange={(e) => setBacktest(e.target.checked)}
-                  className="mt-0.5 size-4 accent-[var(--brand)]"
-                />
+                <Checkbox checked={backtest} onChange={(e) => setBacktest(e.target.checked)} className="mt-0.5" />
                 <span className="grid gap-0.5">
                   <span className="font-medium">These are backtest trades</span>
                   <span className="text-xs text-muted-foreground">

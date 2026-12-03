@@ -3,7 +3,7 @@
 import { Brain, Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox, Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { addCoachMemory, deleteCoachMemory, listCoachMemories, saveCoachPrefs } from "@/server/actions/coach";
 import { COACH_TEXT, type CoachLang } from "./i18n";
@@ -100,9 +100,7 @@ export function CoachSettings({
           <p className="font-medium">{AUTO[lang].title}</p>
           {(["daily", "weekly"] as const).map((k) => (
             <label key={k} className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card p-3 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--brand)]"
+              <Checkbox
                 checked={auto[k]}
                 onChange={(e) => {
                   const v = e.target.checked;

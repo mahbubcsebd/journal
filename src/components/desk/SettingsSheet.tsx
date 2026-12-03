@@ -2,15 +2,19 @@
 
 import { fmt } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
-import { inputClass, Modal, Segmented, Switch } from "./ui";
+import { useId } from "react";
+import { Input } from "@/components/ui/input";
+import { DeskField, Modal, Segmented, Switch } from "./ui";
 
 function NumberField({ label, value, onChange, step = 1, min = 0 }: { label: string; value: number; onChange(v: number): void; step?: number; min?: number }) {
+  const id = useId();
   return (
-    <label className="block text-[13px] text-mute">
-      {label}
-      <input
+    <DeskField label={label} htmlFor={id}>
+      <Input
+        id={id}
         type="number"
-        className={`${inputClass} mt-1 text-ink`}
+        size="sm"
+        className="tabular-nums"
         value={value}
         step={step}
         min={min}
@@ -19,7 +23,7 @@ function NumberField({ label, value, onChange, step = 1, min = 0 }: { label: str
           if (Number.isFinite(v) && v >= min) onChange(v);
         }}
       />
-    </label>
+    </DeskField>
   );
 }
 

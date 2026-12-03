@@ -222,7 +222,7 @@ export function AnalyticsControls({ query, options, tab }: { query: AnalyticsQue
         aria-label="P&L showing"
         value={query.metric}
         onValueChange={(v) => update({ metric: v === "net" ? undefined : v })}
-        className="h-9 w-auto"
+        size="sm" className="w-auto"
         options={METRICS.map((m) => ({ value: m.key, label: m.label }))}
       />
 
@@ -240,7 +240,7 @@ export function AnalyticsControls({ query, options, tab }: { query: AnalyticsQue
             aria-label="Time interval"
             value={String(query.interval)}
             onValueChange={(v) => update({ interval: v === "60" ? undefined : v })}
-            className="h-9 w-auto"
+            size="sm" className="w-auto"
             options={INTERVALS.map((i) => ({ value: String(i), label: i < 60 ? `${i} min` : `${i / 60} hour${i > 60 ? "s" : ""}` }))}
           />
         </>

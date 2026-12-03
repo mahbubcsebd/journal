@@ -7,7 +7,9 @@ import { useSettings, useT } from "@/lib/desk/settings";
 import type { Emotion, Grade, JournalTrade, Setup, TF, TradeSnapshot } from "@/lib/desk/types";
 import { notifyJournalChanged } from "@/lib/desk/useRiskGuard";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
-import { inputClass, Modal, primaryClass } from "./ui";
+import { Combobox } from "@/components/ui/combobox";
+import { Checkbox, Input, Textarea } from "@/components/ui/input";
+import { DeskField, Modal, primaryClass } from "./ui";
 
 export const EMOTIONS: Emotion[] = ["calm", "confident", "fomo", "revenge", "fear", "bored"];
 const CHECKLIST = ["htf", "risk", "news", "calm"] as const;
@@ -126,10 +128,9 @@ export default function SaveTradeDialog({ symbol, tf, setup, chartImage, snapsho
             ["row.target", target, setTarget],
           ] as const
         ).map(([label, value, set]) => (
-          <label key={label} className="text-[13px] text-mute">
-            {t(label)}
-            <input className={`${inputClass} mt-1 text-ink`} inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} />
-          </label>
+          <DeskField key={label} label={t(label)} htmlFor={`save-${label}`}>
+            <Input id={`save-${label}`} size="sm" className="tabular-nums" inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} />
+          </DeskField>
         ))}
       </div>
 
@@ -147,9 +148,8 @@ export default function SaveTradeDialog({ symbol, tf, setup, chartImage, snapsho
         <div className="space-y-2">
           {CHECKLIST.map((k) => (
             <label key={k} className="flex cursor-pointer items-start gap-2.5">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4 accent-[#57bfa4]"
+              <Checkbox
+                className="mt-1"
                 checked={Boolean(ticks[k])}
                 onChange={(e) => setTicks((x) => ({ ...x, [k]: e.target.checked }))}
               />
@@ -159,28 +159,25 @@ export default function SaveTradeDialog({ symbol, tf, setup, chartImage, snapsho
         </div>
       </fieldset>
 
-      <label className="mt-5 block text-[13px] text-mute">
-        {t("save.emotion")}
-        <select className={`${inputClass} mt-1 text-ink`} value={emotion} onChange={(e) => setEmotion(e.target.value as Emotion)}>
-          {EMOTIONS.map((e) => (
-            <option key={e} value={e}>
-              {t(`emotion.${e}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <DeskField label={t("save.emotion")} htmlFor="save-emotion" className="mt-5">
+        <Combobox
+          id="save-emotion"
+          size="sm"
+          value={emotion}
+          onValueChange={(v) => setEmotion(v as Emotion)}
+          options={EMOTIONS.map((e) => ({ value: e, label: t(`emotion.${e}`) }))}
+          searchable={false}
+        />
+      </DeskField>
 
-      <label className="mt-4 block text-[13px] text-mute">
-        {t("save.note")}
-        <textarea className={`${inputClass} mt-1 text-ink`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <DeskField label={t("save.note")} htmlFor="save-note" className="mt-4">
+        <Textarea id="save-note" size="sm" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      </DeskField>
 
       {chartImage && (
         <div className="mt-4">
           <label className="flex cursor-pointer items-center gap-2 text-[13px] text-mute">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-[#57bfa4]"
+            <Checkbox
               checked={attachImage}
               onChange={(e) => setAttachImage(e.target.checked)}
             />

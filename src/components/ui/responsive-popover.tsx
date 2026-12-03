@@ -21,7 +21,10 @@ export function ResponsivePopover({
   className,
   align = "start",
   id,
+  dark,
 }: {
+  /** Force the dark palette on the popup (trigger lives in a dark-only area). */
+  dark?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: React.ReactNode;
@@ -44,7 +47,7 @@ export function ResponsivePopover({
           showCloseButton={false}
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="p-0"
+          className={cn("p-0", dark && "dark")}
         >
           <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-muted-foreground/25" aria-hidden />
           <SheetTitle className="px-5 pt-3 pb-1 text-sm">{title}</SheetTitle>
@@ -59,7 +62,7 @@ export function ResponsivePopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent id={id} align={align} className={cn("p-0", className)}>
+      <PopoverContent id={id} align={align} className={cn("p-0", dark && "dark", className)}>
         {children}
       </PopoverContent>
     </Popover>

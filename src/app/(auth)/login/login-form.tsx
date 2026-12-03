@@ -103,7 +103,8 @@ export function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={Boolean(error)}
-                className="h-11 pl-9"
+                size="lg"
+                className="pl-9"
               />
             </div>
             {error && <p className="text-xs text-loss">{error}</p>}

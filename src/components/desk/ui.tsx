@@ -85,6 +85,27 @@ export function Stat({ label, value, tone }: { label: string; value: string; ton
   );
 }
 
+/** Label + control for desk forms. Controls are the app's Input/Textarea/Combobox at size "sm". */
+export function DeskField({
+  label,
+  htmlFor,
+  className = "",
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`grid gap-1 ${className}`}>
+      <label htmlFor={htmlFor} className="text-[13px] text-mute">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 export const buttonClass = "rounded-md border border-line bg-deck px-3 py-1.5 text-[13px] font-semibold hover:border-mute disabled:opacity-50";
 export const primaryClass = "rounded-md bg-ink px-4 py-2 font-semibold text-water hover:bg-white disabled:opacity-40";
-export const inputClass = "w-full rounded-md border border-line bg-water px-2.5 py-1.5 tabular-nums";

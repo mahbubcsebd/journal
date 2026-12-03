@@ -10,7 +10,7 @@ import { SaveIndicator } from "@/components/editor/save-status";
 import { FadeIn } from "@/components/motion/fade-in";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
+import { Checkbox, Input, Label } from "@/components/ui/input";
 import { useAutosave } from "@/hooks/use-autosave";
 import type { DocNode } from "@/lib/doc";
 import { BIAS, MOODS } from "@/lib/journal";
@@ -133,11 +133,9 @@ export function JournalEditor({
                   </>
                 ) : (
                   <label className="flex flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition hover:bg-accent">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={Boolean(checklist[item])}
                       onChange={(e) => setPre({ checklist: { ...checklist, [item]: e.target.checked } })}
-                      className="size-4 accent-[var(--brand)]"
                     />
                     <span className={cn(checklist[item] && "text-muted-foreground line-through")}>{item}</span>
                   </label>
@@ -156,7 +154,7 @@ export function JournalEditor({
                 setDraftItem("");
               }}
             >
-              <Input value={draftItem} onChange={(e) => setDraftItem(e.target.value)} placeholder="Add a checklist item" className="h-9" />
+              <Input value={draftItem} onChange={(e) => setDraftItem(e.target.value)} placeholder="Add a checklist item" size="sm" />
               <Button type="submit" variant="secondary" size="sm" className="h-9">
                 <Plus /> Add
               </Button>

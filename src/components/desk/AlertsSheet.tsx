@@ -5,7 +5,9 @@ import { fmt, fmtTime, tfLabel } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import { TIMEFRAMES, type AlertCondition, type PriceAlert, type TF } from "@/lib/desk/types";
 import type { PushState } from "@/lib/desk/usePush";
-import { buttonClass, inputClass, Modal, primaryClass } from "./ui";
+import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { buttonClass, DeskField, Modal, primaryClass } from "./ui";
 
 interface Props {
   symbols: string[];
@@ -118,58 +120,48 @@ export default function AlertsSheet({
       <form onSubmit={submit} className="mt-5 space-y-3 border-t border-line pt-4">
         <h3 className="text-[13px] font-semibold text-mute">{t("alerts.newTitle")}</h3>
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-[13px] text-mute">
-            {t("label.market")}
-            <select className={`${inputClass} mt-1 text-ink`} value={symbol} onChange={(e) => setSymbol(e.target.value)}>
-              {symbols.map((sym) => (
-                <option key={sym} value={sym}>
-                  {sym}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-[13px] text-mute">
-            {t("label.timeframe")}
-            <select className={`${inputClass} mt-1 text-ink`} value={tf} onChange={(e) => setTf(e.target.value as TF)}>
-              {TIMEFRAMES.map((frame) => (
-                <option key={frame} value={frame}>
-                  {tfLabel(frame)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <DeskField label={t("label.market")} htmlFor="alert-symbol">
+            <Combobox
+              id="alert-symbol"
+              size="sm"
+              value={symbol}
+              onValueChange={setSymbol}
+              options={symbols.map((sym) => ({ value: sym, label: sym }))}
+            />
+          </DeskField>
+          <DeskField label={t("label.timeframe")} htmlFor="alert-tf">
+            <Combobox
+              id="alert-tf"
+              size="sm"
+              value={tf}
+              onValueChange={(v) => setTf(v as TF)}
+              options={TIMEFRAMES.map((frame) => ({ value: frame, label: tfLabel(frame) }))}
+              searchable={false}
+            />
+          </DeskField>
         </div>
 
         <div className={`grid gap-3 ${needsPrice ? "grid-cols-2" : "grid-cols-1"}`}>
-          <label className="text-[13px] text-mute">
-            {t("alerts.condition")}
-            <select
-              className={`${inputClass} mt-1 text-ink`}
+          <DeskField label={t("alerts.condition")} htmlFor="alert-cond">
+            <Combobox
+              id="alert-cond"
+              size="sm"
               value={condition}
-              onChange={(e) => setCondition(e.target.value as AlertCondition)}
-            >
-              {CONDITIONS.map((c) => (
-                <option key={c} value={c}>
-                  {t(`alerts.cond.${c}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={(v) => setCondition(v as AlertCondition)}
+              options={CONDITIONS.map((c) => ({ value: c, label: t(`alerts.cond.${c}`) }))}
+              searchable={false}
+            />
+          </DeskField>
           {needsPrice && (
-            <label className="text-[13px] text-mute">
-              {t("alerts.price")}
-              <input
-                className={`${inputClass} mt-1 text-ink tabular-nums`}
-                inputMode="decimal"
-                value={priceStr}
-                onChange={(e) => setPriceStr(e.target.value)}
-              />
-            </label>
+            <DeskField label={t("alerts.price")} htmlFor="alert-price">
+              <Input id="alert-price" size="sm" className="tabular-nums" inputMode="decimal" value={priceStr} onChange={(e) => setPriceStr(e.target.value)} />
+            </DeskField>
           )}
         </div>
 
-        <input
-          className={`${inputClass} text-ink`}
+        <Input
+          size="sm"
+          aria-label={t("alerts.notePlaceholder")}
           maxLength={300}
           placeholder={t("alerts.notePlaceholder")}
           value={note}

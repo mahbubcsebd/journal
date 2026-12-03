@@ -9,6 +9,8 @@ import { useFeed, type FeedHandlers } from "@/lib/desk/useFeed";
 import { buildWatchlistPanes, GRID_TFS, type GridPaneSpec } from "@/lib/desk/watchlistGrid";
 import { TREND_COLOR } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
+import { Combobox } from "@/components/ui/combobox";
+import { deskOverlayTriggerClass } from "./DeskMenu";
 import { buttonClass, Segmented } from "./ui";
 
 /** Reuses the HtfPane pattern: each watchlist tile owns a lightweight live WS chart. */
@@ -67,20 +69,16 @@ function WatchlistPane({
       <div className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-center gap-1.5">
         <div className="flex items-center gap-1.5 rounded-md border border-line bg-hull/90 px-2 py-1 text-[12px] shadow-md shadow-black/30">
           <span className="font-semibold text-ink">{spec.symbol}</span>
-          <label>
-            <span className="sr-only">{t("grid.paneTf")}</span>
-            <select
-              value={paneTf}
-              onChange={(e) => onTfChange(e.target.value as TF)}
-              className="rounded bg-transparent px-1 py-0.5 font-semibold text-ink hover:bg-deck"
-            >
-              {TIMEFRAMES.map((x) => (
-                <option key={x} value={x} className="bg-hull">
-                  {tfLabel(x)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Combobox
+            aria-label={t("grid.paneTf")}
+            value={paneTf}
+            onValueChange={(v) => onTfChange(v as TF)}
+            options={TIMEFRAMES.map((x) => ({ value: x, label: tfLabel(x) }))}
+            searchable={false}
+            size="sm"
+            className={`${deskOverlayTriggerClass} h-5 text-[12px]`}
+            contentClassName="w-36 min-w-0"
+          />
           <span className={`font-semibold ${TREND_COLOR[trend]}`}>{t(`trend.${trend}`)}</span>
           {feed.price !== null && <span className="tabular-nums text-mute">{fmt(feed.price, feed.digits)}</span>}
           {setup && (

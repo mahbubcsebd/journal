@@ -8,6 +8,7 @@ import BacktestReport from './BacktestReport';
 import DatBacktestReport from './DatBacktestReport';
 import ReactionReportPanel from './ReactionReportPanel';
 import { buttonClass, primaryClass, Segmented } from './ui';
+import { Checkbox, Input } from '@/components/ui/input';
 
 function defaultSpread(symbol: string): number {
   if (symbol.includes('XAU')) return 0.3;
@@ -161,51 +162,47 @@ function BacktestPanel({
       <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-line bg-hull px-3 py-2.5 text-[13px]">
         <label className="flex items-center gap-2 text-mute">
           <span>{t('bt.spread')}</span>
-          <input
+          <Input
             type="number"
+            size="sm"
             min="0"
             step="any"
             value={spread}
             onChange={(e) => setSpread(e.target.value)}
-            className="w-20 rounded border border-line bg-water px-2 py-1 text-ink tabular-nums"
+            className="w-20 tabular-nums"
           />
         </label>
         <label className="flex items-center gap-2 text-mute">
           <span>{t('bt.commission')}</span>
-          <input
+          <Input
             type="number"
+            size="sm"
             min="0"
             max="2"
             step="0.01"
             value={commissionR}
             onChange={(e) => setCommissionR(e.target.value)}
-            className="w-20 rounded border border-line bg-water px-2 py-1 text-ink tabular-nums"
+            className="w-20 tabular-nums"
           />
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-ink">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={partialTp}
             onChange={(e) => setPartialTp(e.target.checked)}
-            className="accent-gold"
           />
           <span>{t('bt.partialTp')}</span>
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-ink">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={breakEven}
             onChange={(e) => setBreakEven(e.target.checked)}
-            className="accent-gold"
           />
           <span>{t('bt.breakEven')}</span>
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-ink" title={t('bt.killzone.hint')}>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={killzone}
             onChange={(e) => setKillzone(e.target.checked)}
-            className="accent-gold"
           />
           <span>{t('bt.killzone')}</span>
         </label>

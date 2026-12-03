@@ -18,6 +18,10 @@ export type DeskMenuItem = {
   onSelect(): void;
 };
 
+/** Small borderless picker that sits on top of a chart (pane timeframe). */
+export const deskOverlayTriggerClass =
+  "h-6 w-auto gap-1 border-0 bg-transparent px-1 font-semibold text-ink shadow-none hover:bg-deck [&>svg]:size-3.5";
+
 export const deskTriggerClass =
   "flex h-8 items-center gap-1.5 rounded-md border border-line bg-deck px-2.5 text-[13px] font-semibold text-ink outline-none hover:border-mute focus-visible:border-mute data-[state=open]:border-mute";
 

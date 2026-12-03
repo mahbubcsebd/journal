@@ -48,7 +48,7 @@ export function ListEditor({
                   if (!t) onChange(items.filter((_, j) => j !== i));
                   else if (t !== item) onChange(items.map((x, j) => (j === i ? t : x)));
                 }}
-                className="h-9"
+                size="sm"
               />
               <div className="flex opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
                 <Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
@@ -75,7 +75,7 @@ export function ListEditor({
           setDraft("");
         }}
       >
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} className="h-9" />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} size="sm" />
         <Button type="submit" variant="secondary" size="sm" className="h-9">
           <Plus /> Add
         </Button>

@@ -4,6 +4,7 @@ import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "./command";
+import { fieldVariants, type FieldSize } from "./field-styles";
 import { ResponsivePopover } from "./responsive-popover";
 
 // shadcn/ui Combobox pattern: Popover + Command. Replaces every <select> in
@@ -51,6 +52,8 @@ type Props = {
    */
   allowCustom?: boolean;
   format?: (typed: string) => string;
+  /** Same scale as Input: sm (36px) / default (40px) / lg (44px). */
+  size?: FieldSize;
   "aria-label"?: string;
   "aria-invalid"?: boolean;
 };
@@ -76,8 +79,13 @@ export function Combobox({
   align = "start",
   allowCustom,
   format = (s) => s.trim(),
+  size = "default",
   ...aria
 }: Props) {
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  // Popups are portalled to <body>; keep them dark when the field sits in a
+  // dark-only area (the SMC desk) even if the app theme is light.
+  const [dark, setDark] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const contentId = React.useId();
@@ -97,6 +105,7 @@ export function Combobox({
   const [title, setTitle] = React.useState<string | null>(null);
   const toggle = (o: boolean) => {
     if (o && id) setTitle(document.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent?.trim() || null);
+    if (o) setDark(Boolean(triggerRef.current?.closest(".dark")));
     if (!o) setQuery("");
     setOpen(o);
   };
@@ -117,8 +126,10 @@ export function Combobox({
         align={align}
         title={title ?? aria["aria-label"] ?? placeholder}
         className={cn("w-(--radix-popover-trigger-width) min-w-52", contentClassName)}
+        dark={dark}
         trigger={
           <button
+            ref={triggerRef}
             type="button"
             id={id}
             role="combobox"
@@ -128,9 +139,8 @@ export function Combobox({
             disabled={disabled}
             data-slot="combobox-trigger"
             className={cn(
-              "flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] outline-none",
-              "hover:bg-accent/40 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/15 focus-visible:outline-none disabled:opacity-50",
-              "aria-invalid:border-loss aria-invalid:ring-loss/15 data-[state=open]:border-ring",
+              fieldVariants({ size }),
+              "flex items-center gap-2 text-left hover:bg-accent/40 data-[state=open]:border-ring",
               className,
             )}
             {...aria}

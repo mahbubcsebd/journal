@@ -80,7 +80,8 @@ export function TradeFiltersBar({ filters, options }: { filters: TradeFilters; o
       aria-label="Symbol"
       value={filters.symbol ?? ""}
       onValueChange={(v) => update({ symbol: v || undefined })}
-      className="h-9 w-full sm:w-36"
+      size="sm"
+      className="w-full sm:w-36"
       searchPlaceholder="Search or type a symbol…"
       allowCustom
       format={(s) => s.trim().toUpperCase().replace(/\s+/g, "")}
@@ -185,7 +186,8 @@ export function TradeFiltersBar({ filters, options }: { filters: TradeFilters; o
       aria-label="Session"
       value={filters.session ?? ""}
       onValueChange={(v) => update({ session: (v || undefined) as typeof filters.session })}
-      className="h-9 w-full sm:w-auto"
+      size="sm"
+      className="w-full sm:w-auto"
       options={[{ value: "", label: "All sessions" }, ...Object.entries(SESSION_LABEL).map(([k, v]) => ({ value: k, label: v }))]}
     />
   );
@@ -194,7 +196,8 @@ export function TradeFiltersBar({ filters, options }: { filters: TradeFilters; o
       aria-label="Tag"
       value={filters.tag ?? ""}
       onValueChange={(v) => update({ tag: v || undefined })}
-      className="h-9 w-full sm:w-auto sm:max-w-56"
+      size="sm"
+      className="w-full sm:w-auto sm:max-w-56"
       searchPlaceholder="Search tags…"
       groups={[
         { options: [{ value: "", label: "All tags" }] },
@@ -212,7 +215,8 @@ export function TradeFiltersBar({ filters, options }: { filters: TradeFilters; o
       aria-label="Setup"
       value={filters.setup ?? ""}
       onValueChange={(v) => update({ setup: v || undefined })}
-      className="h-9 w-full sm:w-auto sm:max-w-56"
+      size="sm"
+      className="w-full sm:w-auto sm:max-w-56"
       searchPlaceholder="Search setups…"
       options={[{ value: "", label: "All setups" }, ...options.setups.map((s) => ({ value: s.id, label: s.name }))]}
     />

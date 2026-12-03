@@ -6,7 +6,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
-import { Field, Input } from "@/components/ui/input";
+import { Checkbox, Field, Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { createManualTrade, type ManualTradeState } from "@/server/actions/trades";
 
@@ -106,7 +106,7 @@ export function ManualTradeForm({
         </div>
 
         <label className="flex w-fit items-center gap-2 text-sm">
-          <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} className="size-4 accent-[var(--brand)]" />
+          <Checkbox checked={closed} onChange={(e) => setClosed(e.target.checked)} />
           Trade is closed
         </label>
 
@@ -135,7 +135,7 @@ export function ManualTradeForm({
         )}
 
         <label className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
-          <input type="checkbox" name="isBacktest" className="size-4 accent-[var(--brand)]" />
+          <Checkbox name="isBacktest" />
           This is a backtest (kept out of your stats and calendar)
         </label>
 

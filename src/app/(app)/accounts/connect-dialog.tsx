@@ -101,7 +101,7 @@ export function ConnectDialog({
                 {key ? (
                   <div className="grid gap-1.5">
                     <div className="flex gap-2">
-                      <Input readOnly value={key} className="h-9 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Sync key" />
+                      <Input readOnly value={key} size="sm" className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Sync key" />
                       <Button
                         size="sm"
                         variant="outline"

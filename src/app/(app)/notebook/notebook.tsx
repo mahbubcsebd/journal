@@ -61,7 +61,7 @@ export function Notebook({ notes, selectedId, timezone }: { notes: Note[]; selec
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" className="h-9 pl-8" aria-label="Search notes" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" size="sm" className="pl-8" aria-label="Search notes" />
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -168,7 +168,7 @@ function NoteEditor({ note, folders, onBack }: { note: Note; folders: string[]; 
             aria-label="Folder"
             value={folder}
             onValueChange={(f) => setFolder(f || "General")}
-            className="h-8 w-36 text-xs"
+            size="sm" className="w-36"
             searchPlaceholder="Search or name a folder…"
             allowCustom
             options={[...new Set([...folders, "General", "Ideas", "Research", "Reviews", "Lessons"])].map((f) => ({ value: f, label: f }))}

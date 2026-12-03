@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/input";
 import { Download, Loader2, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -42,7 +43,7 @@ export function ShareDialog({ query, label, children }: { query: string; label: 
           <img key={src} src={src} alt={`Results card for ${label}`} className="size-full object-cover" onLoad={() => setLoaded(src)} />
         </div>
         <label className="flex w-fit items-center gap-2 text-sm">
-          <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} className="size-4 accent-[var(--brand)]" />
+          <Checkbox checked={hide} onChange={(e) => setHide(e.target.checked)} />
           Hide money amounts (show win rate and R instead)
         </label>
         <div className="flex flex-wrap gap-2">

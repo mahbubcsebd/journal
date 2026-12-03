@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Combobox } from "@/components/ui/combobox";
-import { Field, Input } from "@/components/ui/input";
+import { Checkbox, Field, Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { createChallenge, type ChallengeFormState } from "@/server/actions/challenges";
 
@@ -108,7 +108,7 @@ function ChallengeForm({ accounts, today }: { accounts: Account[]; today: string
           <Input key={`m${k}`} id="minTradingDays" name="minTradingDays" type="number" min="0" step="1" defaultValue={p.days ?? ""} />
         </Field>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" name="trailingDrawdown" className="size-4 accent-[var(--brand)]" />
+          <Checkbox name="trailingDrawdown" />
           Trailing drawdown
         </label>
       </div>

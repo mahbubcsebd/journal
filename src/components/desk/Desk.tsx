@@ -12,7 +12,9 @@ import { useNews } from "@/lib/desk/useNews";
 import { usePriceAlerts } from "@/lib/desk/usePriceAlerts";
 import { usePush } from "@/lib/desk/usePush";
 import { useRiskGuard } from "@/lib/desk/useRiskGuard";
+import { Combobox } from "@/components/ui/combobox";
 import AlertsSheet from "./AlertsSheet";
+import { deskTriggerClass } from "./DeskMenu";
 import BacktestView from "./BacktestView";
 import ChartScreen from "./ChartScreen";
 import ChatPanel from "./ChatPanel";
@@ -182,20 +184,16 @@ function Shell({ initialTab }: { initialTab: Tab }) {
         </nav>
 
         <div className="order-2 ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 lg:order-none">
-          <label className="relative">
-            <span className="sr-only">{t("label.market")}</span>
-            <select
-              value={s.symbol}
-              onChange={(e) => set({ symbol: e.target.value })}
-              className="rounded-md border border-line bg-hull px-2.5 py-1.5 font-semibold"
-            >
-              {meta.symbols.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Combobox
+            aria-label={t("label.market")}
+            value={s.symbol}
+            onValueChange={(v) => v && set({ symbol: v })}
+            options={meta.symbols.map((x) => ({ value: x, label: x }))}
+            searchable
+            searchPlaceholder={t("label.market")}
+            className={`${deskTriggerClass} w-auto min-w-28 shadow-none`}
+            contentClassName="w-56 min-w-0"
+          />
           <span className="text-[18px] font-semibold tabular-nums">{feed.price !== null ? fmt(feed.price, feed.digits) : "—"}</span>
           {account?.account && (
             <span className="hidden items-center gap-2 rounded-md border border-line bg-hull px-2.5 py-1 text-[13px] tabular-nums sm:inline-flex">

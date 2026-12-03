@@ -53,7 +53,7 @@ export function ReportToolbar({ period, label, prevAnchor, nextAnchor, today, fr
             aria-label="From"
             value={from}
             onChange={(e) => e.target.value && router.replace(`/reports?period=custom&from=${e.target.value}&to=${to}`, { scroll: false })}
-            className="h-9 w-[150px]"
+            size="sm" className="w-[150px]"
           />
           <span className="text-muted-foreground">–</span>
           <Input
@@ -61,7 +61,7 @@ export function ReportToolbar({ period, label, prevAnchor, nextAnchor, today, fr
             aria-label="To"
             value={to}
             onChange={(e) => e.target.value && router.replace(`/reports?period=custom&from=${from}&to=${e.target.value}`, { scroll: false })}
-            className="h-9 w-[150px]"
+            size="sm" className="w-[150px]"
           />
         </div>
       ) : (

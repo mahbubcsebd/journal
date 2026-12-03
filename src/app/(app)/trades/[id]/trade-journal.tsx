@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { createSetup, createTag, deleteTrade, saveTradeJournal, type JournalInput } from "@/server/actions/trades";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -342,13 +342,12 @@ export function TradeJournal({
 
         <div className="grid gap-2">
           <Label htmlFor="notes">Notes</Label>
-          <textarea
+          <Textarea
             id="notes"
             rows={6}
             value={v.notes}
             onChange={(e) => set("notes", e.target.value)}
             placeholder="Why did you take it? What did price do? What would you do differently?"
-            className="w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/15"
           />
         </div>
       </div>

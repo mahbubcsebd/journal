@@ -6,7 +6,7 @@ import { SaveIndicator } from "@/components/editor/save-status";
 import { FadeIn } from "@/components/motion/fade-in";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/input";
+import { Label, Textarea } from "@/components/ui/input";
 import { ListEditor } from "@/components/ui/list-editor";
 import { useAutosave } from "@/hooks/use-autosave";
 import { ACCOUNT_COLORS } from "@/lib/constants";
@@ -51,13 +51,12 @@ export function SetupEditor({ setup }: { setup: Setup }) {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="desc">Description</Label>
-            <textarea
+            <Textarea
               id="desc"
               rows={3}
               value={v.description}
               onChange={(e) => set("description", e.target.value)}
               placeholder="Market conditions, timeframe, what the setup looks like…"
-              className="w-full resize-y rounded-lg border border-input bg-card px-3 py-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/15"
             />
           </div>
           <div className="grid gap-2">

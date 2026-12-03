@@ -1,13 +1,35 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { fieldVariants, textareaSizes, type FieldSize } from "./field-styles";
 
-export function Input({ className, ...props }: React.ComponentProps<"input">) {
+type InputProps = Omit<React.ComponentProps<"input">, "size"> & { size?: FieldSize };
+
+export function Input({ className, size = "default", ...props }: InputProps) {
+  return <input data-slot="input" className={cn("flex", fieldVariants({ size }), className)} {...props} />;
+}
+
+type TextareaProps = React.ComponentProps<"textarea"> & { size?: FieldSize };
+
+export function Textarea({ className, size = "default", rows = 3, ...props }: TextareaProps) {
+  return (
+    <textarea
+      data-slot="textarea"
+      rows={rows}
+      className={cn(fieldVariants({ size: null }), textareaSizes[size], "block resize-y leading-relaxed", className)}
+      {...props}
+    />
+  );
+}
+
+type CheckboxProps = Omit<React.ComponentProps<"input">, "type" | "size">;
+
+/** Native checkbox with the brand tint; wrap it in a <label> with its text. */
+export function Checkbox({ className, ...props }: CheckboxProps) {
   return (
     <input
-      className={cn(
-        "flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-xs transition-[border-color,box-shadow] outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/15 focus-visible:outline-none disabled:opacity-50 aria-invalid:border-loss aria-invalid:ring-loss/15",
-        className,
-      )}
+      type="checkbox"
+      data-slot="checkbox"
+      className={cn("size-4 shrink-0 cursor-pointer accent-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-50", className)}
       {...props}
     />
   );
