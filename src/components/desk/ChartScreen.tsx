@@ -12,9 +12,10 @@ import { TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPo
 import { useSymbolDrawings } from "@/lib/desk/useDrawings";
 import type { FeedHandlers, FeedState } from "@/lib/desk/useFeed";
 import { useNowSec } from "@/lib/desk/useNews";
-import Brief from "./Brief";
+import Brief, { type NewsBlock } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
 import ConfirmEntryPanel from "./ConfirmEntryPanel";
+import PreTradeChecklist from "./PreTradeChecklist";
 import DatPanel from "./DatPanel";
 import DrawingToolbar from "./DrawingToolbar";
 import HtfPane, { higherTimeframes, htfFor } from "./HtfPane";
@@ -196,6 +197,10 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
     () => (confirmBase && setup && price !== null ? withPrice(confirmBase, setup, price) : confirmBase),
     [confirmBase, setup, price],
   );
+  const newsBlock: NewsBlock | null =
+    dat?.news && now > 0 ? { title: dat.news.title, minutes: Math.round((dat.news.timestamp - now) / 60) } : null;
+  const confirmed = s.entryMode === "confirm" && confirm?.status === "confirmed" && confirm.plan !== null;
+
   const setupLines = useMemo(() => {
     if (!setup || !confirm) return undefined;
     if (confirm.plan) return { entry: confirm.plan.entry, stop: confirm.plan.stop, target: confirm.plan.target };
@@ -388,9 +393,22 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           reaction={replay ? null : feed.reaction}
           onSelect={setSelectedId}
           onTimeframe={setTf}
+          newsBlock={newsBlock}
           extra={
             <>
-              {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} />}
+              {setup && analysis && (
+                <PreTradeChecklist
+                  analysis={analysis}
+                  setup={setup}
+                  entry={confirm?.plan?.entry ?? setup.entry}
+                  stop={confirm?.plan?.stop ?? setup.stop}
+                  confirmed={confirmed}
+                  newsTitle={newsBlock?.title ?? null}
+                  positions={replay ? [] : positions}
+                  digits={feed.digits}
+                />
+              )}
+              {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
               {dat && <DatPanel result={dat} digits={feed.digits} tf={s.tf} htf={analysis?.htf ?? null} localTime={s.localTime} />}
             </>
           }

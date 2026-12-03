@@ -13,6 +13,8 @@ interface Props {
   /** null in limit mode */
   confirm: ConfirmEntry | null;
   digits: number;
+  /** high-impact news is close: do not act on a confirmation */
+  blocked?: boolean;
 }
 
 const STATUS_CLASS: Record<ConfirmStatus, string> = {
@@ -54,7 +56,7 @@ function Plan({ symbol, confirm, digits }: { symbol: string; confirm: ConfirmEnt
   );
 }
 
-export default function ConfirmEntryPanel({ symbol, setup, confirm, digits }: Props) {
+export default function ConfirmEntryPanel({ symbol, setup, confirm, digits, blocked = false }: Props) {
   const t = useT();
   const { s, set } = useSettings();
 
@@ -92,7 +94,11 @@ export default function ConfirmEntryPanel({ symbol, setup, confirm, digits }: Pr
               })}
             </span>
           </p>
-          <Plan symbol={symbol} confirm={confirm} digits={digits} />
+          {blocked && confirm.status === "confirmed" ? (
+            <p className="mt-3 rounded-md border border-coral/50 bg-coral/15 px-3 py-2 text-[13px] font-medium">{t("entry.newsBlocked")}</p>
+          ) : (
+            <Plan symbol={symbol} confirm={confirm} digits={digits} />
+          )}
           <p className="mt-3 text-[12px] text-mute">{t("entry.confirm.hint")}</p>
         </>
       )}

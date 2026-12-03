@@ -16,6 +16,7 @@ import { matchesSymbol } from "@/lib/desk/useAccount";
 import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
+import PositionRiskBanner from "./PositionRiskBanner";
 import ReactionZones from "./ReactionZones";
 import SetupExplain from "./SetupExplain";
 import { buttonClass } from "./ui";
@@ -37,6 +38,14 @@ interface Props {
   onSave(): void;
   /** shown right under the setup, e.g. the D.A.T checklist */
   extra?: React.ReactNode;
+  /** high-impact news close by: no new trades */
+  newsBlock?: NewsBlock | null;
+}
+
+export interface NewsBlock {
+  title: string;
+  /** minutes until the release; negative = minutes since */
+  minutes: number;
 }
 
 export const TREND_COLOR: Record<Trend, string> = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" };
@@ -55,8 +64,10 @@ function SetupBlock({
   digits,
   replay,
   riskGuard,
+  newsBlock,
   onSave,
 }: {
+  newsBlock?: NewsBlock | null;
   analysis: Analysis;
   price: number;
   digits: number;
@@ -68,7 +79,9 @@ function SetupBlock({
   const { s: settings } = useSettings();
   const symbolInfo = useSymbolInfo(analysis.symbol);
   const s = analysis.setup;
-  const { light, inside, gone } = lightOf(analysis, price);
+  const base = lightOf(analysis, price);
+  const { inside, gone } = base;
+  const light: Light = newsBlock ? "avoid" : base.light;
   const explain = (
     <SetupExplain
       key={`${analysis.symbol}:${analysis.tf}:${settings.lang}:${replay ? analysis.lastTime : "live"}`}
@@ -94,6 +107,20 @@ function SetupBlock({
         <p className="mt-2 max-w-[40ch] text-mute">{t(`note.${analysis.setupNote || "no_zone"}`, { dir: t(`word.${analysis.trend}`) })}</p>
         <p className="mt-4 max-w-[44ch] text-[13px] text-mute">{summary(analysis, price, digits, t)}</p>
         {explain}
+      </div>
+    );
+  }
+
+  if (newsBlock) {
+    const when = newsBlock.minutes >= 0 ? t("news.block.in", { n: newsBlock.minutes }) : t("news.block.ago", { n: -newsBlock.minutes });
+    return (
+      <div className="border-l-[3px] border-coral px-5 py-6">
+        {lightRow}
+        <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">{t("news.block.title")}</h1>
+        <p className="mt-2 max-w-[40ch] text-ink">{t("news.block.body", { title: newsBlock.title, when })}</p>
+        <p className="mt-3 text-[13px] text-mute">
+          {t(s.dir === "bull" ? "setup.buy" : "setup.sell", { price: fmt(s.entry, digits) })} · {t("news.block.later")}
+        </p>
       </div>
     );
   }
@@ -166,7 +193,7 @@ function SetupBlock({
   );
 }
 
-export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra }: Props) {
+export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra, newsBlock }: Props) {
   const t = useT();
   if (!analysis || price === null) return <div className="px-5 py-6 text-mute">{t("state.reading")}</div>;
 
@@ -182,7 +209,8 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
 
   return (
     <div>
-      <SetupBlock analysis={analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} onSave={onSave} />
+      {!replay && <PositionRiskBanner positions={openPositions} symbol={analysis.symbol} />}
+      <SetupBlock analysis={analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} newsBlock={replay ? null : newsBlock} onSave={onSave} />
       {extra}
 
       {!replay && openPositions.length > 0 && (

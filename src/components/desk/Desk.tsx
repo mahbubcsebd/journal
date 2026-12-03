@@ -92,6 +92,14 @@ function Shell() {
   }, []);
   const feed = useFeed(s.symbol, s.tf, handlers);
   const account = useAccount(meta.source === "mt5" || feed.source === "mt5");
+
+  // Lot sizes and risk limits use the real MT5 balance while connected, not a typed guess.
+  const liveBalance = account?.account?.balance;
+  useEffect(() => {
+    if (!liveBalance || liveBalance <= 0) return;
+    const rounded = Math.round(liveBalance * 100) / 100;
+    if (Math.abs(rounded - s.balance) >= 0.01) set({ balance: rounded });
+  }, [liveBalance, s.balance, set]);
   const riskGuard = useRiskGuard({
     maxTrades: s.maxTrades,
     maxLossR: s.maxLossR,

@@ -1,5 +1,6 @@
 import type { SymbolInfo } from "./types";
 import { withBase } from "@/lib/base-path";
+import { lossPerLot } from "./positionRisk";
 
 export function fmt(value: number, digits: number) {
   return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -89,32 +90,16 @@ export function lotSize(symbol: string, entry: number, stop: number, riskMoney: 
     return { lots: 0, loss: 0, exact: hasSpec };
   }
 
-  let lossPerLot: number;
-  let exact: boolean;
-  if (hasSpec && info) {
-    lossPerLot = (slDist / info.tradeTickSize) * info.tradeTickValue;
-    exact = true;
-  } else {
-    const s = symbol.toUpperCase();
-    const contract = s.startsWith("XAU") ? 100 : s.startsWith("XAG") ? 5000 : s.startsWith("BTC") || s.startsWith("ETH") ? 1 : 100000;
-    const quote = s.slice(3, 6);
-    const base = s.slice(0, 3);
-    lossPerLot = slDist * contract;
-    exact = true;
-    if (quote !== "USD") {
-      if (base === "USD") lossPerLot /= entry;
-      else exact = false;
-    }
-  }
-  if (!(lossPerLot > 0)) return { lots: 0, loss: 0, exact };
+  const { perLot: lossPerLotValue, exact } = lossPerLot(symbol, entry, stop, info);
+  if (!(lossPerLotValue > 0)) return { lots: 0, loss: 0, exact };
 
   const step = info && info.volumeStep > 0 ? info.volumeStep : 0.01;
   const minVol = info && info.volumeMin > 0 ? info.volumeMin : 0.01;
   const maxVol = info && info.volumeMax > 0 ? info.volumeMax : 1000;
-  const stepped = Math.floor((riskMoney / lossPerLot + 1e-12) / step) * step;
+  const stepped = Math.floor((riskMoney / lossPerLotValue + 1e-12) / step) * step;
   const lots = Math.min(maxVol, Number(stepped.toFixed(6)));
   if (lots < minVol) return { lots: 0, loss: 0, exact };
-  return { lots, loss: lots * lossPerLot, exact };
+  return { lots, loss: lots * lossPerLotValue, exact };
 }
 
 export function downloadFile(name: string, content: string | Blob, type = "text/plain") {
