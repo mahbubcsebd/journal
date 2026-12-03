@@ -15,7 +15,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <SessionBarSlot />
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
+        <main className="w-full flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
           <GoalAlerts />
           <MindsetAlerts />
           <AutoSync />

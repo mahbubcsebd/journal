@@ -2,16 +2,17 @@
 
 import { useSyncExternalStore } from "react";
 
-export type SidebarMode = "open" | "collapsed" | "closed";
+export type SidebarMode = "open" | "collapsed";
 
 const KEY = "jr_sidebar";
 const listeners = new Set<() => void>();
-let memory: SidebarMode = "open";
+const DEFAULT_MODE: SidebarMode = "collapsed";
+let memory: SidebarMode = DEFAULT_MODE;
 
 function read(): SidebarMode {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "collapsed" || v === "closed" ? v : "open";
+    return v === "open" ? "open" : DEFAULT_MODE; // old "closed" value falls back to the rail
   } catch {
     return memory; // storage blocked: keep the choice for this visit only
   }
@@ -36,7 +37,7 @@ export function setSidebarMode(mode: SidebarMode) {
   listeners.forEach((l) => l());
 }
 
-/** Desktop sidebar state, remembered per device. The server always renders it open. */
+/** Desktop sidebar state, remembered per device. Defaults to the icon rail. */
 export function useSidebarMode(): SidebarMode {
-  return useSyncExternalStore(subscribe, read, () => "open");
+  return useSyncExternalStore(subscribe, read, () => DEFAULT_MODE);
 }

@@ -11,7 +11,6 @@ import { ensureFreshCalendar } from "@/server/services/news";
 import { runUserAlerts } from "@/server/services/alerts";
 import { after } from "next/server";
 import { CommandMenu } from "./command-menu";
-import { SidebarOpenButton } from "./sidebar-open-button";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 import { LocaleSync } from "@/components/i18n/t";
@@ -23,7 +22,6 @@ import { isSuperAdmin } from "@/lib/admin";
 export function Topbar() {
   return (
     <header className="@container sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1.5 border-b bg-background/75 px-4 sm:gap-2 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-6 lg:h-16 print:hidden">
-      <SidebarOpenButton />
       <Suspense fallback={<Skeleton className="h-9 w-40 rounded-lg" />}>
         <AccountSwitcherSlot />
       </Suspense>
