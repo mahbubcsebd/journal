@@ -35,7 +35,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
       <Link
         href="/news"
         aria-label="Economic calendar"
-        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-[13px] text-muted-foreground shadow-xs transition hover:bg-accent"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-card/60 px-3 text-[12px] text-muted-foreground transition hover:bg-accent"
       >
         <Newspaper className="size-4" />
         <span className="hidden @6xl:inline">{t("No major news")}</span>
@@ -54,7 +54,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
       title={`${event.currency} ${event.title} — ${label}`}
       aria-label={`${event.currency} ${event.title}, ${phase === "after" ? "released" : "in"} ${time}. ${label}.`}
       className={cn(
-        "inline-flex h-9 max-w-[min(52vw,380px)] min-w-0 @max-6xl:max-w-64 items-center gap-1.5 rounded-lg border px-2 text-[13px] font-medium shadow-xs transition sm:gap-2 sm:px-2.5",
+        "inline-flex h-8 max-w-[min(46vw,300px)] min-w-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition hover:brightness-110 sm:px-3",
         danger ? "border-loss bg-loss text-white dark:text-background" : style.pill,
       )}
     >
@@ -62,7 +62,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
         <AlertTriangle className="size-4 shrink-0 animate-pulse" />
       ) : (
         <span className="relative flex shrink-0 items-center">
-          <span aria-hidden className="max-sm:hidden">
+          <span aria-hidden className="text-[11px] leading-none max-sm:hidden">
             {CURRENCY_FLAG[event.currency] ?? "🌐"}
           </span>
           {/* Impact dot, so priority isn't told by colour of the pill alone. */}
@@ -72,9 +72,7 @@ export function NewsCountdown({ events, window }: { events: CountdownEvent[]; wi
           />
         </span>
       )}
-      <span className="hidden min-w-0 truncate @4xl:inline">
-        {event.currency} {event.title}
-      </span>
+      <span className="hidden min-w-0 max-w-44 truncate @6xl:inline">{event.title}</span>
       <span className={cn("shrink-0 font-mono tabular", !danger && style.time)}>{time}</span>
       <GoldSign event={event} compact className={cn(danger && "bg-white/20 text-current")} />
     </Link>

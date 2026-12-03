@@ -134,10 +134,10 @@ async function NewsSlot() {
     await ensureFreshCalendar().catch(() => undefined);
     await runUserAlerts(user).catch(() => undefined);
   });
-  const { events, prefs, fallback } = await getUpcomingRelevant(user).catch(() => ({ events: [], prefs: null, fallback: [] }));
+  const { countdown, prefs, fallback } = await getUpcomingRelevant(user).catch(() => ({ countdown: [], prefs: null, fallback: [] }));
   if (!prefs) return null;
-  // Nothing for the trader's own filter: still count down to the next big release anywhere.
-  const shown = events.length ? events : fallback;
+  // Nearest medium/high release for the trader's currencies; none: the next big one anywhere.
+  const shown = countdown.length ? countdown : fallback;
   return (
     <NewsCountdown
       window={prefs.window}

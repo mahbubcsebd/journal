@@ -82,14 +82,10 @@ function Label({ now }: { now: number }) {
         {sum.open.length > 0 && <span className="absolute inline-flex size-full animate-ping rounded-full bg-profit opacity-60" />}
         <span className={cn("relative inline-flex size-2 rounded-full", sum.open.length ? "bg-profit" : "bg-muted-foreground/50")} />
       </span>
-      <span className="truncate">{sum.open.length ? sum.open.map((s) => s.flag).join(" ") : "—"}</span>
-      <span className="truncate @max-7xl:hidden">{sum.open.map((s) => t(s.name)).join(" + ") || t("Between sessions")}</span>
-      {first && <span className="font-mono tabular">{cd(first.msToChange)}</span>}
-      {sum.nextOpen && (
-        <span className="hidden items-center gap-1 text-muted-foreground @7xl:inline-flex">
-          · {sum.nextOpen.flag} <span className="font-mono tabular">{cd(sum.nextOpen.msToChange)}</span>
-        </span>
-      )}
+      <span className="truncate text-[11px] leading-none">{sum.open.length ? sum.open.map((s) => s.flag).join(" ") : "—"}</span>
+      {/* Names live in the tooltip and the popover; the pill stays small. */}
+      <span className="sr-only">{sum.open.map((s) => t(s.name)).join(" + ") || t("Between sessions")}</span>
+      {first && <span className="font-mono tabular text-muted-foreground">{cd(first.msToChange)}</span>}
     </>
   );
 }
@@ -112,7 +108,8 @@ export function SessionPill({ timezone }: { timezone: string }) {
         <button
           type="button"
           aria-label={t("Market sessions")}
-          className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-[13px] font-medium shadow-xs transition hover:bg-accent lg:inline-flex"
+          title={sum.open.map((s) => t(s.name)).join(" + ") || t("Between sessions")}
+          className="hidden h-8 shrink-0 items-center gap-1.5 rounded-full border bg-card/60 px-3 text-[12px] font-medium transition hover:bg-accent lg:inline-flex"
         >
           <Label now={now} />
         </button>

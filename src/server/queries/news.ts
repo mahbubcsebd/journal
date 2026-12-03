@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { economicEvent, trade, tradingAccount, type User } from "@/db/schema";
-import { DEFAULT_NEWS_AFTER, DEFAULT_NEWS_BEFORE, isRelevant, watchedCurrencies, type Impact } from "@/lib/news";
+import { DEFAULT_NEWS_AFTER, DEFAULT_NEWS_BEFORE, impactRank, isRelevant, watchedCurrencies, type Impact } from "@/lib/news";
 
 export async function getEvents(from: Date, to: Date) {
   return db
@@ -40,6 +40,11 @@ export async function getUpcomingRelevant(user: Pick<User, "id" | "settings">, l
     events: timed.filter((e) => isRelevant(e, prefs.minImpact, prefs.currencies)).slice(0, limit),
     /** The next high/medium releases in any currency, for when nothing matches the filter. */
     fallback: timed.filter((e) => isRelevant(e, "Medium", null)).slice(0, 3),
+    /**
+     * Header countdown: the nearest Medium-or-higher release for the user's currencies (or their
+     * own lower floor), the same news the SMC Desk banner warns about.
+     */
+    countdown: timed.filter((e) => isRelevant(e, impactRank(prefs.minImpact) > impactRank("Medium") ? "Medium" : prefs.minImpact, prefs.currencies)).slice(0, limit),
   };
 }
 
