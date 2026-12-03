@@ -15,12 +15,15 @@ export interface Layers {
   ote: boolean;
   breakers: boolean;
   swings: boolean;
+  /** candlestick patterns (confirmation candles) */
+  patterns: boolean;
 }
 
 export const SIMPLE_LAYERS: Layers = {
   blocks: true,
   structure: true,
   liquidity: true,
+  patterns: true,
   fvg: false,
   range: false,
   sessions: false,
@@ -31,6 +34,7 @@ export const SIMPLE_LAYERS: Layers = {
 };
 
 export const PRO_LAYERS: Layers = {
+  patterns: true,
   blocks: true,
   structure: true,
   liquidity: true,
@@ -62,6 +66,8 @@ export interface Settings {
   riskPct: number;
   maxTrades: number;
   maxLossR: number;
+  /** SMC setup entry: limit order at the zone, or wait for a confirmation candle (candle stop) */
+  entryMode: "limit" | "confirm";
 }
 
 const DEFAULTS: Settings = {
@@ -81,6 +87,7 @@ const DEFAULTS: Settings = {
   riskPct: 1,
   maxTrades: 3,
   maxLossR: 2,
+  entryMode: "limit",
 };
 
 const KEY = "smc-desk-settings-v1";

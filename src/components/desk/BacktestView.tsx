@@ -2,9 +2,10 @@
 
 import { api, downloadFile, fmtTime } from '@/lib/desk/format';
 import { useSettings, useT } from '@/lib/desk/settings';
-import { TIMEFRAMES, type BacktestResult, type TF } from '@/lib/desk/types';
+import { TIMEFRAMES, type BacktestResult, type DatBacktestResult, type TF } from '@/lib/desk/types';
 import { useState } from 'react';
 import BacktestReport from './BacktestReport';
+import DatBacktestReport from './DatBacktestReport';
 import ReactionReportPanel from './ReactionReportPanel';
 import { buttonClass, primaryClass, Segmented } from './ui';
 
@@ -80,7 +81,9 @@ function BacktestPanel({
   const [commissionR, setCommissionR] = useState<string>('0.05');
   const [partialTp, setPartialTp] = useState<boolean>(true);
   const [breakEven, setBreakEven] = useState<boolean>(true);
+  const [strategy, setStrategy] = useState<'smc' | 'dat'>('smc');
   const [result, setResult] = useState<BacktestResult | null>(null);
+  const [datResult, setDatResult] = useState<DatBacktestResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,8 +101,11 @@ function BacktestPanel({
         partialTp: String(partialTp),
         breakEven: String(breakEven),
       });
-      const r = await api<BacktestResult>(`/api/backtest?${params.toString()}`);
-      setResult(r);
+      if (strategy === 'dat') {
+        setDatResult(await api<DatBacktestResult>(`/api/backtest/dat?${params.toString()}`));
+      } else {
+        setResult(await api<BacktestResult>(`/api/backtest?${params.toString()}`));
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -117,6 +123,15 @@ function BacktestPanel({
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <span className="font-semibold">{symbol}</span>
         <Segmented
+          label={t('bt.strategy')}
+          value={strategy}
+          onChange={(v: 'smc' | 'dat') => setStrategy(v)}
+          options={[
+            { value: 'smc', label: t('bt.strategy.smc') },
+            { value: 'dat', label: t('bt.strategy.dat') },
+          ]}
+        />
+        <Segmented
           label={t('label.timeframe')}
           value={tf}
           onChange={(v: TF) => setTf(v)}
@@ -130,7 +145,7 @@ function BacktestPanel({
         >
           {busy ? t('bt.running') : t('bt.run')}
         </button>
-        {result && result.trades.length > 0 && (
+        {strategy === 'smc' && result && result.trades.length > 0 && (
           <button
             type="button"
             className={buttonClass}
@@ -187,7 +202,22 @@ function BacktestPanel({
 
       {error && <p className="mt-4 text-coral">{error}</p>}
 
-      {result && (
+      {strategy === 'dat' && datResult && (
+        <>
+          <p className="mt-6 text-[13px] text-mute">
+            {t('bt.period', {
+              symbol: datResult.symbol,
+              tf: datResult.tf,
+              n: datResult.candles,
+              from: fmtTime(datResult.from, localTime),
+              to: fmtTime(datResult.to, localTime),
+            })}
+          </p>
+          <DatBacktestReport result={datResult} />
+        </>
+      )}
+
+      {strategy === 'smc' && result && (
         <>
           <p className="mt-6 text-[13px] text-mute">
             {t('bt.period', {

@@ -41,3 +41,7 @@ src/components/ui (shadcn/ui pattern, Radix + cmdk): button, card, badge, input,
 - components/desk keep SMC class names (water/hull/deck/line/ink/mute/gold/jade/coral); globals.css `@theme inline` maps them onto Journal tokens (gold→warning, jade→profit, coral→loss).
 - Desk shell is always dark (`dark` class on its root): chart canvas colours (lib/desk/format.ts COLORS) are tuned for dark.
 - Fits inside app shell: rounded-xl bordered panel, height calc(100dvh-8rem) on lg.
+- Candle patterns (lib/desk/candlePatterns.ts) are chart markers under the `patterns` layer: jade/coral when at a zone (`·N` = confluence count), grey when strong but away from any zone.
+- D.A.T checklist (DatPanel.tsx, logic in lib/desk/dat.ts) sits under the setup in the brief: D/A/T letter turns jade when its group passes; verdict pill ready=jade, wait=gold, avoid=coral.
+- Entry mode (ConfirmEntryPanel.tsx, logic lib/desk/confirmEntry.ts, setting `entryMode`): Limit/Confirm segmented under the setup. Confirm shows a status line with 2px left border (gold waiting, jade confirmed, coral skip) and the live plan; chart hides the Entry line until confirmed and drops all setup lines once skipped.
+- Backtest tab has a strategy toggle (SMC setup / D.A.T candles); DatBacktestReport shows a 4-stat strip, a 5-row rule comparison table (3 SMC entry rules + 2 D.A.T rules) and a by-pattern table (R values jade/coral by sign, gold warning under 30 trades).

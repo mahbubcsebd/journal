@@ -3,9 +3,38 @@ import { COLORS } from "@/lib/desk/format";
 import type { Layers } from "@/lib/desk/settings";
 import type { Analysis, OpenPosition, PriceAlert } from "@/lib/desk/types";
 import { matchesSymbol } from "@/lib/desk/useAccount";
+import { PATTERN_LABEL } from "@/lib/desk/candlePatterns";
+import type { PatternContext } from "@/lib/desk/dat";
 
-export function buildChartMarkers(analysis: Analysis | null, layers: Layers, firstTime: number, lastTime: number): SeriesMarker<Time>[] {
-  const marks: SeriesMarker<Time>[] = [];
+/**
+ * Patterns at a zone are drawn in their direction's colour. Strong patterns away from
+ * any zone are drawn grey: they are shown for learning, not for trading.
+ */
+function patternMarkers(patterns: readonly PatternContext[], firstTime: number, lastTime: number): SeriesMarker<Time>[] {
+  return patterns
+    .filter((p) => p.time >= firstTime && p.time <= lastTime && (p.atArea || p.strength === 3))
+    .map((p) => {
+      const bull = p.dir === "bull";
+      const color = !p.atArea ? COLORS.mute : bull ? COLORS.jade : COLORS.coral;
+      return {
+        time: p.time as UTCTimestamp,
+        position: bull ? "belowBar" : "aboveBar",
+        shape: bull ? "arrowUp" : "arrowDown",
+        size: p.atArea ? 1 : 0.6,
+        color,
+        text: p.factors.length >= 2 && p.atArea ? `${PATTERN_LABEL[p.kind]} ·${p.factors.length}` : PATTERN_LABEL[p.kind],
+      } satisfies SeriesMarker<Time>;
+    });
+}
+
+export function buildChartMarkers(
+  analysis: Analysis | null,
+  layers: Layers,
+  firstTime: number,
+  lastTime: number,
+  patterns: readonly PatternContext[] = [],
+): SeriesMarker<Time>[] {
+  const marks: SeriesMarker<Time>[] = layers.patterns ? patternMarkers(patterns, firstTime, lastTime) : [];
   if (!analysis) return marks;
 
   if (layers.swings) {
@@ -47,13 +76,20 @@ export function buildChartMarkers(analysis: Analysis | null, layers: Layers, fir
   return marks;
 }
 
-export function syncSetupLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[], analysis: Analysis | null): IPriceLine[] {
+/** Entry is null while a confirmation entry is still waiting: no order to place yet. */
+export interface SetupLines {
+  entry: number | null;
+  stop: number;
+  target: number;
+}
+
+export function syncSetupLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[], lines: SetupLines | null): IPriceLine[] {
   for (const line of prev) s.removePriceLine(line);
-  const setup = analysis?.setup;
-  if (!setup) return [];
+  if (!lines) return [];
   const add = (price: number, title: string, color: string) =>
     s.createPriceLine({ price, title, color, lineWidth: 1, lineStyle: LineStyle.LargeDashed, axisLabelVisible: true });
-  return [add(setup.entry, "Entry", COLORS.ink), add(setup.stop, "Stop", COLORS.coral), add(setup.target, "Target", COLORS.jade)];
+  const out = [add(lines.stop, "Stop", COLORS.coral), add(lines.target, "Target", COLORS.jade)];
+  return lines.entry === null ? out : [add(lines.entry, "Entry", COLORS.ink), ...out];
 }
 
 export function syncPositionLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[], positions: readonly OpenPosition[], symbol: string): IPriceLine[] {

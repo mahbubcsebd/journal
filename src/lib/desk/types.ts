@@ -347,6 +347,46 @@ export interface BacktestResult {
   trades: BacktestTrade[];
 }
 
+// ---- D.A.T backtest ------------------------------------------------------------
+export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle';
+
+export interface DatBacktestTrade extends BacktestTrade {
+  /** candlestick pattern that triggered the entry */
+  pattern: string;
+  /** zone factors at the pattern */
+  confluence: number;
+}
+
+export interface DatVariantResult {
+  stats: BacktestStats;
+  byDir: Record<Dir, BacktestStats>;
+  byPattern: Record<string, BacktestStats>;
+  bySession: Record<SessionKey, BacktestStats>;
+  /** last 30% of the history only, to see if the edge holds on recent data */
+  recent: { from: number; stats: BacktestStats };
+  trades: DatBacktestTrade[];
+}
+
+export interface DatBacktestResult {
+  symbol: string;
+  tf: TF;
+  digits: number;
+  candles: number;
+  from: number;
+  to: number;
+  config: BacktestConfig;
+  /** every D.A.T check passed */
+  dat: DatVariantResult;
+  /** baseline: any confirmation candle at a zone with the trend, no other filter */
+  trigger: DatVariantResult;
+  /** SMC setup, limit order at the zone (the normal rule) */
+  smcLimit: DatVariantResult;
+  /** SMC setup entered only after a D.A.T confirmation candle at the zone, SMC stop */
+  smcZone: DatVariantResult;
+  /** same, stop beyond the confirmation candle */
+  smcCandle: DatVariantResult;
+}
+
 // ---- Journal -----------------------------------------------------------------
 export type TradeStatus = 'pending' | 'open' | 'won' | 'lost' | 'cancelled' | 'closed';
 export type Emotion = 'calm' | 'confident' | 'fomo' | 'revenge' | 'fear' | 'bored';

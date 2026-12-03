@@ -35,6 +35,8 @@ interface Props {
   onSelect(id: string | null): void;
   onTimeframe(tf: TF): void;
   onSave(): void;
+  /** shown right under the setup, e.g. the D.A.T checklist */
+  extra?: React.ReactNode;
 }
 
 export const TREND_COLOR: Record<Trend, string> = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" };
@@ -164,7 +166,7 @@ function SetupBlock({
   );
 }
 
-export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave }: Props) {
+export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra }: Props) {
   const t = useT();
   if (!analysis || price === null) return <div className="px-5 py-6 text-mute">{t("state.reading")}</div>;
 
@@ -181,6 +183,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
   return (
     <div>
       <SetupBlock analysis={analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} onSave={onSave} />
+      {extra}
 
       {!replay && openPositions.length > 0 && (
         <Section title={t("acct.positions")}>

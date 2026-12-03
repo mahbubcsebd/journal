@@ -17,9 +17,10 @@ import {
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { hitTestDrawing, isTwoPointTool, newDrawingId, type ChartDrawing, type DrawingAnchor, type DrawingTool } from "@/lib/desk/drawings";
 import { COLORS, fmtClock, rgba } from "@/lib/desk/format";
+import type { PatternContext } from "@/lib/desk/dat";
 import type { Layers } from "@/lib/desk/settings";
 import type { Analysis, Candle, OpenPosition, PriceAlert, ReactionBrief } from "@/lib/desk/types";
-import { buildChartMarkers, syncAlertLines, syncPositionLines, syncSetupLines } from "./chartLines";
+import { buildChartMarkers, syncAlertLines, syncPositionLines, syncSetupLines, type SetupLines } from "./chartLines";
 import { DrawingOverlay } from "./DrawingOverlay";
 import { SmcOverlay } from "./overlay";
 
@@ -41,6 +42,10 @@ interface Props {
   localTime: boolean;
   positions?: OpenPosition[];
   alerts?: PriceAlert[];
+  /** candlestick patterns with their zone context */
+  patterns?: readonly PatternContext[];
+  /** overrides the setup's entry/stop/target lines; undefined = the setup's own */
+  setupLines?: SetupLines | null;
   drawings?: readonly ChartDrawing[];
   drawingTool?: DrawingTool;
   selectedDrawingId?: string | null;
@@ -63,6 +68,8 @@ export default function Chart({
   localTime,
   positions,
   alerts,
+  patterns,
+  setupLines,
   drawings = [],
   drawingTool = "select",
   selectedDrawingId = null,
@@ -336,9 +343,11 @@ export default function Chart({
     if (!s || !overlay.current || !markers.current) return;
     overlay.current.set({ analysis, reaction: reaction ?? null, layers, minScore, firstTime: firstTime.current, selectedId });
     chart.current?.priceScale("right").applyOptions({ autoScale: true });
-    markers.current.setMarkers(buildChartMarkers(analysis, layers, firstTime.current, lastTime.current));
-    priceLines.current = syncSetupLines(s, priceLines.current, analysis);
-  }, [analysis, reaction, layers, minScore, selectedId]);
+    markers.current.setMarkers(buildChartMarkers(analysis, layers, firstTime.current, lastTime.current, patterns));
+    const setup = analysis?.setup;
+    const lines = setupLines !== undefined ? setupLines : setup ? { entry: setup.entry, stop: setup.stop, target: setup.target } : null;
+    priceLines.current = syncSetupLines(s, priceLines.current, lines);
+  }, [analysis, reaction, layers, minScore, selectedId, patterns, setupLines]);
 
   useEffect(() => {
     const s = series.current;

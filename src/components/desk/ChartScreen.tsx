@@ -1,23 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { detectPatterns } from "@/lib/desk/candlePatterns";
 import { captureChartBlob, captureChartDataUrl } from "@/lib/desk/chartImage";
+import { confirmEntry, withPrice } from "@/lib/desk/confirmEntry";
+import { evaluateDat, withContext } from "@/lib/desk/dat";
 import type { DrawingTool } from "@/lib/desk/drawings";
 import { api, downloadFile, fmtTime } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
-import { TIMEFRAMES, type Analysis, type Candle, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF } from "@/lib/desk/types";
+import { TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF } from "@/lib/desk/types";
 import { useSymbolDrawings } from "@/lib/desk/useDrawings";
 import type { FeedHandlers, FeedState } from "@/lib/desk/useFeed";
+import { useNowSec } from "@/lib/desk/useNews";
 import Brief from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
+import ConfirmEntryPanel from "./ConfirmEntryPanel";
+import DatPanel from "./DatPanel";
 import DrawingToolbar from "./DrawingToolbar";
 import HtfPane, { higherTimeframes, htfFor } from "./HtfPane";
 import SaveTradeDialog from "./SaveTradeDialog";
 import { buttonClass, Segmented } from "./ui";
 
-const SIMPLE_KEYS: (keyof Layers)[] = ["blocks", "structure", "liquidity"];
-const PRO_KEYS: (keyof Layers)[] = ["blocks", "structure", "liquidity", "fvg", "range", "sessions", "levels", "ote", "breakers", "swings"];
+const SIMPLE_KEYS: (keyof Layers)[] = ["patterns", "blocks", "structure", "liquidity"];
+const PRO_KEYS: (keyof Layers)[] = ["patterns", "blocks", "structure", "liquidity", "fvg", "range", "sessions", "levels", "ote", "breakers", "swings"];
 const REPLAY_MIN = 120;
+/** Closed candles scanned for a confirmation entry; the zone touch must be recent anyway. */
+const CONFIRM_SCAN = 300;
 
 interface Props {
   active: boolean;
@@ -25,6 +33,7 @@ interface Props {
   positions: OpenPosition[];
   alerts?: PriceAlert[];
   riskGuard?: RiskGuardStatus | null;
+  newsEvents?: readonly EconomicEvent[];
   onHandlers(h: FeedHandlers | null): void;
   toast(text: string): void;
 }
@@ -36,12 +45,14 @@ interface Replay {
   playing: boolean;
 }
 
-export default function ChartScreen({ active, feed, positions, alerts, riskGuard, onHandlers, toast }: Props) {
+export default function ChartScreen({ active, feed, positions, alerts, riskGuard, newsEvents, onHandlers, toast }: Props) {
   const { s, set } = useSettings();
   const t = useT();
   const chart = useRef<ChartHandle>(null);
   const candles = useRef<Candle[]>([]);
   const replayOn = useRef(false);
+  // Closed candles only: the forming candle can still change shape.
+  const [closed, setClosed] = useState<Candle[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawingTool, setDrawingTool] = useState<DrawingTool>("select");
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
@@ -56,6 +67,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
     onHandlers({
       onSnapshot(list, digits) {
         candles.current = list.slice();
+        setClosed(list.slice(0, -1));
         replayOn.current = false;
         setReplay(null);
         setSelectedId(null);
@@ -65,7 +77,10 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
         const a = candles.current;
         const last = a[a.length - 1];
         if (last && k.time === last.time) a[a.length - 1] = k;
-        else if (!last || k.time > last.time) a.push(k);
+        else if (!last || k.time > last.time) {
+          a.push(k);
+          setClosed(a.slice(0, -1));
+        }
         if (!replayOn.current) chart.current?.update(k);
       },
     });
@@ -157,6 +172,35 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const analysis = replay ? replay.analysis : feed.analysis;
   const price = replay ? (replay.candles[replay.index]?.close ?? null) : feed.price;
   const keys = s.mode === "simple" ? SIMPLE_KEYS : PRO_KEYS;
+  const now = useNowSec();
+
+  const patternCandles = useMemo(() => (replay ? replay.candles.slice(0, replay.index + 1) : closed), [replay, closed]);
+  const rawPatterns = useMemo(() => detectPatterns(patternCandles), [patternCandles]);
+  const patterns = useMemo(() => (analysis ? withContext(rawPatterns, analysis) : []), [rawPatterns, analysis]);
+  const dat = useMemo(
+    () =>
+      analysis && price !== null
+        ? evaluateDat({ analysis, patterns, closedCount: patternCandles.length, price, events: replay ? [] : (newsEvents ?? []), now: replay ? 0 : now })
+        : null,
+    [analysis, patterns, patternCandles.length, price, replay, newsEvents, now],
+  );
+
+  // Confirmation entry for the SMC setup: status on candle close, plan on every price.
+  const setup = analysis?.setup ?? null;
+  const zoneSince = (setup && analysis?.orderBlocks.find((o) => o.id === setup.obId)?.createdTime) ?? 0;
+  const confirmBase = useMemo(
+    () => (setup && s.entryMode === "confirm" ? confirmEntry(setup, patternCandles.slice(-CONFIRM_SCAN), zoneSince) : null),
+    [setup, s.entryMode, patternCandles, zoneSince],
+  );
+  const confirm = useMemo(
+    () => (confirmBase && setup && price !== null ? withPrice(confirmBase, setup, price) : confirmBase),
+    [confirmBase, setup, price],
+  );
+  const setupLines = useMemo(() => {
+    if (!setup || !confirm) return undefined;
+    if (confirm.plan) return { entry: confirm.plan.entry, stop: confirm.plan.stop, target: confirm.plan.target };
+    return confirm.status === "touch" || confirm.status === "waiting" ? { entry: null, stop: setup.stop, target: setup.target } : null;
+  }, [setup, confirm]);
   // The higher timeframe is live, so it is hidden in replay where it would show the future.
   const canSplit = higherTimeframes(s.tf).length > 0;
   const showSplit = s.split && canSplit && !replay;
@@ -299,6 +343,8 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
               localTime={s.localTime}
               positions={replay ? [] : positions}
               alerts={replay ? [] : alerts}
+              patterns={patterns}
+              setupLines={setupLines}
               drawings={drawings}
               drawingTool={drawingTool}
               selectedDrawingId={selectedDrawingId}
@@ -342,6 +388,12 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           reaction={replay ? null : feed.reaction}
           onSelect={setSelectedId}
           onTimeframe={setTf}
+          extra={
+            <>
+              {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} />}
+              {dat && <DatPanel result={dat} digits={feed.digits} tf={s.tf} htf={analysis?.htf ?? null} localTime={s.localTime} />}
+            </>
+          }
           onSave={() => {
             const shot = chart.current?.screenshot();
             setSavingShot({ open: true, chartImage: shot ? captureChartDataUrl(shot) : null });
