@@ -4,6 +4,7 @@ import { fmt, fmtClock } from "@/lib/desk/format";
 import type { LondonBreakout } from "@/lib/desk/londonBreakout";
 import { useT } from "@/lib/desk/settings";
 import { TradePlan } from "./ConfirmEntryPanel";
+import { buttonClass } from "./ui";
 
 interface Props {
   symbol: string;
@@ -12,6 +13,8 @@ interface Props {
   localTime: boolean;
   /** high-impact news is close: do not act on the signal */
   blocked?: boolean;
+  /** opens the save dialog (paper trade in the journal); absent in replay */
+  onSave?: () => void;
 }
 
 type Shown = LondonBreakout["status"] | "enter";
@@ -28,7 +31,7 @@ const STATUS_CLASS: Record<Shown, string> = {
 };
 
 /** London breakout of the Asian range: a simple non-SMC plan, one trade a day. */
-export default function BreakoutPanel({ symbol, read, digits, localTime, blocked = false }: Props) {
+export default function BreakoutPanel({ symbol, read, digits, localTime, blocked = false, onSave }: Props) {
   const t = useT();
   const shown: Shown = read.fresh ? "enter" : read.status;
   const clock = (x: number) => fmtClock(x, localTime, { hour: "numeric", minute: "2-digit" });
@@ -73,7 +76,14 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
         (blocked ? (
           <p className="mt-3 rounded-md border border-coral/50 bg-coral/15 px-3 py-2 text-[13px] font-medium">{t("entry.newsBlocked")}</p>
         ) : (
-          <TradePlan symbol={symbol} plan={trade} digits={digits} />
+          <>
+            <TradePlan symbol={symbol} plan={trade} digits={digits} />
+            {onSave && (
+              <button type="button" onClick={onSave} className={`${buttonClass} mt-3`}>
+                {t("lb.save")}
+              </button>
+            )}
+          </>
         ))}
       <p className="mt-3 text-[12px] text-mute">{t("lb.hint")}</p>
     </section>

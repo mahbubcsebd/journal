@@ -40,6 +40,8 @@ const PRO_KEYS: (keyof Layers)[] = ["patterns", "blocks", "structure", "liquidit
 const REPLAY_MIN = 120;
 /** Closed candles scanned for a confirmation entry; the zone touch must be recent anyway. */
 const CONFIRM_SCAN = 300;
+/** Fixed English tag on saved breakout trades, so they can be found in any UI language. */
+const BREAKOUT_NOTE = "London breakout";
 
 interface Props {
   active: boolean;
@@ -257,6 +259,17 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const replayNow = replay ? (replay.candles[replay.index]?.time ?? 0) + TF_SECONDS[planTf] : 0;
   const breakout = useMemo(() => londonBreakout(planCandles, planTf, replay ? replayNow : now), [planCandles, planTf, replay, replayNow, now]);
   useBreakoutAlert({ symbol: s.symbol, read: breakout, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
+  const openBreakoutSave = () => {
+    const trade = breakout?.status === "open" ? breakout.trade : null;
+    if (!trade) return;
+    const shot = chart.current?.screenshot();
+    const round = (v: number) => Number(v.toFixed(feed.digits));
+    setSavingShot({
+      chartImage: shot ? captureChartDataUrl(shot) : null,
+      setup: { dir: trade.dir, grade: null, entry: round(trade.entry), stop: round(trade.stop), target: round(trade.target) },
+      note: BREAKOUT_NOTE,
+    });
+  };
 
   const openSave = () => {
     const live = (locked ? planFeed.analysis : feed.analysis)?.setup;
@@ -497,7 +510,14 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                 />
               )}
               {breakout && (
-                <BreakoutPanel symbol={s.symbol} read={breakout} digits={feed.digits} localTime={s.localTime} blocked={newsBlock !== null} />
+                <BreakoutPanel
+                  symbol={s.symbol}
+                  read={breakout}
+                  digits={feed.digits}
+                  localTime={s.localTime}
+                  blocked={newsBlock !== null}
+                  onSave={replay ? undefined : openBreakoutSave}
+                />
               )}
               {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
               {dat && <DatPanel result={dat} digits={feed.digits} tf={planTf} htf={planAnalysis?.htf ?? null} localTime={s.localTime} />}
@@ -514,6 +534,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           setup={savingShot.setup}
           chartImage={savingShot.chartImage}
           snapshot={savingShot.snapshot}
+          note={savingShot.note}
           onClose={() => setSavingShot(null)}
           onSaved={() => {
             setSavingShot(null);
