@@ -262,6 +262,8 @@ export interface BacktestConfig {
   partialTp: boolean;
   /** Move stop loss to entry after +1R is reached */
   breakEven: boolean;
+  /** Only enter during the London and New York killzones */
+  killzone?: boolean;
 }
 
 export interface BacktestTrade {
@@ -389,6 +391,8 @@ export interface DatBacktestResult {
   smcZone: DatVariantResult;
   /** same, stop beyond the confirmation candle */
   smcCandle: DatVariantResult;
+  /** London breakout of the Asia range, a non-SMC benchmark */
+  breakout: DatVariantResult;
 }
 
 // ---- Journal -----------------------------------------------------------------
@@ -637,6 +641,11 @@ export interface RiskGuardStatus {
   riskMoneyUsd: number;
   tradesLimitHit: boolean;
   lossLimitHit: boolean;
+  /** losses in a row, newest first */
+  lossStreak: number;
+  /** no new trades until this time (unix s) after a losing streak; null = free */
+  cooldownUntil: number | null;
+  cooldownHit: boolean;
   anyLimitHit: boolean;
 }
 

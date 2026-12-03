@@ -5,6 +5,7 @@ import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
 import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized, wsTokenUser } from './access.js';
+import { londonBreakout } from './breakout.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, getDb, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
@@ -142,8 +143,8 @@ app.get('/api/analysis', async (req, res) => {
 app.get('/api/backtest', async (req, res) => {
   const q = parseInput(schemas.backtestQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);
-  const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false } = q.data;
-  const config = { spread, commissionR, partialTp, breakEven };
+  const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false, killzone = false } = q.data;
+  const config = { spread, commissionR, partialTp, breakEven, killzone };
   try {
     const htf = HTF[tf];
     const [rawCandles, rawHtf, peerCandles] = await Promise.all([
@@ -156,7 +157,7 @@ app.get('/api/backtest', async (req, res) => {
     const lastLtf = candles[candles.length - 1]?.time ?? 0;
     const lastHtf = htfCandles?.[htfCandles.length - 1]?.time ?? 0;
     const lastPeer = peerCandles?.[peerCandles.length - 1]?.time ?? 0;
-    const key = `v5:${symbol}:${tf}:${lastLtf}:${lastHtf}:${lastPeer}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}`;
+    const key = `v5:${symbol}:${tf}:${lastLtf}:${lastHtf}:${lastPeer}:sp=${spread}:cm=${commissionR}:ptp=${partialTp}:be=${breakEven}:kz=${killzone}`;
     let result = getBacktestRun(key);
     if (!result) {
       result = await backtestWithWalkForward(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles, peerCandles });
@@ -176,8 +177,8 @@ const DAT_CACHE_MAX = 20;
 app.get('/api/backtest/dat', async (req, res) => {
   const q = parseInput(schemas.backtestQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);
-  const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false } = q.data;
-  const config = { spread, commissionR, partialTp, breakEven };
+  const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false, killzone = false } = q.data;
+  const config = { spread, commissionR, partialTp, breakEven, killzone };
   try {
     const htf = HTF[tf];
     const [rawCandles, rawHtf] = await Promise.all([
@@ -186,14 +187,14 @@ app.get('/api/backtest/dat', async (req, res) => {
     ]);
     const candles = rawCandles.slice(0, -1);
     const htfCandles = rawHtf?.slice(0, -1);
-    const key = `${symbol}:${tf}:${candles.at(-1)?.time ?? 0}:${htfCandles?.at(-1)?.time ?? 0}:${spread}:${commissionR}:${partialTp}:${breakEven}`;
+    const key = `${symbol}:${tf}:${candles.at(-1)?.time ?? 0}:${htfCandles?.at(-1)?.time ?? 0}:${spread}:${commissionR}:${partialTp}:${breakEven}:${killzone}`;
     let result = datRuns.get(key);
     if (!result) {
       const [dat, smc] = await Promise.all([
         datBacktest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles }),
         smcConfirmBacktest(candles, symbol, tf, { config, htfCandles }),
       ]);
-      result = { ...dat, ...smc };
+      result = { ...dat, ...smc, breakout: londonBreakout(candles, tf, { config }) };
       if (datRuns.size >= DAT_CACHE_MAX) datRuns.delete(datRuns.keys().next().value!);
       datRuns.set(key, result);
     }

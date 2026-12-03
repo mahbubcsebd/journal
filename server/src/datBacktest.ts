@@ -1,5 +1,5 @@
 import { analyze } from './analysis/engine.js';
-import { createHtfTrendTracker, DEFAULT_BACKTEST_CONFIG, sessionAt, stepOpenTrade, summarize, type OpenTradeState } from './backtest.js';
+import { createHtfTrendTracker, DEFAULT_BACKTEST_CONFIG, inKillzone, sessionAt, stepOpenTrade, summarize, type OpenTradeState } from './backtest.js';
 import { detectPatterns } from './dat/candlePatterns.js';
 import { evaluateDat, withContext, type DatPlan, type PatternContext } from './dat/dat.js';
 import type {
@@ -51,6 +51,7 @@ const newState = (): VariantState => ({ open: null, meta: null, next: null, used
 
 /** Open a market trade at this candle's open; null when the geometry no longer works. */
 export function openAtMarket(sig: Signal, k: Candle, config: BacktestConfig): OpenTradeState | null {
+  if (config.killzone && !inKillzone(k.time)) return null;
   const long = sig.dir === 'bull';
   const entry = long ? k.open + config.spread : k.open;
   const { stop, target } = sig.plan;
@@ -118,7 +119,7 @@ export async function datBacktest(
   tf: TF,
   digits: number,
   options: { config?: Partial<BacktestConfig>; htfCandles?: readonly Candle[] } = {},
-): Promise<Omit<DatBacktestResult, 'smcLimit' | 'smcZone' | 'smcCandle'>> {
+): Promise<Omit<DatBacktestResult, 'smcLimit' | 'smcZone' | 'smcCandle' | 'breakout'>> {
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
   const htf = options.htfCandles?.length ? HTF[tf] : null;
   const htfTrendAt = createHtfTrendTracker(options.htfCandles, htf, symbol);

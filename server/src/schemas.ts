@@ -68,6 +68,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     commissionR: optionalNonNegative(2),
     partialTp: optionalBool,
     breakEven: optionalBool,
+    killzone: optionalBool,
   });
 
   const scanQuery = z.strictObject({
@@ -219,6 +220,8 @@ export const riskGuardQuerySchema = z.strictObject({
   maxLossR: z.coerce.number().finite().min(0).max(50).default(2),
   balance: z.coerce.number().finite().min(0).max(100_000_000).default(0),
   riskPct: z.coerce.number().finite().min(0.05).max(25).default(1),
+  cooldownLosses: z.coerce.number().int().min(0).max(10).default(0),
+  cooldownMin: z.coerce.number().int().min(0).max(1440).default(0),
 });
 
 export const strengthQuerySchema = z.strictObject({

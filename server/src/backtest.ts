@@ -35,7 +35,14 @@ export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
   commissionR: 0,
   partialTp: false,
   breakEven: false,
+  killzone: false,
 };
+
+/** London or New York session, where ICT traders take their entries. */
+export function inKillzone(t: number): boolean {
+  const s = sessionAt(t);
+  return s === 'london' || s === 'newyork';
+}
 
 export interface BacktestOptions {
   config?: Partial<BacktestConfig>;
@@ -104,7 +111,7 @@ export function tryFillPending(
   const s = pending.setup;
   const long = s.dir === 'bull';
   const spread = config.spread;
-  const fillable = Math.abs(s.entry - s.stop) > spread;
+  const fillable = Math.abs(s.entry - s.stop) > spread && (!config.killzone || inKillzone(k.time));
   const touched = fillable && (long ? k.low + spread <= s.entry : k.high >= s.entry);
 
   if (touched) {

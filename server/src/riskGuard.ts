@@ -14,6 +14,26 @@ export interface RiskGuardInput {
   balance: number;
   riskPct: number;
   account?: AccountSnapshot | null;
+  /** losses in a row that start a cooldown; 0 = off */
+  cooldownLosses?: number;
+  cooldownMin?: number;
+  nowSec?: number;
+}
+
+const FINISHED = new Set<JournalTrade['status']>(['won', 'lost', 'closed']);
+
+/** Losses in a row among finished trades, newest first, and when the last one closed. */
+export function lossStreak(trades: readonly JournalTrade[]): { streak: number; lastClosedAt: number | null } {
+  const done = trades
+    .filter((t) => FINISHED.has(t.status) && t.closedAt !== undefined)
+    .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0));
+  let streak = 0;
+  for (const t of done) {
+    const result = t.resultR ?? t.pnlUsd ?? 0;
+    if (!(result < 0)) break;
+    streak += 1;
+  }
+  return { streak, lastClosedAt: done[0]?.closedAt ?? null };
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -36,7 +56,8 @@ function resolveTradeR(trade: JournalTrade, riskMoneyUsd: number): number {
  * Combines today's manual paper trades, synced MT5 closed trades, and negative open drawdown.
  */
 export function evaluateRiskGuard(input: RiskGuardInput): RiskGuardStatus {
-  const { trades, dayStartSec, maxTrades, maxLossR, balance, riskPct, account } = input;
+  const { trades, dayStartSec, maxTrades, maxLossR, balance, riskPct, account, cooldownLosses = 0, cooldownMin = 0 } = input;
+  const nowSec = input.nowSec ?? Math.floor(Date.now() / 1000);
   const acct = account?.account ?? null;
   const safeBalance =
     Number.isFinite(balance) && balance > 0
@@ -70,6 +91,10 @@ export function evaluateRiskGuard(input: RiskGuardInput): RiskGuardStatus {
 
   const tradesLimitHit = maxTrades > 0 && tradesToday >= maxTrades;
   const lossLimitHit = maxLossR > 0 && effectiveLostR >= maxLossR;
+  const { streak, lastClosedAt } = lossStreak(trades);
+  const cooldownEnd = lastClosedAt !== null && cooldownLosses > 0 && streak >= cooldownLosses ? lastClosedAt + cooldownMin * 60 : null;
+  const cooldownUntil = cooldownEnd !== null && cooldownEnd > nowSec ? cooldownEnd : null;
+  const cooldownHit = cooldownUntil !== null;
 
   return {
     dayStartSec,
@@ -85,7 +110,10 @@ export function evaluateRiskGuard(input: RiskGuardInput): RiskGuardStatus {
     riskMoneyUsd,
     tradesLimitHit,
     lossLimitHit,
-    anyLimitHit: tradesLimitHit || lossLimitHit,
+    lossStreak: streak,
+    cooldownUntil,
+    cooldownHit,
+    anyLimitHit: tradesLimitHit || lossLimitHit || cooldownHit,
   };
 }
 
@@ -97,7 +125,7 @@ export function riskGuardHandler(provider: Provider): RequestHandler {
       res.status(400).json({ error: formatZodError(parsed.error) });
       return;
     }
-    const { dayStartSec = utcDayStartSec(), maxTrades, maxLossR, balance, riskPct } = parsed.data;
+    const { dayStartSec = utcDayStartSec(), maxTrades, maxLossR, balance, riskPct, cooldownLosses, cooldownMin } = parsed.data;
     const user = userOf(res);
     try {
       const [trades, account] = await Promise.all([
@@ -114,6 +142,8 @@ export function riskGuardHandler(provider: Provider): RequestHandler {
           balance,
           riskPct,
           account,
+          cooldownLosses,
+          cooldownMin,
         }),
       );
     } catch (err) {

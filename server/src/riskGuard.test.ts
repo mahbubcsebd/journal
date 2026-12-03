@@ -122,3 +122,16 @@ test('evaluateRiskGuard converts MT5 pnlUsd to R and includes negative floating 
 test('utcDayStartSec aligns timestamps to UTC midnight', () => {
   assert.equal(utcDayStartSec(DAY_START + 12345), DAY_START);
 });
+
+test('cooldown starts after the set number of losses in a row and ends on time', () => {
+  const closed = (id: string, closedAt: number, resultR: number) =>
+    ({ id, status: resultR < 0 ? 'lost' : 'won', createdAt: closedAt - 600, closedAt, resultR }) as JournalTrade;
+  const trades = [closed('a', 1000, 1), closed('b', 2000, -1), closed('c', 3000, -1)];
+  const base = { trades, dayStartSec: 0, maxTrades: 0, maxLossR: 0, balance: 1000, riskPct: 1, cooldownLosses: 2, cooldownMin: 60 };
+  const during = evaluateRiskGuard({ ...base, nowSec: 3000 + 30 * 60 });
+  assert.equal(during.lossStreak, 2);
+  assert.equal(during.cooldownUntil, 3000 + 3600);
+  assert.equal(during.anyLimitHit, true);
+  assert.equal(evaluateRiskGuard({ ...base, nowSec: 3000 + 3601 }).cooldownHit, false);
+  assert.equal(evaluateRiskGuard({ ...base, cooldownLosses: 3, nowSec: 3100 }).cooldownHit, false);
+});
