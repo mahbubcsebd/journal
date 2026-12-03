@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { DICT, type Lang } from "./i18n";
+import type { TradeStyle } from "./tradeStyle";
 import type { TF } from "./types";
 
 export interface Layers {
@@ -78,6 +79,8 @@ export interface Settings {
   lockPlan: boolean;
   /** SMC zone setup in the brief, on the chart and in alerts; off leaves only the breakouts */
   showSmc: boolean;
+  /** intraday = M15 plan + breakouts, swing = H4 plan */
+  style: TradeStyle;
 }
 
 const DEFAULTS: Settings = {
@@ -103,6 +106,7 @@ const DEFAULTS: Settings = {
   briefOpen: true,
   lockPlan: true,
   showSmc: true,
+  style: "intraday",
 };
 
 const KEY = "smc-desk-settings-v1";

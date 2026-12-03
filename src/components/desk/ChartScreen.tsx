@@ -14,6 +14,7 @@ import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
 import { breakoutSlot, sessionBreakout, type BreakoutKind, type SessionBreakout } from "@/lib/desk/londonBreakout";
 import { upcomingEntries } from "@/lib/desk/upcomingEntries";
+import { isTradeStyle, STYLE_PLAN_TF, STYLE_PROVEN, TRADE_STYLES } from "@/lib/desk/tradeStyle";
 import { useBreakoutAlert } from "@/lib/desk/useBreakoutAlert";
 import { TF_SECONDS, TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
 import { useConfirmAlert } from "@/lib/desk/useConfirmAlert";
@@ -204,11 +205,12 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
 
   // Locked plan: entry, stop and target always come from the M15 trigger timeframe (D.A.T),
   // so switching the chart timeframe changes the view, not the trade.
-  const locked = s.lockPlan && !replay && s.tf !== PLAN_TF;
-  const planFeed = usePlanFeed(s.symbol, PLAN_TF, locked && active);
+  const styleTf = STYLE_PLAN_TF[s.style] ?? PLAN_TF;
+  const locked = s.lockPlan && !replay && s.tf !== styleTf;
+  const planFeed = usePlanFeed(s.symbol, styleTf, locked && active);
   const planAnalysis = locked ? planFeed.analysis : analysis;
   const planCandles = locked ? planFeed.closed : patternCandles;
-  const planTf = locked ? PLAN_TF : s.tf;
+  const planTf = locked ? styleTf : s.tf;
   const planRawPatterns = useMemo(() => (locked ? detectPatterns(planCandles) : rawPatterns), [locked, planCandles, rawPatterns]);
   const planPatterns = useMemo(
     () => (locked ? (planAnalysis ? withContext(planRawPatterns, planAnalysis) : []) : patterns),
@@ -276,8 +278,9 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
         slots: BREAKOUT_KINDS.map((k) => breakoutSlot(k, planTf, boNow)).filter((x) => x !== null),
         price,
         now: boNow,
+        smcUntested: !STYLE_PROVEN[s.style],
       }),
-    [setup, confirm, breakouts, planTf, boNow, price],
+    [setup, confirm, breakouts, planTf, boNow, price, s.style],
   );
   const openBreakoutSave = (read: SessionBreakout) => {
     const trade = read.status === "open" ? read.trade : null;
@@ -325,6 +328,17 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       <main className={full ? "fixed inset-0 z-40 flex flex-col bg-water" : "flex min-h-0 flex-col lg:overflow-hidden"}>
         <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 lg:px-5">
           <Combobox
+            aria-label={t("label.style")}
+            value={s.style}
+            onValueChange={(v) => {
+              if (isTradeStyle(v)) set({ style: v, tf: STYLE_PLAN_TF[v] });
+            }}
+            options={TRADE_STYLES.map((x) => ({ value: x, label: t(`style.${x}`), hint: t(`style.${x}.hint`) }))}
+            searchable={false}
+            className={`${deskTriggerClass} w-auto min-w-24 shadow-none`}
+            contentClassName="dark w-64 min-w-0"
+          />
+          <Combobox
             aria-label={t("label.timeframe")}
             value={s.tf}
             onValueChange={(v) => setTf(v as TF)}
@@ -371,9 +385,9 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
             className={`${deskTriggerClass} w-auto shadow-none`}
             contentClassName="dark w-52 min-w-0"
           />
-          {s.lockPlan && s.tf !== PLAN_TF && (
-            <span className="rounded-md border border-gold/40 px-2 py-1 text-[12px] font-semibold text-gold" title={t("action.lockPlan.hint")}>
-              {t("action.lockPlan")}
+          {s.lockPlan && s.tf !== styleTf && (
+            <span className="rounded-md border border-gold/40 px-2 py-1 text-[12px] font-semibold text-gold" title={t("action.lockPlan.hint", { tf: tfLabel(styleTf) })}>
+              {t("action.lockPlan", { tf: tfLabel(styleTf) })}
             </span>
           )}
           <div className="ml-auto">
@@ -384,7 +398,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                 [
                   ...(canSplit && !replay ? [{ key: "split", label: t("action.split"), checked: s.split, onSelect: () => set({ split: !s.split }) }] : []),
                   { key: "smc", label: t("action.smc"), hint: t("action.smc.hint"), checked: s.showSmc, onSelect: () => set({ showSmc: !s.showSmc }) },
-                  { key: "lock", label: t("action.lockPlan"), hint: t("action.lockPlan.hint"), checked: s.lockPlan, onSelect: () => set({ lockPlan: !s.lockPlan }) },
+                  { key: "lock", label: t("action.lockPlan", { tf: tfLabel(styleTf) }), hint: t("action.lockPlan.hint", { tf: tfLabel(styleTf) }), checked: s.lockPlan, onSelect: () => set({ lockPlan: !s.lockPlan }) },
                   { key: "brief", label: t("action.brief.show"), hint: t("action.brief.key"), checked: briefOpen, onSelect: toggleBrief },
                   { key: "full", label: t("action.full"), checked: full, onSelect: () => setFull((v) => !v) },
                 ],
@@ -520,7 +534,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           top={
             <>
               <UpcomingEntries entries={entries} digits={feed.digits} localTime={s.localTime} />
-              {!replay && s.showSmc && <AlignStrip align={align} planTf={locked ? PLAN_TF : null} onTimeframe={setTf} />}
+              {!replay && s.showSmc && s.style === "intraday" && <AlignStrip align={align} planTf={locked ? PLAN_TF : null} onTimeframe={setTf} />}
             </>
           }
           extra={

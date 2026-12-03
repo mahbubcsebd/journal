@@ -45,6 +45,11 @@ describe("upcomingEntries", () => {
     expect(enter[0]).toMatchObject({ when: "now", text: "up.bo.enter", dir: "bear", price: 97 });
   });
 
+  it("marks the SMC setup unproven for swing", () => {
+    expect(upcomingEntries({ setup, confirm: null, breakouts: [], price: 100, now: 1, smcUntested: true })[0].untested).toBe(true);
+    expect(upcomingEntries({ setup, confirm: null, breakouts: [], price: 100, now: 1 })[0].untested).toBe(false);
+  });
+
   it("shows a confirmed SMC entry at the confirmation price", () => {
     const confirm = { status: "confirmed", plan: { entry: 101, stop: 96, target: 120, rr: 3.8 } } as ConfirmEntry;
     expect(upcomingEntries({ setup, confirm, breakouts: [], price: 101, now: 1 })[0]).toMatchObject({ when: "now", text: "up.smc.ready", price: 101 });

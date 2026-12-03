@@ -47,6 +47,8 @@ interface Input {
   slots?: readonly BreakoutSlot[];
   price: number | null;
   now: number;
+  /** the SMC setup's style has no backtest yet (swing) */
+  smcUntested?: boolean;
 }
 
 const UNTESTED: ReadonlySet<EntrySource> = new Set(["ny"]);
@@ -79,10 +81,10 @@ function slotEntry(s: BreakoutSlot): PlannedEntry {
   return { source: s.kind, when: "next", dir: null, text: "up.bo.forming", from: s.tradeFrom, to: s.tradeTo, until: s.rangeTo, untested: UNTESTED.has(s.kind) };
 }
 
-export function upcomingEntries({ setup, confirm, breakouts, slots = [], price, now }: Input): PlannedEntry[] {
+export function upcomingEntries({ setup, confirm, breakouts, slots = [], price, now, smcUntested = false }: Input): PlannedEntry[] {
   const read = new Set(breakouts.map((b) => b.kind));
   const list: PlannedEntry[] = [
-    ...(setup ? [smcEntry(setup, confirm, price)] : []),
+    ...(setup ? [{ ...smcEntry(setup, confirm, price), untested: smcUntested }] : []),
     ...breakouts.map((b) => breakoutEntry(b, now)),
     ...slots.filter((s) => !read.has(s.kind) && now < s.tradeTo).map(slotEntry),
   ];

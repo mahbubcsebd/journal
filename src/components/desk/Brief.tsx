@@ -22,6 +22,7 @@ import ReactionZones from "./ReactionZones";
 import SetupExplain from "./SetupExplain";
 import { buttonClass } from "./ui";
 import { SETUP_SECTION_ID } from "./UpcomingEntries";
+import { STYLE_PROVEN } from "@/lib/desk/tradeStyle";
 
 interface Props {
   analysis: Analysis | null;
@@ -87,6 +88,7 @@ function SetupBlock({
   const { s: settings } = useSettings();
   const symbolInfo = useSymbolInfo(analysis.symbol);
   const s = analysis.setup;
+  const untested = !STYLE_PROVEN[settings.style];
   const base = lightOf(analysis, price);
   const { inside, gone } = base;
   const light: Light = newsBlock ? "avoid" : base.light;
@@ -104,6 +106,7 @@ function SetupBlock({
       <span className={`h-2.5 w-2.5 rounded-full ${LIGHT_COLOR[light]}`} aria-hidden />
       {t(`light.${light}`)}
       <span className="rounded border border-line px-1.5 py-px text-[11px] font-medium text-mute">SMC</span>
+      {untested && <span className="rounded border border-gold/40 px-1.5 py-px text-[11px] font-medium text-gold">{t("lb.untested")}</span>}
       <span className="font-normal text-mute">{s ? t("setup.label", { tf: tfLabel(analysis.tf), grade: s.grade }) : tfLabel(analysis.tf)}</span>
     </p>
   );
