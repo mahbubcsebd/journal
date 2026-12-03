@@ -16,7 +16,7 @@ import { matchesSymbol } from "@/lib/desk/useAccount";
 import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
 import PriceTiles from "./PriceTiles";
-import { DIR_SECTION, DirBadge, Tag } from "./Chips";
+import { BOX, DIR_SECTION, DirBadge, Tag } from "./Chips";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
 import PositionRiskBanner from "./PositionRiskBanner";
 import ReactionZones from "./ReactionZones";
@@ -117,7 +117,7 @@ function SetupBlock({
 
   if (!s) {
     return (
-      <div className="px-5 py-6">
+      <div className="px-4 sm:px-5 py-6">
         {lightRow}
         <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">{t("setup.none")}</h1>
         <p className="mt-2 max-w-[40ch] text-mute">{t(`note.${analysis.setupNote || "no_zone"}`, { dir: t(`word.${analysis.trend}`) })}</p>
@@ -130,7 +130,7 @@ function SetupBlock({
   if (newsBlock) {
     const when = newsBlock.minutes >= 0 ? t("news.block.in", { n: newsBlock.minutes }) : t("news.block.ago", { n: -newsBlock.minutes });
     return (
-      <div className="border-l-[3px] border-coral px-5 py-6">
+      <div className="bg-coral/[0.08] px-4 sm:px-5 py-6">
         {lightRow}
         <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">{t("news.block.title")}</h1>
         <p className="mt-2 max-w-[40ch] text-ink">{t("news.block.body", { title: newsBlock.title, when })}</p>
@@ -149,7 +149,7 @@ function SetupBlock({
   const lot = lotSize(analysis.symbol, s.entry, s.stop, riskMoney, symbolInfo);
 
   return (
-    <div className={`border-l-[3px] px-5 py-6 ${DIR_SECTION[s.dir]}`}>
+    <div className={`px-4 sm:px-5 py-6 ${DIR_SECTION[s.dir]}`}>
       {lightRow}
       <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">
         {t(long ? "setup.buy" : "setup.sell", { price: fmt(s.entry, digits) })}
@@ -209,7 +209,7 @@ function SetupBlock({
 
 export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra, top, plan, newsBlock, hideSetup = false }: Props) {
   const t = useT();
-  if (!analysis || price === null) return <div className="px-5 py-6 text-mute">{t("state.reading")}</div>;
+  if (!analysis || price === null) return <div className="px-4 sm:px-5 py-6 text-mute">{t("state.reading")}</div>;
 
   const openPositions = (positions ?? []).filter((p) => matchesSymbol(p.symbol, analysis.symbol));
   const selected = selectedId ? analysis.orderBlocks.find((o) => o.id === selectedId) : undefined;
@@ -280,7 +280,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
 
       {analysis.smt && (
         <Section title={t("sec.smt")}>
-          <p className={`border-l-2 pl-3 text-[14px] ${analysis.smt.dir === "bull" ? "border-jade" : "border-coral"}`}>
+          <p className={`${BOX} text-[14px] text-ink ${analysis.smt.dir === "bull" ? "border-jade/40 bg-jade/10" : "border-coral/40 bg-coral/10"}`}>
             {t(analysis.smt.dir === "bull" ? "smt.bull" : "smt.bear", {
               symbol: analysis.symbol,
               peer: analysis.smt.peer,
@@ -304,7 +304,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
             ))}
           </dl>
           {analysis.judas ? (
-            <p className={`mt-3 border-l-2 pl-3 text-[14px] ${analysis.judas.dir === "bull" ? "border-jade" : "border-coral"}`}>
+            <p className={`mt-3 ${BOX} text-[14px] text-ink ${analysis.judas.dir === "bull" ? "border-jade/40 bg-jade/10" : "border-coral/40 bg-coral/10"}`}>
               {t(`judas.${analysis.judas.side}`, { extreme: fmt(analysis.judas.extreme, digits) })}
             </p>
           ) : (
@@ -375,7 +375,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
         )}
       </Section>
 
-      <p className="border-t border-line px-5 py-5 text-[13px] text-mute">{t("disclaimer")}</p>
+      <p className="border-t border-line px-4 sm:px-5 py-5 text-[13px] text-mute">{t("disclaimer")}</p>
     </div>
   );
 }

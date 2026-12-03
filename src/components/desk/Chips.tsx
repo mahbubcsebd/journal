@@ -10,16 +10,27 @@ const DIR_CLASS: Record<Dir, string> = {
   bear: "border-coral/50 bg-coral/15 text-coral",
 };
 
-/** Light buy/sell tint for a whole section (border colour included). */
+/** Light buy/sell tint for a whole section (no side stripe: the badge carries the word). */
 export const DIR_SECTION: Record<Dir, string> = {
-  bull: "border-l-jade bg-jade/[0.07]",
-  bear: "border-l-coral bg-coral/[0.07]",
+  bull: "bg-jade/[0.06]",
+  bear: "bg-coral/[0.06]",
 };
 
 /** Same tint for a clickable row, a little stronger on hover. */
 export const DIR_ROW: Record<Dir, string> = {
-  bull: "bg-jade/[0.08] hover:bg-jade/[0.14]",
-  bear: "bg-coral/[0.08] hover:bg-coral/[0.14]",
+  bull: "border-jade/35 bg-jade/[0.08] hover:bg-jade/[0.14]",
+  bear: "border-coral/35 bg-coral/[0.08] hover:bg-coral/[0.14]",
+};
+
+export type Tone = "jade" | "gold" | "coral" | "mute";
+
+/** Status / note box: full rounded border + tint, text in the tone colour. */
+export const BOX = "rounded-lg border px-3 py-2.5";
+export const BOX_TONE: Record<Tone, string> = {
+  jade: "border-jade/40 bg-jade/10 text-jade",
+  gold: "border-gold/40 bg-gold/10 text-gold",
+  coral: "border-coral/40 bg-coral/10 text-coral",
+  mute: "border-line bg-deck/40 text-mute",
 };
 
 /** The one buy/sell marker on the desk: coloured pill with arrow + word, same everywhere. */

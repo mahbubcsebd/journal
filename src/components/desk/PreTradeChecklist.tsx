@@ -47,7 +47,7 @@ export default function PreTradeChecklist(props: Props) {
   const lots = lot.lots >= 0.01 ? lot.lots.toFixed(2) : "0.00";
 
   return (
-    <section className="border-t border-line px-5 py-5" aria-labelledby="pre-title">
+    <section className="border-t border-line px-4 sm:px-5 py-5" aria-labelledby="pre-title">
       <div className="flex items-center justify-between gap-3">
         <h2 id="pre-title" className="text-[13px] font-semibold text-mute">
           {t("pre.title")}

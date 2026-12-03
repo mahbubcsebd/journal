@@ -5,6 +5,7 @@ import { fmt, lotSize } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import type { Setup } from "@/lib/desk/types";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
+import { BOX, BOX_TONE, type Tone } from "./Chips";
 import PriceTiles from "./PriceTiles";
 import { Segmented } from "./ui";
 
@@ -18,13 +19,13 @@ interface Props {
   blocked?: boolean;
 }
 
-const STATUS_CLASS: Record<ConfirmStatus, string> = {
-  touch: "border-gold text-gold",
-  waiting: "border-gold text-gold",
-  confirmed: "border-jade text-jade",
-  missed: "border-coral text-coral",
-  stopped: "border-coral text-coral",
-  expired: "border-coral text-coral",
+const STATUS_TONE: Record<ConfirmStatus, Tone> = {
+  touch: "gold",
+  waiting: "gold",
+  confirmed: "jade",
+  missed: "coral",
+  stopped: "coral",
+  expired: "coral",
 };
 
 export interface PlanPrices {
@@ -68,7 +69,7 @@ export default function ConfirmEntryPanel({ symbol, setup, confirm, digits, bloc
   const { s, set } = useSettings();
 
   return (
-    <section className="border-t border-line px-5 py-5" aria-labelledby="entry-mode-title">
+    <section className="border-t border-line px-4 sm:px-5 py-5" aria-labelledby="entry-mode-title">
       <div className="flex items-center justify-between gap-3">
         <h2 id="entry-mode-title" className="text-[13px] font-semibold text-mute">
           {t("entry.title")}
@@ -88,7 +89,7 @@ export default function ConfirmEntryPanel({ symbol, setup, confirm, digits, bloc
         <p className="mt-3 text-[13px] text-mute">{t("entry.limit.hint", { price: fmt(setup.entry, digits) })}</p>
       ) : (
         <>
-          <p className={`mt-3 border-l-2 pl-3 text-[14px] ${STATUS_CLASS[confirm.status]}`}>
+          <p className={`mt-3 text-[14px] ${BOX} ${BOX_TONE[STATUS_TONE[confirm.status]]}`}>
             <span className="font-semibold">{t(`entry.status.${confirm.status}`)}</span>
             <span className="block text-ink">
               {t(`entry.body.${confirm.status}`, {

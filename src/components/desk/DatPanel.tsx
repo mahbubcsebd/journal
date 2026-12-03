@@ -56,7 +56,7 @@ export default function DatPanel(props: Props) {
   const lowRr = r.trigger && r.plan && r.plan.rr < MIN_RR;
 
   return (
-    <section className="border-t border-line px-5 py-5" aria-labelledby="dat-title">
+    <section className="border-t border-line px-4 sm:px-5 py-5" aria-labelledby="dat-title">
       <div className="flex items-center justify-between gap-3">
         <h2 id="dat-title" className="text-[13px] font-semibold text-mute">
           {t("dat.title")}
@@ -95,7 +95,7 @@ export default function DatPanel(props: Props) {
       )}
 
       {r.trigger && (
-        <p className="mt-3 border-l-2 border-line pl-3 text-[13px] text-mute">
+        <p className="mt-3 rounded-lg border border-line bg-deck/40 px-3 py-2.5 text-[13px] text-mute">
           <span className="font-semibold text-ink">{t(`pat.${r.trigger.kind}`)}: </span>
           {t(`pat.${r.trigger.kind}.desc`)}
         </p>

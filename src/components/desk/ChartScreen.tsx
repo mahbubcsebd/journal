@@ -12,8 +12,9 @@ import { usePlanFeed } from "@/lib/desk/usePlanFeed";
 import type { DrawingTool } from "@/lib/desk/drawings";
 import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
-import { breakoutSlot, sessionBreakout, type BreakoutKind, type SessionBreakout } from "@/lib/desk/londonBreakout";
+import { breakoutSlot, isBreakoutLive, orderBreakouts, sessionBreakout, type BreakoutKind, type SessionBreakout } from "@/lib/desk/londonBreakout";
 import { upcomingEntries } from "@/lib/desk/upcomingEntries";
+import { BOX, BOX_TONE } from "./Chips";
 import { isTradeStyle, STYLE_BREAKOUTS, STYLE_PLAN_TF, STYLE_PROVEN, TRADE_STYLES } from "@/lib/desk/tradeStyle";
 import { useBreakoutAlert } from "@/lib/desk/useBreakoutAlert";
 import { TF_SECONDS, TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
@@ -270,6 +271,12 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
     () => (withBreakouts ? [londonBo, nyBo].filter((b): b is SessionBreakout => b !== null) : []),
     [withBreakouts, londonBo, nyBo],
   );
+  // A breakout in its trade window moves to the top of the brief, right under the entries list.
+  const ordered = orderBreakouts(breakouts);
+  const liveBreakouts = ordered.filter(isBreakoutLive);
+  const otherBreakouts = ordered.filter((b) => !isBreakoutLive(b));
+  // Say why breakouts are missing instead of silently hiding them.
+  const breakoutsHidden: "style" | "tf" | null = !withBreakouts ? "style" : breakoutSlot("london", planTf, boNow) === null ? "tf" : null;
   const boMuted = Boolean(replay) || newsBlock !== null;
   useBreakoutAlert({ symbol: s.symbol, read: withBreakouts ? londonBo : null, digits: feed.digits, muted: boMuted, push: toast });
   useBreakoutAlert({ symbol: s.symbol, read: withBreakouts ? nyBo : null, digits: feed.digits, muted: boMuted, push: toast });
@@ -320,6 +327,18 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   // The higher timeframe is live, so it is hidden in replay where it would show the future.
   const canSplit = higherTimeframes(s.tf).length > 0;
   const showSplit = s.split && canSplit && !replay;
+
+  const renderBreakout = (b: SessionBreakout) => (
+    <BreakoutPanel
+      key={b.kind}
+      symbol={s.symbol}
+      read={b}
+      digits={feed.digits}
+      localTime={s.localTime}
+      blocked={newsBlock !== null}
+      onSave={replay ? undefined : () => openBreakoutSave(b)}
+    />
+  );
 
   return (
     <div
@@ -538,6 +557,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           top={
             <>
               <UpcomingEntries entries={entries} digits={feed.digits} localTime={s.localTime} />
+              {liveBreakouts.map(renderBreakout)}
               {!replay && s.showSmc && s.style === "intraday" && <AlignStrip align={align} planTf={locked ? PLAN_TF : null} onTimeframe={setTf} />}
             </>
           }
@@ -554,17 +574,21 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                   newsTitle={newsBlock?.title ?? null}
                 />
               )}
-              {breakouts.map((b) => (
-                <BreakoutPanel
-                  key={b.kind}
-                  symbol={s.symbol}
-                  read={b}
-                  digits={feed.digits}
-                  localTime={s.localTime}
-                  blocked={newsBlock !== null}
-                  onSave={replay ? undefined : () => openBreakoutSave(b)}
-                />
-              ))}
+              {otherBreakouts.map(renderBreakout)}
+              {breakoutsHidden && !replay && (
+                <section className="border-t border-line px-4 py-4 sm:px-5">
+                  <p className={`flex flex-wrap items-center justify-between gap-2 text-[13px] ${BOX} ${BOX_TONE.mute}`}>
+                    <span>{t(`lb.hidden.${breakoutsHidden}`)}</span>
+                    <button
+                      type="button"
+                      onClick={() => (breakoutsHidden === "style" ? set({ style: "intraday", tf: STYLE_PLAN_TF.intraday }) : setTf("M15"))}
+                      className="shrink-0 rounded-md border border-gold/40 px-2.5 py-1 font-semibold text-gold transition-colors hover:bg-gold/10"
+                    >
+                      {t(`lb.show.${breakoutsHidden}`)}
+                    </button>
+                  </p>
+                </section>
+              )}
               {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
               {dat && s.showSmc && <DatPanel result={dat} digits={feed.digits} tf={planTf} htf={planAnalysis?.htf ?? null} localTime={s.localTime} />}
             </>

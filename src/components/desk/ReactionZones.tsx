@@ -37,14 +37,14 @@ export function kindsLabel(kinds: readonly string[]): string {
 
 function ZoneRow({ zone, digits, t }: { zone: ReactionZone; digits: number; t: T }) {
   const support = zone.side === "support";
-  const tone = support ? "border-jade" : "border-coral";
+  const tone = support ? "border-jade/30" : "border-coral/30";
   const fill = support ? "bg-jade" : "bg-coral";
   const known = zone.probability !== null;
   const lo = zone.low === null ? 0 : pct(zone.low);
   const hi = zone.high === null ? 0 : pct(zone.high);
 
   return (
-    <li className={`rounded-md border-l-2 bg-deck px-3 py-2 ${tone} ${known ? "" : "opacity-70"}`}>
+    <li className={`rounded-lg border bg-deck px-3 py-2 ${tone} ${known ? "" : "opacity-70"}`}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate text-[13px] font-semibold">
           {LIQUIDITY_GROUPS.has(zone.group) && <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full bg-gold align-middle" />}

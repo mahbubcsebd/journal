@@ -9,12 +9,16 @@ import { DIR_ROW, DirBadge, Tag } from "./Chips";
 /** Section id of the SMC setup in the brief. */
 export const SETUP_SECTION_ID = "desk-setup";
 
-/** Left border + label say when; the background says buy/sell (DIR_ROW), or `bg` when there is no direction yet. */
+/** Label (+ pulsing dot) says when; border + background say buy/sell (DIR_ROW), or `bg` when there is no direction yet. */
 const WHEN: Record<EntryWhen, { row: string; bg: string; label: string }> = {
-  now: { row: "border-jade", bg: "bg-jade/[0.07] hover:bg-jade/[0.12]", label: "text-jade" },
-  next: { row: "border-gold", bg: "bg-deck/60 hover:bg-deck", label: "text-gold" },
-  done: { row: "border-line opacity-60 hover:opacity-90", bg: "bg-deck/30", label: "text-mute" },
+  enter: { row: "ring-1 ring-jade/40", bg: "border-jade/50 bg-jade/[0.12] hover:bg-jade/[0.18]", label: "text-jade" },
+  watch: { row: "", bg: "border-gold/35 bg-gold/[0.06] hover:bg-gold/[0.1]", label: "text-gold" },
+  next: { row: "", bg: "border-line bg-deck/60 hover:bg-deck", label: "text-mute" },
+  running: { row: "opacity-70 hover:opacity-95", bg: "border-line bg-deck/30", label: "text-mute" },
+  done: { row: "opacity-50 hover:opacity-90", bg: "border-line bg-deck/30", label: "text-mute" },
 };
+/** Only "enter" keeps the buy/sell tint: a missed or finished trade should not look like a signal. */
+const TINTED: ReadonlySet<EntryWhen> = new Set(["enter", "watch", "next"]);
 
 const NAME: Record<EntrySource, string> = { smc: "up.smc", london: "lb.title.london", ny: "lb.title.ny" };
 
@@ -35,10 +39,10 @@ export default function UpcomingEntries({ entries, digits, localTime }: Props) {
   const clock = (x: number) => fmtClock(x, localTime, { hour: "numeric", minute: "2-digit" });
 
   return (
-    <section className="border-b border-line px-5 py-4" aria-labelledby="up-title">
+    <section className="border-b border-line px-4 sm:px-5 py-4" aria-labelledby="up-title">
       <h2 id="up-title" className="flex items-baseline justify-between text-[13px] font-semibold text-mute">
         {t("up.title")}
-        <span className="text-[12px] font-normal tabular-nums">{entries.filter((e) => e.when !== "done").length}</span>
+        <span className="text-[12px] font-normal tabular-nums">{entries.filter((e) => e.when !== "done" && e.when !== "running").length}</span>
       </h2>
       {entries.length === 0 ? (
         <p className="mt-2 text-[13px] text-mute">{t("up.empty")}</p>
@@ -52,7 +56,7 @@ export default function UpcomingEntries({ entries, digits, localTime }: Props) {
                 <button
                   type="button"
                   onClick={() => scrollTo(e.source)}
-                  className={`group w-full rounded-lg border-l-2 px-3 py-2 text-left transition duration-150 active:scale-[0.99] ${w.row} ${e.dir ? DIR_ROW[e.dir] : w.bg}`}
+                  className={`group w-full rounded-lg border px-3 py-2.5 text-left transition duration-150 active:scale-[0.99] ${w.row} ${e.dir && TINTED.has(e.when) ? DIR_ROW[e.dir] : w.bg}`}
                 >
                   <span className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="flex min-w-0 items-center gap-1.5 font-semibold text-ink">
@@ -60,7 +64,8 @@ export default function UpcomingEntries({ entries, digits, localTime }: Props) {
                       {e.untested && <Tag tone="gold">{t("lb.untested")}</Tag>}
                     </span>
                     <span className={`flex shrink-0 items-center gap-1.5 font-medium tabular-nums ${w.label}`}>
-                      {e.when === "now" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-jade" />}
+                      {e.when === "enter" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-jade" />}
+                      {e.when === "watch" && <span aria-hidden className="size-1.5 rounded-full bg-gold" />}
                       {t(`up.when.${e.when}`)}
                       {e.from !== undefined && e.to !== undefined && e.when !== "done" && (
                         <span className="font-normal text-mute">· {t("up.window", { from: clock(e.from), to: clock(e.to) })}</span>

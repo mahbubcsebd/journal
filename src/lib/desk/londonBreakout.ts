@@ -59,6 +59,23 @@ export interface SessionBreakout {
   fresh: boolean;
 }
 
+type LiveRead = Pick<SessionBreakout, "status" | "fresh">;
+
+/** Something to act on: a fresh signal (enter now) or the window is open and waiting for the break. A missed running trade is not. */
+export function isBreakoutLive(read: LiveRead): boolean {
+  return (read.status === "open" && read.fresh) || read.status === "waiting";
+}
+
+const liveRank = (read: LiveRead) => (read.status === "open" && read.fresh ? 0 : read.status === "waiting" ? 1 : 2);
+
+/** Actionable breakouts first (enter now before waiting), the rest keep their order. */
+export function orderBreakouts<T extends LiveRead>(reads: readonly T[]): T[] {
+  return reads
+    .map((read, i) => ({ read, i, rank: liveRank(read) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map((x) => x.read);
+}
+
 const formats = new Map<Zone, Intl.DateTimeFormat>();
 
 /** Hours `zone` is ahead of UTC at `t` (London 0/+1, New York −5/−4). */

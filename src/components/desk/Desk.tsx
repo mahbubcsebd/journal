@@ -166,7 +166,7 @@ function Shell({ initialTab }: { initialTab: Tab }) {
 
         <nav
           aria-label={t("label.sections")}
-          className="brief-scroll order-last -mx-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto lg:order-none lg:mx-0 lg:w-auto"
+          className="brief-scroll order-1 -mx-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto rounded-lg bg-deck/40 p-1 lg:order-none lg:mx-0 lg:w-auto lg:bg-transparent lg:p-0"
         >
           {TABS.map((x) => (
             <button
@@ -181,7 +181,7 @@ function Shell({ initialTab }: { initialTab: Tab }) {
           ))}
         </nav>
 
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="order-2 ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 lg:order-none">
           <label className="relative">
             <span className="sr-only">{t("label.market")}</span>
             <select

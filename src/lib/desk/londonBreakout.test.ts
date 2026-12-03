@@ -1,6 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { londonBreakout, londonOffsetHours, nyBreakout, zoneOffsetHours } from "./londonBreakout";
+import { isBreakoutLive, londonBreakout, londonOffsetHours, nyBreakout, orderBreakouts, zoneOffsetHours } from "./londonBreakout";
 import type { Candle } from "./types";
+
+describe("orderBreakouts", () => {
+  it("moves a fresh New York signal above a finished London one", () => {
+    const reads = [
+      { kind: "london", status: "closed", fresh: false },
+      { kind: "ny", status: "open", fresh: true },
+    ] as const;
+    expect(orderBreakouts(reads).map((r) => r.kind)).toEqual(["ny", "london"]);
+  });
+
+  it("a missed running trade is not live and keeps its place", () => {
+    const reads = [
+      { kind: "london", status: "open", fresh: false },
+      { kind: "ny", status: "forming", fresh: false },
+    ] as const;
+    expect(reads.some(isBreakoutLive)).toBe(false);
+    expect(orderBreakouts(reads).map((r) => r.kind)).toEqual(["london", "ny"]);
+  });
+
+  it("keeps the order when nothing is live", () => {
+    const reads = [
+      { kind: "london", status: "forming", fresh: false },
+      { kind: "ny", status: "forming", fresh: false },
+    ] as const;
+    expect(orderBreakouts(reads).map((r) => r.kind)).toEqual(["london", "ny"]);
+    expect(reads.some(isBreakoutLive)).toBe(false);
+  });
+});
 
 /** 2 Jan 2025 (winter: London = UTC). */
 const DAY = Date.UTC(2025, 0, 2) / 1000;

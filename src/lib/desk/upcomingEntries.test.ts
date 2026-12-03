@@ -39,10 +39,19 @@ describe("upcomingEntries", () => {
 
   it("a breakout window that is open is live; a fresh signal says enter", () => {
     const waiting = upcomingEntries({ setup: null, confirm: null, breakouts: [bo({})], price: 100, now: 750 });
-    expect(waiting[0]).toMatchObject({ when: "now", text: "up.bo.waiting" });
+    expect(waiting[0]).toMatchObject({ when: "watch", text: "up.bo.waiting" });
     const trade = { dir: "bear" as const, entry: 97, stop: 100, target: 91, rr: 2, signalTime: 800 };
     const enter = upcomingEntries({ setup: null, confirm: null, breakouts: [bo({ status: "open", trade, fresh: true })], price: 97, now: 950 });
-    expect(enter[0]).toMatchObject({ when: "now", text: "up.bo.enter", dir: "bear", price: 97 });
+    expect(enter[0]).toMatchObject({ when: "enter", text: "up.bo.enter", dir: "bear", price: 97 });
+  });
+
+  it("a trade that started earlier is 'running' and sinks below what is still to come", () => {
+    const trade = { dir: "bull" as const, entry: 103, stop: 100, target: 109, rr: 2, signalTime: 700 };
+    const list = upcomingEntries({ setup, confirm: null, breakouts: [bo({ status: "open", trade, fresh: false })], price: 104, now: 950 });
+    expect(list.map((e) => [e.source, e.when])).toEqual([
+      ["smc", "next"],
+      ["london", "running"],
+    ]);
   });
 
   it("marks the SMC setup unproven for swing", () => {
@@ -52,7 +61,7 @@ describe("upcomingEntries", () => {
 
   it("shows a confirmed SMC entry at the confirmation price", () => {
     const confirm = { status: "confirmed", plan: { entry: 101, stop: 96, target: 120, rr: 3.8 } } as ConfirmEntry;
-    expect(upcomingEntries({ setup, confirm, breakouts: [], price: 101, now: 1 })[0]).toMatchObject({ when: "now", text: "up.smc.ready", price: 101 });
+    expect(upcomingEntries({ setup, confirm, breakouts: [], price: 101, now: 1 })[0]).toMatchObject({ when: "enter", text: "up.smc.ready", price: 101 });
   });
 
   it("lists a breakout window before its range has candles, and drops it once the window is over", () => {

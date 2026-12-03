@@ -1,9 +1,9 @@
 "use client";
 
 import { fmt, fmtClock } from "@/lib/desk/format";
-import type { SessionBreakout } from "@/lib/desk/londonBreakout";
+import { isBreakoutLive, type SessionBreakout } from "@/lib/desk/londonBreakout";
 import { useT } from "@/lib/desk/settings";
-import { DIR_SECTION, DirBadge, Tag } from "./Chips";
+import { BOX, BOX_TONE, DIR_SECTION, DirBadge, Tag, type Tone } from "./Chips";
 import { TradePlan } from "./ConfirmEntryPanel";
 import { CopyTile } from "./PriceTiles";
 import { buttonClass } from "./ui";
@@ -21,15 +21,15 @@ interface Props {
 
 type Shown = SessionBreakout["status"] | "enter";
 
-const STATUS_CLASS: Record<Shown, string> = {
-  forming: "border-gold text-gold",
-  waiting: "border-gold text-gold",
-  enter: "border-jade text-jade",
-  open: "border-gold text-gold",
-  target: "border-jade text-jade",
-  stop: "border-coral text-coral",
-  closed: "border-line text-mute",
-  noBreak: "border-line text-mute",
+const STATUS_TONE: Record<Shown, Tone> = {
+  forming: "gold",
+  waiting: "gold",
+  enter: "jade",
+  open: "gold",
+  target: "jade",
+  stop: "coral",
+  closed: "mute",
+  noBreak: "mute",
 };
 
 /** Section id per breakout, for links from the entry list. */
@@ -43,11 +43,13 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
   const trade = read.trade;
   const k = read.kind;
   const id = breakoutSectionId(k);
+  const live = isBreakoutLive(read);
 
   return (
-    <section id={id} className={`scroll-mt-4 border-t border-line px-5 py-5 ${trade ? `border-l-[3px] ${DIR_SECTION[trade.dir]}` : ""}`} aria-labelledby={`${id}-title`}>
+    <section id={id} className={`scroll-mt-4 border-t border-line px-4 sm:px-5 py-5 ${trade ? DIR_SECTION[trade.dir] : ""}`} aria-labelledby={`${id}-title`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 id={`${id}-title`} className="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-mute">
+        <h2 id={`${id}-title`} className="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-ink">
+          {live && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-jade" />}
           {t(`lb.title.${k}`)}
           {k === "ny" && <Tag tone="gold">{t("lb.untested")}</Tag>}
         </h2>
@@ -69,7 +71,7 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
         />
       </div>
 
-      <p className={`mt-3 border-l-2 pl-3 text-[14px] ${STATUS_CLASS[shown]}`}>
+      <p className={`mt-3 text-[14px] ${BOX} ${BOX_TONE[STATUS_TONE[shown]]}`}>
         <span className="flex flex-wrap items-center gap-2 font-semibold">
           {trade && <DirBadge dir={trade.dir} />}
           {t(`lb.status.${shown}`, { dir: trade ? t(trade.dir === "bull" ? "lb.buy" : "lb.sell") : "" })}

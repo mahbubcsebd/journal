@@ -6,7 +6,7 @@ import type { OpenPosition, OrderBlock } from "@/lib/desk/types";
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-t border-line px-5 py-5">
+    <section className="border-t border-line px-4 sm:px-5 py-5">
       <h2 className="mb-3 text-[13px] font-semibold text-mute">{title}</h2>
       {children}
     </section>
@@ -50,7 +50,7 @@ export function ZoneDetail({ ob, digits, onClose }: { ob: OrderBlock; digits: nu
     ["fresh", f.fresh],
   ];
   return (
-    <section className="border-t border-line bg-deck px-5 py-5">
+    <section className="border-t border-line bg-deck px-4 sm:px-5 py-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <h2 className="font-semibold">
           {t(ob.dir === "bull" ? "zone.title.bull" : "zone.title.bear")}

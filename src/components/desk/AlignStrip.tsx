@@ -11,7 +11,6 @@ const PILL: Record<AlignState, string> = {
   mixed: "border-gold/50 bg-gold/15 text-gold",
   against: "border-coral/50 bg-coral/15 text-coral",
 };
-const EDGE: Record<AlignState, string> = { aligned: "border-jade", mixed: "border-gold", against: "border-coral" };
 
 interface Props {
   align: MtfAlign;
@@ -24,7 +23,7 @@ interface Props {
 export default function AlignStrip({ align, planTf, onTimeframe }: Props) {
   const t = useT();
   return (
-    <section aria-label={t("align.title")} className={`border-b border-l-2 border-b-line px-5 py-3 ${EDGE[align.state]}`}>
+    <section aria-label={t("align.title")} className="border-b border-line px-4 sm:px-5 py-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold uppercase tracking-wider text-mute">{t("align.title")}</span>
         <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${PILL[align.state]}`}>{t(`align.${align.state}`)}</span>
