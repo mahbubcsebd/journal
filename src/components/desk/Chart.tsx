@@ -20,7 +20,8 @@ import { COLORS, fmtClock, rgba } from "@/lib/desk/format";
 import type { PatternContext } from "@/lib/desk/dat";
 import type { Layers } from "@/lib/desk/settings";
 import type { Analysis, Candle, OpenPosition, PriceAlert, ReactionBrief } from "@/lib/desk/types";
-import { buildChartMarkers, syncAlertLines, syncPositionLines, syncSetupLines, type SetupLines } from "./chartLines";
+import type { LondonBreakout } from "@/lib/desk/londonBreakout";
+import { buildChartMarkers, syncAlertLines, syncBreakoutLines, syncPositionLines, syncSetupLines, type SetupLines } from "./chartLines";
 import { DrawingOverlay } from "./DrawingOverlay";
 import { SmcOverlay } from "./overlay";
 
@@ -46,6 +47,8 @@ interface Props {
   patterns?: readonly PatternContext[];
   /** overrides the setup's entry/stop/target lines; undefined = the setup's own */
   setupLines?: SetupLines | null;
+  /** London breakout trigger levels or trade lines */
+  breakout?: LondonBreakout | null;
   drawings?: readonly ChartDrawing[];
   drawingTool?: DrawingTool;
   selectedDrawingId?: string | null;
@@ -70,6 +73,7 @@ export default function Chart({
   alerts,
   patterns,
   setupLines,
+  breakout,
   drawings = [],
   drawingTool = "select",
   selectedDrawingId = null,
@@ -87,6 +91,7 @@ export default function Chart({
   const priceLines = useRef<IPriceLine[]>([]);
   const positionLines = useRef<IPriceLine[]>([]);
   const alertLines = useRef<IPriceLine[]>([]);
+  const breakoutPriceLines = useRef<IPriceLine[]>([]);
   const firstTime = useRef(0);
   const lastTime = useRef(0);
   const lastIndex = useRef(0);
@@ -360,6 +365,12 @@ export default function Chart({
     if (!s) return;
     alertLines.current = syncAlertLines(s, alertLines.current, alerts ?? [], symbol);
   }, [alerts, symbol]);
+
+  useEffect(() => {
+    const s = series.current;
+    if (!s) return;
+    breakoutPriceLines.current = syncBreakoutLines(s, breakoutPriceLines.current, breakout ?? null);
+  }, [breakout]);
 
   useEffect(() => {
     const d = drawingOverlay.current;

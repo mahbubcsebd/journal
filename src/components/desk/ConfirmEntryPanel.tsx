@@ -5,6 +5,7 @@ import { fmt, lotSize } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import type { Setup } from "@/lib/desk/types";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
+import CopyPrice from "./CopyPrice";
 import { Segmented } from "./ui";
 
 interface Props {
@@ -26,23 +27,35 @@ const STATUS_CLASS: Record<ConfirmStatus, string> = {
   expired: "border-coral text-coral",
 };
 
-function Plan({ symbol, confirm, digits }: { symbol: string; confirm: ConfirmEntry; digits: number }) {
+export interface PlanPrices {
+  entry: number;
+  stop: number;
+  target: number;
+  rr: number;
+}
+
+/** Entry / stop / target (click to copy for MT5) and the lot size for the risk setting. */
+export function TradePlan({ symbol, plan, digits }: { symbol: string; plan: PlanPrices; digits: number }) {
   const t = useT();
   const { s: settings } = useSettings();
   const info = useSymbolInfo(symbol);
-  const plan = confirm.plan;
-  if (!plan) return null;
   const riskMoney = (settings.balance * settings.riskPct) / 100;
   const lot = lotSize(symbol, plan.entry, plan.stop, riskMoney, info);
   return (
     <>
       <dl className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-md bg-deck px-3 py-3 tabular-nums">
         <dt className="text-[13px] text-mute">{t("dat.plan.entry")}</dt>
-        <dd className="font-medium">{fmt(plan.entry, digits)}</dd>
+        <dd className="font-medium">
+          <CopyPrice value={plan.entry} digits={digits} />
+        </dd>
         <dt className="text-[13px] text-mute">{t("dat.plan.stop")}</dt>
-        <dd className="font-medium text-coral">{fmt(plan.stop, digits)}</dd>
+        <dd className="font-medium text-coral">
+          <CopyPrice value={plan.stop} digits={digits} />
+        </dd>
         <dt className="text-[13px] text-mute">{t("dat.plan.target")}</dt>
-        <dd className="font-medium text-jade">{fmt(plan.target, digits)}</dd>
+        <dd className="font-medium text-jade">
+          <CopyPrice value={plan.target} digits={digits} />
+        </dd>
         <dt className="text-[13px] text-mute">{t("row.reward")}</dt>
         <dd className="font-medium">{plan.rr.toFixed(1)} R</dd>
       </dl>
@@ -97,7 +110,7 @@ export default function ConfirmEntryPanel({ symbol, setup, confirm, digits, bloc
           {blocked && confirm.status === "confirmed" ? (
             <p className="mt-3 rounded-md border border-coral/50 bg-coral/15 px-3 py-2 text-[13px] font-medium">{t("entry.newsBlocked")}</p>
           ) : (
-            <Plan symbol={symbol} confirm={confirm} digits={digits} />
+            confirm.plan && <TradePlan symbol={symbol} plan={confirm.plan} digits={digits} />
           )}
           <p className="mt-3 text-[12px] text-mute">{t("entry.confirm.hint")}</p>
         </>

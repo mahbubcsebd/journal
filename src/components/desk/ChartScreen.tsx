@@ -12,7 +12,9 @@ import { usePlanFeed } from "@/lib/desk/usePlanFeed";
 import type { DrawingTool } from "@/lib/desk/drawings";
 import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
-import { TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
+import { londonBreakout } from "@/lib/desk/londonBreakout";
+import { useBreakoutAlert } from "@/lib/desk/useBreakoutAlert";
+import { TF_SECONDS, TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
 import { useConfirmAlert } from "@/lib/desk/useConfirmAlert";
 import { usePositionRisks } from "@/lib/desk/usePositionRisks";
 import { useSpread } from "@/lib/desk/useSpread";
@@ -22,6 +24,7 @@ import { useNowSec } from "@/lib/desk/useNews";
 import AlignStrip from "./AlignStrip";
 import Brief, { type NewsBlock } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
+import BreakoutPanel from "./BreakoutPanel";
 import ConfirmEntryPanel from "./ConfirmEntryPanel";
 import PreTradeChecklist from "./PreTradeChecklist";
 import DatPanel from "./DatPanel";
@@ -250,6 +253,11 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       : [];
   useConfirmAlert({ symbol: s.symbol, tf: planTf, setup, confirm, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
 
+  // London breakout runs on the plan candles; in replay "now" is the end of the replayed candle.
+  const replayNow = replay ? (replay.candles[replay.index]?.time ?? 0) + TF_SECONDS[planTf] : 0;
+  const breakout = useMemo(() => londonBreakout(planCandles, planTf, replay ? replayNow : now), [planCandles, planTf, replay, replayNow, now]);
+  useBreakoutAlert({ symbol: s.symbol, read: breakout, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
+
   const openSave = () => {
     const live = (locked ? planFeed.analysis : feed.analysis)?.setup;
     if (!live) return;
@@ -425,6 +433,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
               alerts={replay ? [] : alerts}
               patterns={patterns}
               setupLines={setupLines}
+              breakout={breakout}
               drawings={drawings}
               drawingTool={drawingTool}
               selectedDrawingId={selectedDrawingId}
@@ -486,6 +495,9 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                   spreadShare={share}
                   newsTitle={newsBlock?.title ?? null}
                 />
+              )}
+              {breakout && (
+                <BreakoutPanel symbol={s.symbol} read={breakout} digits={feed.digits} localTime={s.localTime} blocked={newsBlock !== null} />
               )}
               {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
               {dat && <DatPanel result={dat} digits={feed.digits} tf={planTf} htf={planAnalysis?.htf ?? null} localTime={s.localTime} />}

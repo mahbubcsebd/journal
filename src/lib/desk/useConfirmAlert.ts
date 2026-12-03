@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { ConfirmEntry } from "./confirmEntry";
 import { fmt, tfLabel } from "./format";
 import { useSettings, useT } from "./settings";
@@ -18,9 +18,22 @@ interface Input {
   push(text: string): void;
 }
 
+/** Toast, browser notification and sound for one "enter now" text, as the alert settings allow. */
+export function useDeskNotify(push: (text: string) => void) {
+  const { s } = useSettings();
+  return useCallback(
+    (text: string) => {
+      if (s.alertToast) push(text);
+      if (s.alertNotify && "Notification" in window && Notification.permission === "granted") new Notification("SMC Desk", { body: text });
+      if (s.alertSound) beep();
+    },
+    [push, s.alertToast, s.alertNotify, s.alertSound],
+  );
+}
+
 /** Alerts once when the Confirm entry of the current setup turns into "enter now". */
 export function useConfirmAlert({ symbol, tf, setup, confirm, digits, muted, push }: Input) {
-  const { s } = useSettings();
+  const notify = useDeskNotify(push);
   const t = useT();
   const seen = useRef<{ key: string; ready: boolean } | null>(null);
   const announced = useRef(new Set<string>());
@@ -41,8 +54,6 @@ export function useConfirmAlert({ symbol, tf, setup, confirm, digits, muted, pus
       price: fmt(plan.entry, digits),
       stop: fmt(plan.stop, digits),
     });
-    if (s.alertToast) push(text);
-    if (s.alertNotify && "Notification" in window && Notification.permission === "granted") new Notification("SMC Desk", { body: text });
-    if (s.alertSound) beep();
-  }, [symbol, tf, setup, confirm, digits, muted, push, t, s.alertToast, s.alertNotify, s.alertSound]);
+    notify(text);
+  }, [symbol, tf, setup, confirm, digits, muted, notify, t]);
 }
