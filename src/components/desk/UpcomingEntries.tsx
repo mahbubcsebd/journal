@@ -1,18 +1,19 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { fmt, fmtClock } from "@/lib/desk/format";
 import { useT } from "@/lib/desk/settings";
 import type { EntrySource, EntryWhen, PlannedEntry } from "@/lib/desk/upcomingEntries";
 import { breakoutSectionId } from "./BreakoutPanel";
+import { DIR_ROW, DirBadge, Tag } from "./Chips";
 
 /** Section id of the SMC setup in the brief. */
 export const SETUP_SECTION_ID = "desk-setup";
 
-const WHEN: Record<EntryWhen, { row: string; label: string }> = {
-  now: { row: "border-jade bg-jade/[0.07] hover:bg-jade/[0.12]", label: "text-jade" },
-  next: { row: "border-gold bg-deck/60 hover:bg-deck", label: "text-gold" },
-  done: { row: "border-line bg-deck/30 opacity-60 hover:opacity-90", label: "text-mute" },
+/** Left border + label say when; the background says buy/sell (DIR_ROW), or `bg` when there is no direction yet. */
+const WHEN: Record<EntryWhen, { row: string; bg: string; label: string }> = {
+  now: { row: "border-jade", bg: "bg-jade/[0.07] hover:bg-jade/[0.12]", label: "text-jade" },
+  next: { row: "border-gold", bg: "bg-deck/60 hover:bg-deck", label: "text-gold" },
+  done: { row: "border-line opacity-60 hover:opacity-90", bg: "bg-deck/30", label: "text-mute" },
 };
 
 const NAME: Record<EntrySource, string> = { smc: "up.smc", london: "lb.title.london", ny: "lb.title.ny" };
@@ -46,18 +47,17 @@ export default function UpcomingEntries({ entries, digits, localTime }: Props) {
           {entries.map((e) => {
             const w = WHEN[e.when];
             const dir = e.dir ? t(e.dir === "bull" ? "lb.buy" : "lb.sell") : "";
-            const Arrow = e.dir === "bull" ? ArrowUpRight : ArrowDownRight;
             return (
               <li key={e.source}>
                 <button
                   type="button"
                   onClick={() => scrollTo(e.source)}
-                  className={`group w-full rounded-lg border-l-2 px-3 py-2 text-left transition duration-150 active:scale-[0.99] ${w.row}`}
+                  className={`group w-full rounded-lg border-l-2 px-3 py-2 text-left transition duration-150 active:scale-[0.99] ${w.row} ${e.dir ? DIR_ROW[e.dir] : w.bg}`}
                 >
                   <span className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="flex min-w-0 items-center gap-1.5 font-semibold text-ink">
                       <span className="truncate">{t(NAME[e.source])}</span>
-                      {e.untested && <span className="shrink-0 rounded border border-gold/40 px-1 text-[10px] font-medium text-gold">{t("lb.untested")}</span>}
+                      {e.untested && <Tag tone="gold">{t("lb.untested")}</Tag>}
                     </span>
                     <span className={`flex shrink-0 items-center gap-1.5 font-medium tabular-nums ${w.label}`}>
                       {e.when === "now" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-jade" />}
@@ -67,8 +67,8 @@ export default function UpcomingEntries({ entries, digits, localTime }: Props) {
                       )}
                     </span>
                   </span>
-                  <span className="mt-1 flex items-center gap-1.5 text-[14px] tabular-nums">
-                    {e.dir && <Arrow aria-hidden className={`size-4 shrink-0 ${e.dir === "bull" ? "text-jade" : "text-coral"}`} />}
+                  <span className="mt-1.5 flex items-center gap-2 text-[14px] tabular-nums">
+                    {e.dir && <DirBadge dir={e.dir} size="sm" />}
                     <span>
                       {t(e.text, {
                         dir,

@@ -16,6 +16,7 @@ import { matchesSymbol } from "@/lib/desk/useAccount";
 import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
 import PriceTiles from "./PriceTiles";
+import { DIR_SECTION, DirBadge, Tag } from "./Chips";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
 import PositionRiskBanner from "./PositionRiskBanner";
 import ReactionZones from "./ReactionZones";
@@ -102,13 +103,16 @@ function SetupBlock({
   );
 
   const lightRow = (
-    <p className="flex items-center gap-2 text-[13px] font-semibold">
-      <span className={`h-2.5 w-2.5 rounded-full ${LIGHT_COLOR[light]}`} aria-hidden />
-      {t(`light.${light}`)}
-      <span className="rounded border border-line px-1.5 py-px text-[11px] font-medium text-mute">SMC</span>
-      {untested && <span className="rounded border border-gold/40 px-1.5 py-px text-[11px] font-medium text-gold">{t("lb.untested")}</span>}
-      <span className="font-normal text-mute">{s ? t("setup.label", { tf: tfLabel(analysis.tf), grade: s.grade }) : tfLabel(analysis.tf)}</span>
-    </p>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px]">
+      {s && <DirBadge dir={s.dir} />}
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
+        <span className={`h-2.5 w-2.5 rounded-full ${LIGHT_COLOR[light]}`} aria-hidden />
+        {t(`light.${light}`)}
+      </span>
+      <Tag>SMC</Tag>
+      {untested && <Tag tone="gold">{t("lb.untested")}</Tag>}
+      <span className="whitespace-nowrap text-[12px] text-mute">{s ? t("setup.label", { tf: tfLabel(analysis.tf), grade: s.grade }) : tfLabel(analysis.tf)}</span>
+    </div>
   );
 
   if (!s) {
@@ -145,7 +149,7 @@ function SetupBlock({
   const lot = lotSize(analysis.symbol, s.entry, s.stop, riskMoney, symbolInfo);
 
   return (
-    <div className={`border-l-[3px] px-5 py-6 ${long ? "border-jade" : "border-coral"}`}>
+    <div className={`border-l-[3px] px-5 py-6 ${DIR_SECTION[s.dir]}`}>
       {lightRow}
       <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">
         {t(long ? "setup.buy" : "setup.sell", { price: fmt(s.entry, digits) })}

@@ -3,6 +3,7 @@
 import { fmt, fmtClock } from "@/lib/desk/format";
 import type { SessionBreakout } from "@/lib/desk/londonBreakout";
 import { useT } from "@/lib/desk/settings";
+import { DIR_SECTION, DirBadge, Tag } from "./Chips";
 import { TradePlan } from "./ConfirmEntryPanel";
 import { CopyTile } from "./PriceTiles";
 import { buttonClass } from "./ui";
@@ -44,11 +45,11 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
   const id = breakoutSectionId(k);
 
   return (
-    <section id={id} className="scroll-mt-4 border-t border-line px-5 py-5" aria-labelledby={`${id}-title`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`${id}-title`} className="flex items-center gap-2 text-[13px] font-semibold text-mute">
+    <section id={id} className={`scroll-mt-4 border-t border-line px-5 py-5 ${trade ? `border-l-[3px] ${DIR_SECTION[trade.dir]}` : ""}`} aria-labelledby={`${id}-title`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id={`${id}-title`} className="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-mute">
           {t(`lb.title.${k}`)}
-          {k === "ny" && <span className="rounded border border-gold/40 px-1.5 py-px text-[11px] font-medium text-gold">{t("lb.untested")}</span>}
+          {k === "ny" && <Tag tone="gold">{t("lb.untested")}</Tag>}
         </h2>
         <span className="text-[12px] tabular-nums text-mute">
           {t(`lb.window.${k}`, { from: clock(read.tradeFrom), to: clock(read.tradeTo) })}
@@ -69,7 +70,8 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
       </div>
 
       <p className={`mt-3 border-l-2 pl-3 text-[14px] ${STATUS_CLASS[shown]}`}>
-        <span className="font-semibold">
+        <span className="flex flex-wrap items-center gap-2 font-semibold">
+          {trade && <DirBadge dir={trade.dir} />}
           {t(`lb.status.${shown}`, { dir: trade ? t(trade.dir === "bull" ? "lb.buy" : "lb.sell") : "" })}
         </span>
         <span className="block text-ink">
