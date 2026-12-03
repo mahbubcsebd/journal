@@ -69,11 +69,14 @@ export interface PreTradeInput {
   newsNear: boolean;
   /** from `spreadShare`; the check is left out while unknown */
   spreadShare?: number | null;
+  /** H4 + H1 + M15 all agree with the setup (D.A.T); when given it replaces the chart/HTF trend test */
+  mtfAligned?: boolean;
 }
 
 export function preTradeChecks(i: PreTradeInput): PreTradeItem[] {
+  const trendOk = i.trend === i.setupDir && (i.htfTrend === null || i.htfTrend === i.setupDir);
   return [
-    { key: "trend", ok: i.trend === i.setupDir && (i.htfTrend === null || i.htfTrend === i.setupDir) },
+    { key: "trend", ok: i.mtfAligned ?? trendOk },
     { key: "confirm", ok: i.confirmed },
     { key: "lot", ok: !i.overRisk },
     { key: "news", ok: !i.newsNear },

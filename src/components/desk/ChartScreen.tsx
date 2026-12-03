@@ -7,6 +7,8 @@ import { confirmEntry, withPrice } from "@/lib/desk/confirmEntry";
 import { evaluateDat, withContext } from "@/lib/desk/dat";
 import { preTradeChecks, spreadShare } from "@/lib/desk/positionRisk";
 import { buildSnapshot } from "@/lib/desk/tradeSnapshot";
+import { mtfAlign, PLAN_TF } from "@/lib/desk/mtfAlign";
+import { usePlanFeed } from "@/lib/desk/usePlanFeed";
 import type { DrawingTool } from "@/lib/desk/drawings";
 import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
@@ -17,6 +19,7 @@ import { useSpread } from "@/lib/desk/useSpread";
 import { useSymbolDrawings } from "@/lib/desk/useDrawings";
 import type { FeedHandlers, FeedState } from "@/lib/desk/useFeed";
 import { useNowSec } from "@/lib/desk/useNews";
+import AlignStrip from "./AlignStrip";
 import Brief, { type NewsBlock } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
 import ConfirmEntryPanel from "./ConfirmEntryPanel";
@@ -188,20 +191,34 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const patternCandles = useMemo(() => (replay ? replay.candles.slice(0, replay.index + 1) : closed), [replay, closed]);
   const rawPatterns = useMemo(() => detectPatterns(patternCandles), [patternCandles]);
   const patterns = useMemo(() => (analysis ? withContext(rawPatterns, analysis) : []), [rawPatterns, analysis]);
+
+  // Locked plan: entry, stop and target always come from the M15 trigger timeframe (D.A.T),
+  // so switching the chart timeframe changes the view, not the trade.
+  const locked = s.lockPlan && !replay && s.tf !== PLAN_TF;
+  const planFeed = usePlanFeed(s.symbol, PLAN_TF, locked && active);
+  const planAnalysis = locked ? planFeed.analysis : analysis;
+  const planCandles = locked ? planFeed.closed : patternCandles;
+  const planTf = locked ? PLAN_TF : s.tf;
+  const planRawPatterns = useMemo(() => (locked ? detectPatterns(planCandles) : rawPatterns), [locked, planCandles, rawPatterns]);
+  const planPatterns = useMemo(
+    () => (locked ? (planAnalysis ? withContext(planRawPatterns, planAnalysis) : []) : patterns),
+    [locked, planAnalysis, planRawPatterns, patterns],
+  );
   const dat = useMemo(
     () =>
-      analysis && price !== null
-        ? evaluateDat({ analysis, patterns, closedCount: patternCandles.length, price, events: replay ? [] : (newsEvents ?? []), now: replay ? 0 : now })
+      planAnalysis && price !== null
+        ? evaluateDat({ analysis: planAnalysis, patterns: planPatterns, closedCount: planCandles.length, price, events: replay ? [] : (newsEvents ?? []), now: replay ? 0 : now })
         : null,
-    [analysis, patterns, patternCandles.length, price, replay, newsEvents, now],
+    [planAnalysis, planPatterns, planCandles.length, price, replay, newsEvents, now],
   );
 
   // Confirmation entry for the SMC setup: status on candle close, plan on every price.
-  const setup = analysis?.setup ?? null;
-  const zoneSince = (setup && analysis?.orderBlocks.find((o) => o.id === setup.obId)?.createdTime) ?? 0;
+  const setup = planAnalysis?.setup ?? null;
+  const align = mtfAlign(replay ? null : feed.bias, setup?.dir ?? null);
+  const zoneSince = (setup && planAnalysis?.orderBlocks.find((o) => o.id === setup.obId)?.createdTime) ?? 0;
   const confirmBase = useMemo(
-    () => (setup && s.entryMode === "confirm" ? confirmEntry(setup, patternCandles.slice(-CONFIRM_SCAN), zoneSince) : null),
-    [setup, s.entryMode, patternCandles, zoneSince],
+    () => (setup && s.entryMode === "confirm" ? confirmEntry(setup, planCandles.slice(-CONFIRM_SCAN), zoneSince) : null),
+    [setup, s.entryMode, planCandles, zoneSince],
   );
   const confirm = useMemo(
     () => (confirmBase && setup && price !== null ? withPrice(confirmBase, setup, price) : confirmBase),
@@ -217,21 +234,22 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const share = spreadShare(spread, entry, stop);
   const { overRisk } = usePositionRisks(replay ? NO_POSITIONS : positions, analysis?.symbol ?? s.symbol);
   const preItems =
-    analysis && setup
+    planAnalysis && setup
       ? preTradeChecks({
-          trend: analysis.trend,
-          htfTrend: analysis.htfTrend,
+          trend: planAnalysis.trend,
+          htfTrend: planAnalysis.htfTrend,
           setupDir: setup.dir,
           confirmed,
           overRisk,
           newsNear: newsBlock !== null,
           spreadShare: share,
+          mtfAligned: replay ? undefined : align.state === "aligned",
         })
       : [];
-  useConfirmAlert({ symbol: s.symbol, tf: s.tf, setup, confirm, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
+  useConfirmAlert({ symbol: s.symbol, tf: planTf, setup, confirm, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
 
   const openSave = () => {
-    const live = feed.analysis?.setup;
+    const live = (locked ? planFeed.analysis : feed.analysis)?.setup;
     if (!live) return;
     const shot = chart.current?.screenshot();
     const plan = confirmed ? confirm?.plan : null;
@@ -244,10 +262,11 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   };
 
   const setupLines = useMemo(() => {
-    if (!setup || !confirm) return undefined;
+    if (!setup) return locked ? null : undefined;
+    if (!confirm) return locked ? { entry: setup.entry, stop: setup.stop, target: setup.target } : undefined;
     if (confirm.plan) return { entry: confirm.plan.entry, stop: confirm.plan.stop, target: confirm.plan.target };
     return confirm.status === "touch" || confirm.status === "waiting" ? { entry: null, stop: setup.stop, target: setup.target } : null;
-  }, [setup, confirm]);
+  }, [setup, confirm, locked]);
   // The higher timeframe is live, so it is hidden in replay where it would show the future.
   const canSplit = higherTimeframes(s.tf).length > 0;
   const showSplit = s.split && canSplit && !replay;
@@ -288,6 +307,15 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                 {t("action.split")}
               </button>
             )}
+            <button
+              type="button"
+              className={`${buttonClass} aria-pressed:border-gold aria-pressed:text-gold`}
+              onClick={() => set({ lockPlan: !s.lockPlan })}
+              aria-pressed={s.lockPlan}
+              title={t("action.lockPlan.hint")}
+            >
+              {t("action.lockPlan")}
+            </button>
             <button type="button" className={buttonClass} onClick={screenshot}>
               {t("action.screenshot")}
             </button>
@@ -455,11 +483,13 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           onSelect={setSelectedId}
           onTimeframe={setTf}
           newsBlock={newsBlock}
+          plan={locked ? (planAnalysis ?? null) : undefined}
+          top={replay ? null : <AlignStrip align={align} planTf={locked ? PLAN_TF : null} onTimeframe={setTf} />}
           extra={
             <>
-              {setup && analysis && (
+              {setup && planAnalysis && (
                 <PreTradeChecklist
-                  analysis={analysis}
+                  analysis={planAnalysis}
                   setup={setup}
                   entry={entry}
                   stop={stop}
@@ -469,7 +499,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                 />
               )}
               {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
-              {dat && <DatPanel result={dat} digits={feed.digits} tf={s.tf} htf={analysis?.htf ?? null} localTime={s.localTime} />}
+              {dat && <DatPanel result={dat} digits={feed.digits} tf={planTf} htf={planAnalysis?.htf ?? null} localTime={s.localTime} />}
             </>
           }
           onSave={openSave}
@@ -479,7 +509,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       {savingShot && (
         <SaveTradeDialog
           symbol={s.symbol}
-          tf={s.tf}
+          tf={planTf}
           setup={savingShot.setup}
           chartImage={savingShot.chartImage}
           snapshot={savingShot.snapshot}

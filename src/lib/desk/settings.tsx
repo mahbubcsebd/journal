@@ -74,6 +74,8 @@ export interface Settings {
   entryMode: "limit" | "confirm";
   /** right-hand brief panel shown next to the chart on desktop */
   briefOpen: boolean;
+  /** trade plan always comes from M15 (D.A.T trigger), whatever timeframe the chart shows */
+  lockPlan: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -97,6 +99,7 @@ const DEFAULTS: Settings = {
   cooldownMin: 60,
   entryMode: "limit",
   briefOpen: true,
+  lockPlan: true,
 };
 
 const KEY = "smc-desk-settings-v1";

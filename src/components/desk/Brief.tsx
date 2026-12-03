@@ -39,6 +39,10 @@ interface Props {
   onSave(): void;
   /** shown right under the setup, e.g. the D.A.T checklist */
   extra?: React.ReactNode;
+  /** shown above the setup, e.g. the H4/H1/M15 alignment strip */
+  top?: React.ReactNode;
+  /** analysis the trade plan comes from (locked M15); defaults to `analysis` */
+  plan?: Analysis | null;
   /** high-impact news close by: no new trades */
   newsBlock?: NewsBlock | null;
 }
@@ -200,7 +204,7 @@ function SetupBlock({
   );
 }
 
-export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra, newsBlock }: Props) {
+export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra, top, plan, newsBlock }: Props) {
   const t = useT();
   if (!analysis || price === null) return <div className="px-5 py-6 text-mute">{t("state.reading")}</div>;
 
@@ -217,7 +221,8 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
   return (
     <div>
       {!replay && <PositionRiskBanner positions={openPositions} symbol={analysis.symbol} />}
-      <SetupBlock analysis={analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} newsBlock={replay ? null : newsBlock} onSave={onSave} />
+      {top}
+      <SetupBlock analysis={plan ?? analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} newsBlock={replay ? null : newsBlock} onSave={onSave} />
       {extra}
 
       {!replay && openPositions.length > 0 && (
