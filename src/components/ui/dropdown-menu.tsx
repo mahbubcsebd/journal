@@ -37,7 +37,7 @@ export function DropdownMenuItem({
   return (
     <DM.Item
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 outline-none transition-colors data-[highlighted]:bg-accent data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground",
+        "relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 outline-none transition-colors data-[highlighted]:bg-accent data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground",
         inset && "pl-8",
         className,
       )}
@@ -54,7 +54,7 @@ export function DropdownMenuCheckboxItem({
   return (
     <DM.CheckboxItem
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-8 pr-2 outline-none data-[highlighted]:bg-accent",
+        "relative flex cursor-pointer select-none items-center gap-2 rounded-lg py-1.5 pl-8 pr-2 outline-none data-[highlighted]:bg-accent",
         className,
       )}
       {...props}

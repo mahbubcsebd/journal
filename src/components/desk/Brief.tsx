@@ -15,7 +15,7 @@ import {
 import { matchesSymbol } from "@/lib/desk/useAccount";
 import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
-import CopyPrice from "./CopyPrice";
+import PriceTiles from "./PriceTiles";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
 import PositionRiskBanner from "./PositionRiskBanner";
 import ReactionZones from "./ReactionZones";
@@ -145,29 +145,21 @@ function SetupBlock({
       </h1>
       <p className="mt-2 max-w-[40ch] text-mute">{status}</p>
 
-      <dl className="mt-5 grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 gap-y-2 tabular-nums">
-        <dt className="text-mute">{t("row.entry")}</dt>
-        <dd className="text-[18px] font-medium">
-          <CopyPrice value={s.entry} digits={digits} />
-        </dd>
-        <dd className="text-[13px] text-mute">{t("row.zoneEdge")}</dd>
-
-        <dt className="text-mute">{t("row.stop")}</dt>
-        <dd className="text-[18px] font-medium text-coral">
-          <CopyPrice value={s.stop} digits={digits} />
-        </dd>
-        <dd className="text-[13px] text-mute">{t("row.risk", { x: fmt(Math.abs(s.entry - s.stop), digits) })}</dd>
-
-        <dt className="text-mute">{t("row.target")}</dt>
-        <dd className="text-[18px] font-medium text-jade">
-          <CopyPrice value={s.target} digits={digits} />
-        </dd>
-        <dd className="text-[13px] text-mute">{t(`target.${s.targetKind}`)}</dd>
-
-        <dt className="text-mute">{t("row.reward")}</dt>
-        <dd className="text-[18px] font-medium">{s.rr.toFixed(1)} R</dd>
-        <dd className="text-[13px] text-mute">{t("row.perR")}</dd>
-      </dl>
+      <div className="mt-5">
+        <PriceTiles
+          entry={s.entry}
+          stop={s.stop}
+          target={s.target}
+          rr={s.rr}
+          digits={digits}
+          captions={{
+            entry: t("row.zoneEdge"),
+            stop: t("row.risk", { x: fmt(Math.abs(s.entry - s.stop), digits) }),
+            target: t(`target.${s.targetKind}`),
+            reward: t("row.perR"),
+          }}
+        />
+      </div>
 
       <p className="mt-4 rounded-md bg-deck px-3 py-2 text-[13px] tabular-nums">
         {lot.lots >= 0.01

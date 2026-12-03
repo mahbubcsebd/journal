@@ -5,7 +5,7 @@ import { fmt, lotSize } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import type { Setup } from "@/lib/desk/types";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
-import CopyPrice from "./CopyPrice";
+import PriceTiles from "./PriceTiles";
 import { Segmented } from "./ui";
 
 interface Props {
@@ -43,22 +43,16 @@ export function TradePlan({ symbol, plan, digits }: { symbol: string; plan: Plan
   const lot = lotSize(symbol, plan.entry, plan.stop, riskMoney, info);
   return (
     <>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 rounded-md bg-deck px-3 py-3 tabular-nums">
-        <dt className="text-[13px] text-mute">{t("dat.plan.entry")}</dt>
-        <dd className="font-medium">
-          <CopyPrice value={plan.entry} digits={digits} />
-        </dd>
-        <dt className="text-[13px] text-mute">{t("dat.plan.stop")}</dt>
-        <dd className="font-medium text-coral">
-          <CopyPrice value={plan.stop} digits={digits} />
-        </dd>
-        <dt className="text-[13px] text-mute">{t("dat.plan.target")}</dt>
-        <dd className="font-medium text-jade">
-          <CopyPrice value={plan.target} digits={digits} />
-        </dd>
-        <dt className="text-[13px] text-mute">{t("row.reward")}</dt>
-        <dd className="font-medium">{plan.rr.toFixed(1)} R</dd>
-      </dl>
+      <div className="mt-3">
+        <PriceTiles
+          entry={plan.entry}
+          stop={plan.stop}
+          target={plan.target}
+          rr={plan.rr}
+          digits={digits}
+          captions={{ stop: t("row.risk", { x: fmt(Math.abs(plan.entry - plan.stop), digits) }), reward: t("row.perR") }}
+        />
+      </div>
       <p className="mt-2 text-[13px] tabular-nums">
         {lot.lots >= 0.01
           ? t("lot.line", { lots: lot.lots.toFixed(2), money: fmt(lot.loss, 2), limit: fmt(riskMoney, 2), pct: settings.riskPct })

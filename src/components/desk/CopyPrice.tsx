@@ -13,12 +13,11 @@ interface Props {
   className?: string;
 }
 
-/** A price that copies itself on click, as a plain number MT5 accepts (no thousands separators). */
-export default function CopyPrice({ value, digits, className }: Props) {
+/** Copies `plain` on demand; `copied` / `failed` flash for COPIED_MS. `label` is the matching tooltip. */
+export function useCopy(plain: string) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
-  const plain = value.toFixed(digits);
 
   useEffect(() => {
     if (!copied && !failed) return;
@@ -39,6 +38,13 @@ export default function CopyPrice({ value, digits, className }: Props) {
   }
 
   const label = failed ? t("copy.failed") : copied ? t("copy.done") : t("copy.hint", { x: plain });
+  return { copy, copied, failed, label };
+}
+
+/** A price that copies itself on click, as a plain number MT5 accepts (no thousands separators). */
+export default function CopyPrice({ value, digits, className }: Props) {
+  const t = useT();
+  const { copy, copied, label } = useCopy(value.toFixed(digits));
   return (
     <button
       type="button"
