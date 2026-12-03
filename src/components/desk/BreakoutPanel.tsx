@@ -1,7 +1,7 @@
 "use client";
 
 import { fmt, fmtClock } from "@/lib/desk/format";
-import type { LondonBreakout } from "@/lib/desk/londonBreakout";
+import type { SessionBreakout } from "@/lib/desk/londonBreakout";
 import { useT } from "@/lib/desk/settings";
 import { TradePlan } from "./ConfirmEntryPanel";
 import { CopyTile } from "./PriceTiles";
@@ -9,7 +9,7 @@ import { buttonClass } from "./ui";
 
 interface Props {
   symbol: string;
-  read: LondonBreakout;
+  read: SessionBreakout;
   digits: number;
   localTime: boolean;
   /** high-impact news is close: do not act on the signal */
@@ -18,7 +18,7 @@ interface Props {
   onSave?: () => void;
 }
 
-type Shown = LondonBreakout["status"] | "enter";
+type Shown = SessionBreakout["status"] | "enter";
 
 const STATUS_CLASS: Record<Shown, string> = {
   forming: "border-gold text-gold",
@@ -31,27 +31,33 @@ const STATUS_CLASS: Record<Shown, string> = {
   noBreak: "border-line text-mute",
 };
 
-/** London breakout of the Asian range: a simple non-SMC plan, one trade a day. */
+/** Section id per breakout, for links from the entry list. */
+export const breakoutSectionId = (kind: SessionBreakout["kind"]) => `breakout-${kind}`;
+
+/** A session breakout (London of the Asian range, New York of the London range): a simple non-SMC plan, one trade a day. */
 export default function BreakoutPanel({ symbol, read, digits, localTime, blocked = false, onSave }: Props) {
   const t = useT();
   const shown: Shown = read.fresh ? "enter" : read.status;
   const clock = (x: number) => fmtClock(x, localTime, { hour: "numeric", minute: "2-digit" });
   const trade = read.trade;
+  const k = read.kind;
+  const id = breakoutSectionId(k);
 
   return (
-    <section className="border-t border-line px-5 py-5" aria-labelledby="breakout-title">
+    <section id={id} className="scroll-mt-4 border-t border-line px-5 py-5" aria-labelledby={`${id}-title`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="breakout-title" className="text-[13px] font-semibold text-mute">
-          {t("lb.title")}
+        <h2 id={`${id}-title`} className="flex items-center gap-2 text-[13px] font-semibold text-mute">
+          {t(`lb.title.${k}`)}
+          {k === "ny" && <span className="rounded border border-gold/40 px-1.5 py-px text-[11px] font-medium text-gold">{t("lb.untested")}</span>}
         </h2>
         <span className="text-[12px] tabular-nums text-mute">
-          {t("lb.window", { from: clock(read.londonFrom), to: clock(read.londonTo) })}
+          {t(`lb.window.${k}`, { from: clock(read.tradeFrom), to: clock(read.tradeTo) })}
         </span>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <CopyTile tone="jade" label={t("lb.high")} text={fmt(read.high, digits)} plain={read.high.toFixed(digits)} caption={t("lb.high.hint")} />
-        <CopyTile tone="coral" label={t("lb.low")} text={fmt(read.low, digits)} plain={read.low.toFixed(digits)} caption={t("lb.low.hint")} />
+        <CopyTile tone="jade" label={t(`lb.high.${k}`)} text={fmt(read.high, digits)} plain={read.high.toFixed(digits)} caption={t("lb.high.hint")} />
+        <CopyTile tone="coral" label={t(`lb.low.${k}`)} text={fmt(read.low, digits)} plain={read.low.toFixed(digits)} caption={t("lb.low.hint")} />
         <CopyTile
           tone="gold"
           label={t("lb.mid")}
@@ -67,7 +73,13 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
           {t(`lb.status.${shown}`, { dir: trade ? t(trade.dir === "bull" ? "lb.buy" : "lb.sell") : "" })}
         </span>
         <span className="block text-ink">
-          {t(`lb.body.${shown}`, { high: fmt(read.high, digits), low: fmt(read.low, digits), from: clock(read.londonFrom), to: clock(read.londonTo) })}
+          {t(`lb.body.${shown}`, {
+            high: fmt(read.high, digits),
+            low: fmt(read.low, digits),
+            from: clock(read.tradeFrom),
+            to: clock(read.tradeTo),
+            until: clock(read.rangeTo),
+          })}
         </span>
       </p>
 
@@ -84,7 +96,7 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
             )}
           </>
         ))}
-      <p className="mt-3 text-[12px] text-mute">{t("lb.hint")}</p>
+      <p className="mt-3 text-[12px] text-mute">{t(`lb.hint.${k}`)}</p>
     </section>
   );
 }

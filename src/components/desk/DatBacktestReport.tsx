@@ -7,7 +7,7 @@ import { Stat } from "./ui";
 
 /** Under this many trades a win rate is mostly noise. */
 const MIN_RELIABLE_TRADES = 30;
-const VARIANTS: DatVariantKey[] = ["smcLimit", "smcAligned", "fvgLevel", "smcZone", "smcCandle", "dat", "trigger", "breakout"];
+const VARIANTS: DatVariantKey[] = ["smcLimit", "smcAligned", "fvgLevel", "smcZone", "smcCandle", "dat", "trigger", "breakout", "nyBreakout"];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const pf = (s: BacktestStats) => (s.profitFactor === null ? "–" : s.profitFactor.toFixed(2));

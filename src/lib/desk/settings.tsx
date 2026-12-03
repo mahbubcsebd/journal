@@ -76,6 +76,8 @@ export interface Settings {
   briefOpen: boolean;
   /** trade plan always comes from M15 (D.A.T trigger), whatever timeframe the chart shows */
   lockPlan: boolean;
+  /** SMC zone setup in the brief, on the chart and in alerts; off leaves only the breakouts */
+  showSmc: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -100,6 +102,7 @@ const DEFAULTS: Settings = {
   entryMode: "limit",
   briefOpen: true,
   lockPlan: true,
+  showSmc: true,
 };
 
 const KEY = "smc-desk-settings-v1";

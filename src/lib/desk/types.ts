@@ -348,7 +348,7 @@ export interface BacktestResult {
 }
 
 // ---- D.A.T backtest ------------------------------------------------------------
-export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned' | 'fvgLevel' | 'breakout';
+export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned' | 'fvgLevel' | 'breakout' | 'nyBreakout';
 
 export interface DatBacktestTrade extends BacktestTrade {
   /** candlestick pattern that triggered the entry */
@@ -387,6 +387,8 @@ export interface DatBacktestResult {
   smcCandle: DatVariantResult;
   /** London breakout of the Asia range, a non-SMC benchmark (missing from an old server) */
   breakout?: DatVariantResult;
+  /** New York breakout of the London session range (missing from an old server) */
+  nyBreakout?: DatVariantResult;
   /** SMC limit only when H4, H1 and M15 agree (M15 runs only) */
   smcAligned?: DatVariantResult;
   /** video D.A.T rule: aligned M15 FVG with a key level inside, 1:3 target (missing from an old server) */

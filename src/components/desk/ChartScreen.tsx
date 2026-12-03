@@ -12,7 +12,8 @@ import { usePlanFeed } from "@/lib/desk/usePlanFeed";
 import type { DrawingTool } from "@/lib/desk/drawings";
 import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
-import { londonBreakout } from "@/lib/desk/londonBreakout";
+import { breakoutSlot, sessionBreakout, type BreakoutKind, type SessionBreakout } from "@/lib/desk/londonBreakout";
+import { upcomingEntries } from "@/lib/desk/upcomingEntries";
 import { useBreakoutAlert } from "@/lib/desk/useBreakoutAlert";
 import { TF_SECONDS, TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
 import { useConfirmAlert } from "@/lib/desk/useConfirmAlert";
@@ -25,6 +26,7 @@ import AlignStrip from "./AlignStrip";
 import Brief, { type NewsBlock } from "./Brief";
 import Chart, { type ChartHandle } from "./Chart";
 import BreakoutPanel from "./BreakoutPanel";
+import UpcomingEntries from "./UpcomingEntries";
 import ConfirmEntryPanel from "./ConfirmEntryPanel";
 import PreTradeChecklist from "./PreTradeChecklist";
 import DatPanel from "./DatPanel";
@@ -41,7 +43,8 @@ const REPLAY_MIN = 120;
 /** Closed candles scanned for a confirmation entry; the zone touch must be recent anyway. */
 const CONFIRM_SCAN = 300;
 /** Fixed English tag on saved breakout trades, so they can be found in any UI language. */
-const BREAKOUT_NOTE = "London breakout";
+const BREAKOUT_NOTE: Record<BreakoutKind, string> = { london: "London breakout", ny: "New York breakout" };
+const BREAKOUT_KINDS: readonly BreakoutKind[] = ["london", "ny"];
 
 interface Props {
   active: boolean;
@@ -220,7 +223,8 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   );
 
   // Confirmation entry for the SMC setup: status on candle close, plan on every price.
-  const setup = planAnalysis?.setup ?? null;
+  // View → SMC setup off: no setup anywhere (brief, chart lines, alerts), breakouts stay.
+  const setup = s.showSmc ? (planAnalysis?.setup ?? null) : null;
   const align = mtfAlign(replay ? null : feed.bias, setup?.dir ?? null);
   const zoneSince = (setup && planAnalysis?.orderBlocks.find((o) => o.id === setup.obId)?.createdTime) ?? 0;
   const confirmBase = useMemo(
@@ -255,19 +259,35 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       : [];
   useConfirmAlert({ symbol: s.symbol, tf: planTf, setup, confirm, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
 
-  // London breakout runs on the plan candles; in replay "now" is the end of the replayed candle.
-  const replayNow = replay ? (replay.candles[replay.index]?.time ?? 0) + TF_SECONDS[planTf] : 0;
-  const breakout = useMemo(() => londonBreakout(planCandles, planTf, replay ? replayNow : now), [planCandles, planTf, replay, replayNow, now]);
-  useBreakoutAlert({ symbol: s.symbol, read: breakout, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
-  const openBreakoutSave = () => {
-    const trade = breakout?.status === "open" ? breakout.trade : null;
+  // Session breakouts run on the plan candles; in replay "now" is the end of the replayed candle.
+  const boNow = replay ? (replay.candles[replay.index]?.time ?? 0) + TF_SECONDS[planTf] : now;
+  const londonBo = useMemo(() => sessionBreakout("london", planCandles, planTf, boNow), [planCandles, planTf, boNow]);
+  const nyBo = useMemo(() => sessionBreakout("ny", planCandles, planTf, boNow), [planCandles, planTf, boNow]);
+  const breakouts = useMemo(() => [londonBo, nyBo].filter((b): b is SessionBreakout => b !== null), [londonBo, nyBo]);
+  const boMuted = Boolean(replay) || newsBlock !== null;
+  useBreakoutAlert({ symbol: s.symbol, read: londonBo, digits: feed.digits, muted: boMuted, push: toast });
+  useBreakoutAlert({ symbol: s.symbol, read: nyBo, digits: feed.digits, muted: boMuted, push: toast });
+  const entries = useMemo(
+    () =>
+      upcomingEntries({
+        setup,
+        confirm,
+        breakouts,
+        slots: BREAKOUT_KINDS.map((k) => breakoutSlot(k, planTf, boNow)).filter((x) => x !== null),
+        price,
+        now: boNow,
+      }),
+    [setup, confirm, breakouts, planTf, boNow, price],
+  );
+  const openBreakoutSave = (read: SessionBreakout) => {
+    const trade = read.status === "open" ? read.trade : null;
     if (!trade) return;
     const shot = chart.current?.screenshot();
     const round = (v: number) => Number(v.toFixed(feed.digits));
     setSavingShot({
       chartImage: shot ? captureChartDataUrl(shot) : null,
       setup: { dir: trade.dir, grade: null, entry: round(trade.entry), stop: round(trade.stop), target: round(trade.target) },
-      note: BREAKOUT_NOTE,
+      note: BREAKOUT_NOTE[read.kind],
     });
   };
 
@@ -285,11 +305,11 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   };
 
   const setupLines = useMemo(() => {
-    if (!setup) return locked ? null : undefined;
+    if (!setup) return locked || !s.showSmc ? null : undefined;
     if (!confirm) return locked ? { entry: setup.entry, stop: setup.stop, target: setup.target } : undefined;
     if (confirm.plan) return { entry: confirm.plan.entry, stop: confirm.plan.stop, target: confirm.plan.target };
     return confirm.status === "touch" || confirm.status === "waiting" ? { entry: null, stop: setup.stop, target: setup.target } : null;
-  }, [setup, confirm, locked]);
+  }, [setup, confirm, locked, s.showSmc]);
   // The higher timeframe is live, so it is hidden in replay where it would show the future.
   const canSplit = higherTimeframes(s.tf).length > 0;
   const showSplit = s.split && canSplit && !replay;
@@ -363,6 +383,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
               groups={[
                 [
                   ...(canSplit && !replay ? [{ key: "split", label: t("action.split"), checked: s.split, onSelect: () => set({ split: !s.split }) }] : []),
+                  { key: "smc", label: t("action.smc"), hint: t("action.smc.hint"), checked: s.showSmc, onSelect: () => set({ showSmc: !s.showSmc }) },
                   { key: "lock", label: t("action.lockPlan"), hint: t("action.lockPlan.hint"), checked: s.lockPlan, onSelect: () => set({ lockPlan: !s.lockPlan }) },
                   { key: "brief", label: t("action.brief.show"), hint: t("action.brief.key"), checked: briefOpen, onSelect: toggleBrief },
                   { key: "full", label: t("action.full"), checked: full, onSelect: () => setFull((v) => !v) },
@@ -446,7 +467,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
               alerts={replay ? [] : alerts}
               patterns={patterns}
               setupLines={setupLines}
-              breakout={breakout}
+              breakouts={breakouts}
               drawings={drawings}
               drawingTool={drawingTool}
               selectedDrawingId={selectedDrawingId}
@@ -495,7 +516,13 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
           onTimeframe={setTf}
           newsBlock={newsBlock}
           plan={locked ? (planAnalysis ?? null) : undefined}
-          top={replay ? null : <AlignStrip align={align} planTf={locked ? PLAN_TF : null} onTimeframe={setTf} />}
+          hideSetup={!s.showSmc}
+          top={
+            <>
+              <UpcomingEntries entries={entries} digits={feed.digits} localTime={s.localTime} />
+              {!replay && s.showSmc && <AlignStrip align={align} planTf={locked ? PLAN_TF : null} onTimeframe={setTf} />}
+            </>
+          }
           extra={
             <>
               {setup && planAnalysis && (
@@ -509,18 +536,19 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                   newsTitle={newsBlock?.title ?? null}
                 />
               )}
-              {breakout && (
+              {breakouts.map((b) => (
                 <BreakoutPanel
+                  key={b.kind}
                   symbol={s.symbol}
-                  read={breakout}
+                  read={b}
                   digits={feed.digits}
                   localTime={s.localTime}
                   blocked={newsBlock !== null}
-                  onSave={replay ? undefined : openBreakoutSave}
+                  onSave={replay ? undefined : () => openBreakoutSave(b)}
                 />
-              )}
+              ))}
               {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
-              {dat && <DatPanel result={dat} digits={feed.digits} tf={planTf} htf={planAnalysis?.htf ?? null} localTime={s.localTime} />}
+              {dat && s.showSmc && <DatPanel result={dat} digits={feed.digits} tf={planTf} htf={planAnalysis?.htf ?? null} localTime={s.localTime} />}
             </>
           }
           onSave={openSave}

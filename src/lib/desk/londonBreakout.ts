@@ -1,25 +1,37 @@
 import { TF_SECONDS, type Candle, type Dir, type TF } from "./types";
 
 /**
- * Live London breakout of the Asian range, the same rules as the server benchmark
- * (smc-desk/server/src/breakout.ts): Asia range 00:00–06:00 UTC, the first candle
- * of London (07:00–10:00 London clock) that closes outside it is the signal, stop at
- * the middle of the range, target 2R, one trade a day, closed at 21:00 UTC.
+ * Live session breakouts, the same rules as the server benchmarks
+ * (smc-desk/server/src/breakout.ts). One trade a day, stop at the middle of the
+ * range, target 2R, closed at 21:00 UTC.
+ * - London: Asia range 00:00–06:00 UTC, signal = first close outside it in London 07–10 (London clock).
+ * - New York: London 07–10 range, signal = first close outside it in New York 07–10 (New York clock).
  */
 
 const HOUR = 3_600;
 const DAY = 86_400;
-const ASIA_END_HOUR = 6;
-const LONDON_FROM = 7;
-const LONDON_TO = 10;
 const EXIT_HOUR_UTC = 21;
 export const BREAKOUT_TARGET_R = 2;
-/** Above H1 a London session has too few candles to break out on. */
+/** Above H1 a session has too few candles to break out on. */
 const MAX_TF_SEC = HOUR;
-/** fewer Asian candles than this is not a range worth trading */
-const MIN_ASIA_CANDLES = 3;
+/** fewer range candles than this is not a range worth trading */
+const MIN_RANGE_CANDLES = 3;
 
+export type BreakoutKind = "london" | "ny";
 export type BreakoutStatus = "forming" | "waiting" | "open" | "target" | "stop" | "closed" | "noBreak";
+
+type Zone = "UTC" | "Europe/London" | "America/New_York";
+interface Window {
+  zone: Zone;
+  /** local clock hours [from, to) */
+  from: number;
+  to: number;
+}
+
+const RULES: Record<BreakoutKind, { range: Window; trade: Window }> = {
+  london: { range: { zone: "UTC", from: 0, to: 6 }, trade: { zone: "Europe/London", from: 7, to: 10 } },
+  ny: { range: { zone: "Europe/London", from: 7, to: 10 }, trade: { zone: "America/New_York", from: 7, to: 10 } },
+};
 
 export interface BreakoutTrade {
   dir: Dir;
@@ -31,25 +43,42 @@ export interface BreakoutTrade {
   signalTime: number;
 }
 
-export interface LondonBreakout {
+export interface SessionBreakout {
+  kind: BreakoutKind;
   high: number;
   low: number;
   mid: number;
-  londonFrom: number;
-  londonTo: number;
+  /** when the range is complete */
+  rangeTo: number;
+  /** signal window */
+  tradeFrom: number;
+  tradeTo: number;
   status: BreakoutStatus;
   trade: BreakoutTrade | null;
   /** the signal is on the last closed candle: enter now, later is chasing */
   fresh: boolean;
 }
 
-const londonFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "numeric", hourCycle: "h23" });
+const formats = new Map<Zone, Intl.DateTimeFormat>();
 
-/** Hours London is ahead of UTC at `t` (0 in winter, 1 in summer). */
-export function londonOffsetHours(t: number): number {
-  const local = Number(londonFormat.format(new Date(t * 1000)));
-  const utc = new Date(t * 1000).getUTCHours();
-  return (local - utc + 24) % 24;
+/** Hours `zone` is ahead of UTC at `t` (London 0/+1, New York −5/−4). */
+export function zoneOffsetHours(zone: Zone, t: number): number {
+  if (zone === "UTC") return 0;
+  let f = formats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric", hourCycle: "h23" });
+    formats.set(zone, f);
+  }
+  const diff = (Number(f.format(new Date(t * 1000))) - new Date(t * 1000).getUTCHours() + 24) % 24;
+  return diff > 12 ? diff - 24 : diff;
+}
+
+export const londonOffsetHours = (t: number) => zoneOffsetHours("Europe/London", t);
+
+/** UTC start and end of a local-clock window on UTC day `day`. */
+function windowOn(day: number, w: Window): [number, number] {
+  const offset = zoneOffsetHours(w.zone, day + w.from * HOUR);
+  return [day + (w.from - offset) * HOUR, day + (w.to - offset) * HOUR];
 }
 
 function signalFor(k: Candle, high: number, low: number): BreakoutTrade | null {
@@ -74,27 +103,27 @@ function outcome(trade: BreakoutTrade, after: readonly Candle[], exitAt: number,
 
 /**
  * Today's breakout read from closed candles. `now` is unix seconds.
- * Null when the timeframe is above H1 or today has no usable Asian range.
+ * Null when the timeframe is above H1 or today's range has too few candles yet.
  */
-export function londonBreakout(closed: readonly Candle[], tf: TF, now: number): LondonBreakout | null {
+export function sessionBreakout(kind: BreakoutKind, closed: readonly Candle[], tf: TF, now: number): SessionBreakout | null {
   const tfSec = TF_SECONDS[tf];
   if (tfSec > MAX_TF_SEC || now <= 0) return null;
+  const rule = RULES[kind];
   const day = Math.floor(now / DAY) * DAY;
+  const [rangeFrom, rangeTo] = windowOn(day, rule.range);
+  const [tradeFrom, tradeTo] = windowOn(day, rule.trade);
   const today = closed.filter((k) => k.time >= day && k.time < day + DAY);
-  const asia = today.filter((k) => k.time < day + ASIA_END_HOUR * HOUR);
-  if (asia.length < MIN_ASIA_CANDLES) return null;
-  const high = Math.max(...asia.map((k) => k.high));
-  const low = Math.min(...asia.map((k) => k.low));
+  const range = today.filter((k) => k.time >= rangeFrom && k.time < rangeTo);
+  if (range.length < MIN_RANGE_CANDLES) return null;
+  const high = Math.max(...range.map((k) => k.high));
+  const low = Math.min(...range.map((k) => k.low));
   if (!(high > low)) return null;
 
-  const offset = londonOffsetHours(day + LONDON_FROM * HOUR);
-  const londonFrom = day + (LONDON_FROM - offset) * HOUR;
-  const londonTo = day + (LONDON_TO - offset) * HOUR;
-  const base = { high, low, mid: (high + low) / 2, londonFrom, londonTo, trade: null, fresh: false };
-  if (now < day + ASIA_END_HOUR * HOUR) return { ...base, status: "forming" };
+  const base = { kind, high, low, mid: (high + low) / 2, rangeTo, tradeFrom, tradeTo, trade: null, fresh: false };
+  if (now < rangeTo) return { ...base, status: "forming" };
 
-  const index = today.findIndex((k) => k.time >= londonFrom && k.time < londonTo && signalFor(k, high, low) !== null);
-  if (index < 0) return { ...base, status: now >= londonTo ? "noBreak" : "waiting" };
+  const index = today.findIndex((k) => k.time >= tradeFrom && k.time < tradeTo && signalFor(k, high, low) !== null);
+  if (index < 0) return { ...base, status: now >= tradeTo ? "noBreak" : "waiting" };
 
   const trade = signalFor(today[index], high, low);
   if (!trade) return { ...base, status: "waiting" };
@@ -102,3 +131,15 @@ export function londonBreakout(closed: readonly Candle[], tf: TF, now: number): 
   const fresh = status === "open" && now < trade.signalTime + 2 * tfSec;
   return { ...base, status, trade, fresh };
 }
+
+/** Today's range end and signal window, known before any candle arrives. Null above H1. */
+export function breakoutSlot(kind: BreakoutKind, tf: TF, now: number): { kind: BreakoutKind; rangeTo: number; tradeFrom: number; tradeTo: number } | null {
+  if (TF_SECONDS[tf] > MAX_TF_SEC || now <= 0) return null;
+  const day = Math.floor(now / DAY) * DAY;
+  const [, rangeTo] = windowOn(day, RULES[kind].range);
+  const [tradeFrom, tradeTo] = windowOn(day, RULES[kind].trade);
+  return { kind, rangeTo, tradeFrom, tradeTo };
+}
+
+export const londonBreakout =(closed: readonly Candle[], tf: TF, now: number) => sessionBreakout("london", closed, tf, now);
+export const nyBreakout = (closed: readonly Candle[], tf: TF, now: number) => sessionBreakout("ny", closed, tf, now);

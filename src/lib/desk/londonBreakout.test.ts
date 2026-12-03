@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { londonBreakout, londonOffsetHours } from "./londonBreakout";
+import { londonBreakout, londonOffsetHours, nyBreakout, zoneOffsetHours } from "./londonBreakout";
 import type { Candle } from "./types";
 
 /** 2 Jan 2025 (winter: London = UTC). */
@@ -43,6 +43,22 @@ describe("londonBreakout", () => {
   it("skips timeframes above H1 and days without an Asian range", () => {
     expect(londonBreakout(asia, "H4", at(8))).toBeNull();
     expect(londonBreakout([], "M15", at(8))).toBeNull();
+  });
+
+  it("New York trades the London range in the New York window (winter: 12:00–15:00 UTC)", () => {
+    const london = [h(7, 101, 102, 100, 101), h(8, 101, 102, 100, 101), h(9, 101, 102, 100, 101)];
+    const c = [...asia, ...london, h(10, 101, 101.5, 100.5, 101)];
+    const waiting = nyBreakout(c, "H1", at(11.5));
+    expect(waiting?.status).toBe("waiting");
+    expect(waiting?.tradeFrom).toBe(at(12));
+    const r = nyBreakout([...c, h(12, 101, 101.2, 98.5, 99)], "H1", at(13.1));
+    expect(r?.trade).toMatchObject({ dir: "bear", entry: 99, stop: 101, target: 95 });
+    expect(r?.fresh).toBe(true);
+  });
+
+  it("knows New York is 5 hours behind UTC in winter, 4 in summer", () => {
+    expect(zoneOffsetHours("America/New_York", at(12))).toBe(-5);
+    expect(zoneOffsetHours("America/New_York", Date.UTC(2025, 6, 1, 12) / 1000)).toBe(-4);
   });
 
   it("moves London an hour earlier in summer", () => {

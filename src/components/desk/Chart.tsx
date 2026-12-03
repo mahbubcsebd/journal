@@ -20,8 +20,10 @@ import { COLORS, fmtClock, rgba } from "@/lib/desk/format";
 import type { PatternContext } from "@/lib/desk/dat";
 import type { Layers } from "@/lib/desk/settings";
 import type { Analysis, Candle, OpenPosition, PriceAlert, ReactionBrief } from "@/lib/desk/types";
-import type { LondonBreakout } from "@/lib/desk/londonBreakout";
+import type { SessionBreakout } from "@/lib/desk/londonBreakout";
 import { buildChartMarkers, syncAlertLines, syncBreakoutLines, syncPositionLines, syncSetupLines, type SetupLines } from "./chartLines";
+
+const NO_BREAKOUTS: readonly SessionBreakout[] = [];
 import { DrawingOverlay } from "./DrawingOverlay";
 import { SmcOverlay } from "./overlay";
 
@@ -47,8 +49,8 @@ interface Props {
   patterns?: readonly PatternContext[];
   /** overrides the setup's entry/stop/target lines; undefined = the setup's own */
   setupLines?: SetupLines | null;
-  /** London breakout trigger levels or trade lines */
-  breakout?: LondonBreakout | null;
+  /** session breakout trigger levels or trade lines */
+  breakouts?: readonly SessionBreakout[];
   drawings?: readonly ChartDrawing[];
   drawingTool?: DrawingTool;
   selectedDrawingId?: string | null;
@@ -73,7 +75,7 @@ export default function Chart({
   alerts,
   patterns,
   setupLines,
-  breakout,
+  breakouts = NO_BREAKOUTS,
   drawings = [],
   drawingTool = "select",
   selectedDrawingId = null,
@@ -369,8 +371,8 @@ export default function Chart({
   useEffect(() => {
     const s = series.current;
     if (!s) return;
-    breakoutPriceLines.current = syncBreakoutLines(s, breakoutPriceLines.current, breakout ?? null);
-  }, [breakout]);
+    breakoutPriceLines.current = syncBreakoutLines(s, breakoutPriceLines.current, breakouts);
+  }, [breakouts]);
 
   useEffect(() => {
     const d = drawingOverlay.current;

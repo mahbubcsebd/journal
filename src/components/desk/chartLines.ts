@@ -5,7 +5,7 @@ import type { Analysis, OpenPosition, PriceAlert } from "@/lib/desk/types";
 import { matchesSymbol } from "@/lib/desk/useAccount";
 import { PATTERN_LABEL } from "@/lib/desk/candlePatterns";
 import type { PatternContext } from "@/lib/desk/dat";
-import type { LondonBreakout } from "@/lib/desk/londonBreakout";
+import type { SessionBreakout } from "@/lib/desk/londonBreakout";
 
 /**
  * Patterns at a zone are drawn in their direction's colour. Strong patterns away from
@@ -93,22 +93,26 @@ export function syncSetupLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[],
   return lines.entry === null ? out : [add(lines.entry, "Entry", COLORS.ink), ...out];
 }
 
-/** London breakout: trigger levels while waiting, the trade's lines while it runs. */
-export function syncBreakoutLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[], read: LondonBreakout | null): IPriceLine[] {
+const BREAKOUT_TAG = { london: "LB", ny: "NYB" } as const;
+
+/** Session breakouts: trigger levels while waiting, the trade's lines while it runs. */
+export function syncBreakoutLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[], reads: readonly SessionBreakout[]): IPriceLine[] {
   for (const line of prev) s.removePriceLine(line);
-  if (!read) return [];
   const add = (price: number, title: string, color: string, lineStyle: LineStyle) =>
     s.createPriceLine({ price, title, color, lineWidth: 1, lineStyle, axisLabelVisible: true });
-  if (read.status === "waiting") {
-    return [add(read.high, "LB buy above", COLORS.gold, LineStyle.Dotted), add(read.low, "LB sell below", COLORS.gold, LineStyle.Dotted)];
-  }
-  if (read.status !== "open" || !read.trade) return [];
-  const { entry, stop, target } = read.trade;
-  return [
-    add(entry, "LB entry", COLORS.ink, LineStyle.LargeDashed),
-    add(stop, "LB stop", COLORS.coral, LineStyle.LargeDashed),
-    add(target, "LB target", COLORS.jade, LineStyle.LargeDashed),
-  ];
+  return reads.flatMap((read) => {
+    const tag = BREAKOUT_TAG[read.kind];
+    if (read.status === "waiting") {
+      return [add(read.high, `${tag} buy above`, COLORS.gold, LineStyle.Dotted), add(read.low, `${tag} sell below`, COLORS.gold, LineStyle.Dotted)];
+    }
+    if (read.status !== "open" || !read.trade) return [];
+    const { entry, stop, target } = read.trade;
+    return [
+      add(entry, `${tag} entry`, COLORS.ink, LineStyle.LargeDashed),
+      add(stop, `${tag} stop`, COLORS.coral, LineStyle.LargeDashed),
+      add(target, `${tag} target`, COLORS.jade, LineStyle.LargeDashed),
+    ];
+  });
 }
 
 export function syncPositionLines(s: ISeriesApi<"Candlestick">, prev: IPriceLine[], positions: readonly OpenPosition[], symbol: string): IPriceLine[] {

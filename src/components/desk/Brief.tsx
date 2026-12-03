@@ -21,6 +21,7 @@ import PositionRiskBanner from "./PositionRiskBanner";
 import ReactionZones from "./ReactionZones";
 import SetupExplain from "./SetupExplain";
 import { buttonClass } from "./ui";
+import { SETUP_SECTION_ID } from "./UpcomingEntries";
 
 interface Props {
   analysis: Analysis | null;
@@ -45,6 +46,8 @@ interface Props {
   plan?: Analysis | null;
   /** high-impact news close by: no new trades */
   newsBlock?: NewsBlock | null;
+  /** the SMC setup is switched off (View → SMC setup) */
+  hideSetup?: boolean;
 }
 
 export interface NewsBlock {
@@ -100,6 +103,7 @@ function SetupBlock({
     <p className="flex items-center gap-2 text-[13px] font-semibold">
       <span className={`h-2.5 w-2.5 rounded-full ${LIGHT_COLOR[light]}`} aria-hidden />
       {t(`light.${light}`)}
+      <span className="rounded border border-line px-1.5 py-px text-[11px] font-medium text-mute">SMC</span>
       <span className="font-normal text-mute">{s ? t("setup.label", { tf: tfLabel(analysis.tf), grade: s.grade }) : tfLabel(analysis.tf)}</span>
     </p>
   );
@@ -196,7 +200,7 @@ function SetupBlock({
   );
 }
 
-export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra, top, plan, newsBlock }: Props) {
+export default function Brief({ analysis, bias, price, digits, tf, minScore, selectedId, replay, positions, riskGuard, reaction, onSelect, onTimeframe, onSave, extra, top, plan, newsBlock, hideSetup = false }: Props) {
   const t = useT();
   if (!analysis || price === null) return <div className="px-5 py-6 text-mute">{t("state.reading")}</div>;
 
@@ -214,7 +218,11 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
     <div>
       {!replay && <PositionRiskBanner positions={openPositions} symbol={analysis.symbol} />}
       {top}
-      <SetupBlock analysis={plan ?? analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} newsBlock={replay ? null : newsBlock} onSave={onSave} />
+      {!hideSetup && (
+        <div id={SETUP_SECTION_ID} className="scroll-mt-4">
+          <SetupBlock analysis={plan ?? analysis} price={price} digits={digits} replay={replay} riskGuard={riskGuard} newsBlock={replay ? null : newsBlock} onSave={onSave} />
+        </div>
+      )}
       {extra}
 
       {!replay && openPositions.length > 0 && (
