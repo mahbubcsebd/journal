@@ -44,6 +44,7 @@ src/components/ui (shadcn/ui pattern, Radix + cmdk): button, card, badge, input,
 - components/desk keep SMC class names (water/hull/deck/line/ink/mute/gold/jade/coral); globals.css `@theme inline` maps them onto Journal tokens (gold→warning, jade→profit, coral→loss).
 - Desk shell is always dark (`dark` class on its root): chart canvas colours (lib/desk/format.ts COLORS) are tuned for dark.
 - Fits inside app shell: rounded-xl bordered panel, height calc(100dvh-8rem) on lg.
+- Section tabs (Chart/Scanner/Backtest/Journal/Learn, lib/desk/tabs.ts) sit in the desk header on every size; on phones they take their own scrollable row (no bottom bar: the app's bottom nav would cover it). Open tab is in the URL `?tab=learn` (chart = no param), so a section link can be shared.
 - Candle patterns (lib/desk/candlePatterns.ts) are chart markers under the `patterns` layer: jade/coral when at a zone (`·N` = confluence count), grey when strong but away from any zone.
 - D.A.T checklist (DatPanel.tsx, logic in lib/desk/dat.ts) sits under the setup in the brief: D/A/T letter turns jade when its group passes; verdict pill ready=jade, wait=gold, avoid=coral.
 - Entry mode (ConfirmEntryPanel.tsx, logic lib/desk/confirmEntry.ts, setting `entryMode`): Limit/Confirm segmented under the setup. Confirm shows a status line with 2px left border (gold waiting, jade confirmed, coral skip) and the live plan; chart hides the Entry line until confirmed and drops all setup lines once skipped.

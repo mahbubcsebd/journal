@@ -21,10 +21,12 @@ import LearnView from "./LearnView";
 import NewsAlertBanner, { NewsPill } from "./NewsAlertBanner";
 import RiskGuardBanner from "./RiskGuardBanner";
 import ScannerView from "./ScannerView";
+import { DESK_TABS, DESK_TAB_PARAM, type DeskTab } from "@/lib/desk/tabs";
 import SettingsSheet from "./SettingsSheet";
 
-type Tab = "chart" | "scanner" | "backtest" | "journal" | "learn";
-const TABS: Tab[] = ["chart", "scanner", "backtest", "journal", "learn"];
+type Tab = DeskTab;
+const TABS = DESK_TABS;
+const TAB_PARAM = DESK_TAB_PARAM;
 
 interface Meta {
   source?: "mock" | "mt5";
@@ -47,10 +49,18 @@ function Countdown({ closeAt }: { closeAt: number }) {
   return <>{h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`}</>;
 }
 
-function Shell() {
+function Shell({ initialTab }: { initialTab: Tab }) {
   const { s, set } = useSettings();
   const t = useT();
-  const [tab, setTab] = useState<Tab>("chart");
+  const [tab, setTabState] = useState<Tab>(initialTab);
+  // The open tab lives in the URL (?tab=learn) so a section can be shared as a link.
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next);
+    const url = new URL(window.location.href);
+    if (next === "chart") url.searchParams.delete(TAB_PARAM);
+    else url.searchParams.set(TAB_PARAM, next);
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
   const [meta, setMeta] = useState<Meta>({ symbols: ["XAUUSD"], telegram: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -131,7 +141,7 @@ function Shell() {
       set({ symbol, tf });
       setTab("chart");
     },
-    [set],
+    [set, setTab],
   );
 
   const statusText =
@@ -150,18 +160,21 @@ function Shell() {
   const closeAt = feed.analysis ? feed.analysis.lastTime + 2 * TF_SECONDS[s.tf] : 0;
 
   return (
-    <div className="dark flex min-h-[calc(100dvh-8rem)] flex-col overflow-hidden rounded-xl border border-line bg-water pb-14 text-ink shadow-soft lg:h-[calc(100dvh-8rem)] lg:pb-0">
+    <div className="dark flex min-h-[calc(100dvh-8rem)] flex-col overflow-hidden rounded-xl border border-line bg-water text-ink shadow-soft lg:h-[calc(100dvh-8rem)]">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2.5 lg:px-5">
         <span className="text-[18px] font-bold tracking-tight">SMC Desk</span>
 
-        <nav aria-label={t("label.sections")} className="hidden gap-1 lg:flex">
+        <nav
+          aria-label={t("label.sections")}
+          className="brief-scroll order-last -mx-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto lg:order-none lg:mx-0 lg:w-auto"
+        >
           {TABS.map((x) => (
             <button
               key={x}
               type="button"
               onClick={() => setTab(x)}
               aria-current={tab === x ? "page" : undefined}
-              className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${tab === x ? "bg-deck text-ink" : "text-mute hover:text-ink"}`}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[14px] font-semibold ${tab === x ? "bg-deck text-ink" : "text-mute hover:text-ink"}`}
             >
               {t(`tab.${x}`)}
             </button>
@@ -260,20 +273,6 @@ function Shell() {
       {tab === "journal" && <JournalView toast={toast} />}
       {tab === "learn" && <LearnView />}
 
-      <nav aria-label={t("label.sections")} className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-hull lg:hidden">
-        {TABS.map((x) => (
-          <button
-            key={x}
-            type="button"
-            onClick={() => setTab(x)}
-            aria-current={tab === x ? "page" : undefined}
-            className={`px-1 py-3.5 text-[13px] font-semibold ${tab === x ? "text-ink shadow-[inset_0_2px_0_var(--color-gold)]" : "text-mute"}`}
-          >
-            {t(`tab.${x}`)}
-          </button>
-        ))}
-      </nav>
-
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-16 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-5 lg:items-end lg:px-5">
         {toasts.map((x) => (
           <p key={x.id} className="pointer-events-auto max-w-[420px] rounded-lg border border-gold bg-deck px-4 py-3 text-[14px] shadow-lg shadow-black/40">
@@ -305,10 +304,10 @@ function Shell() {
   );
 }
 
-export default function Desk() {
+export default function Desk({ initialTab = "chart" }: { initialTab?: Tab }) {
   return (
     <SettingsProvider>
-      <Shell />
+      <Shell initialTab={initialTab} />
     </SettingsProvider>
   );
 }
