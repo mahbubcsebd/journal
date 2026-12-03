@@ -66,6 +66,10 @@ export interface Settings {
   riskPct: number;
   maxTrades: number;
   maxLossR: number;
+  /** losses in a row that start a break; 0 = off */
+  cooldownLosses: number;
+  /** minutes of the break */
+  cooldownMin: number;
   /** SMC setup entry: limit order at the zone, or wait for a confirmation candle (candle stop) */
   entryMode: "limit" | "confirm";
   /** right-hand brief panel shown next to the chart on desktop */
@@ -89,6 +93,8 @@ const DEFAULTS: Settings = {
   riskPct: 1,
   maxTrades: 3,
   maxLossR: 2,
+  cooldownLosses: 2,
+  cooldownMin: 60,
   entryMode: "limit",
   briefOpen: true,
 };

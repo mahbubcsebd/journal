@@ -25,11 +25,13 @@ export interface RiskGuardSettings {
   maxLossR: number;
   balance: number;
   riskPct: number;
+  cooldownLosses: number;
+  cooldownMin: number;
   /** Pass live MT5 deal/position count or similar trigger to refresh on broker updates */
   syncKey?: number;
 }
 
-export function useRiskGuard({ maxTrades, maxLossR, balance, riskPct, syncKey = 0 }: RiskGuardSettings) {
+export function useRiskGuard({ maxTrades, maxLossR, balance, riskPct, cooldownLosses, cooldownMin, syncKey = 0 }: RiskGuardSettings) {
   const [status, setStatus] = useState<RiskGuardStatus | null>(null);
 
   const load = useCallback(async () => {
@@ -39,10 +41,12 @@ export function useRiskGuard({ maxTrades, maxLossR, balance, riskPct, syncKey = 
       maxLossR: String(maxLossR),
       balance: String(balance),
       riskPct: String(riskPct),
+      cooldownLosses: String(cooldownLosses),
+      cooldownMin: String(cooldownMin),
     });
     const res = await api<RiskGuardStatus>(`/api/risk-guard?${q}`);
     return res;
-  }, [maxTrades, maxLossR, balance, riskPct]);
+  }, [maxTrades, maxLossR, balance, riskPct, cooldownLosses, cooldownMin]);
 
   useEffect(() => {
     let active = true;

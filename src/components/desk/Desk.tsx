@@ -105,6 +105,8 @@ function Shell() {
     maxLossR: s.maxLossR,
     balance: s.balance,
     riskPct: s.riskPct,
+    cooldownLosses: s.cooldownLosses,
+    cooldownMin: s.cooldownMin,
     syncKey: (account?.deals.length ?? 0) + (account?.positions.length ?? 0),
   });
   const { news, activeAlert, dismiss } = useNews(s.symbol);

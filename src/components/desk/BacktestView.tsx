@@ -81,6 +81,7 @@ function BacktestPanel({
   const [commissionR, setCommissionR] = useState<string>('0.05');
   const [partialTp, setPartialTp] = useState<boolean>(true);
   const [breakEven, setBreakEven] = useState<boolean>(true);
+  const [killzone, setKillzone] = useState<boolean>(false);
   const [strategy, setStrategy] = useState<'smc' | 'dat'>('smc');
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [datResult, setDatResult] = useState<DatBacktestResult | null>(null);
@@ -100,6 +101,7 @@ function BacktestPanel({
         commissionR: String(cm),
         partialTp: String(partialTp),
         breakEven: String(breakEven),
+        killzone: String(killzone),
       });
       if (strategy === 'dat') {
         setDatResult(await api<DatBacktestResult>(`/api/backtest/dat?${params.toString()}`));
@@ -197,6 +199,15 @@ function BacktestPanel({
             className="accent-gold"
           />
           <span>{t('bt.breakEven')}</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-ink" title={t('bt.killzone.hint')}>
+          <input
+            type="checkbox"
+            checked={killzone}
+            onChange={(e) => setKillzone(e.target.checked)}
+            className="accent-gold"
+          />
+          <span>{t('bt.killzone')}</span>
         </label>
       </div>
 

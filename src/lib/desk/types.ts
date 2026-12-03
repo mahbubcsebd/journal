@@ -348,7 +348,7 @@ export interface BacktestResult {
 }
 
 // ---- D.A.T backtest ------------------------------------------------------------
-export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle';
+export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle' | 'breakout';
 
 export interface DatBacktestTrade extends BacktestTrade {
   /** candlestick pattern that triggered the entry */
@@ -385,6 +385,8 @@ export interface DatBacktestResult {
   smcZone: DatVariantResult;
   /** same, stop beyond the confirmation candle */
   smcCandle: DatVariantResult;
+  /** London breakout of the Asia range, a non-SMC benchmark (missing from an old server) */
+  breakout?: DatVariantResult;
 }
 
 // ---- Journal -----------------------------------------------------------------
@@ -630,6 +632,10 @@ export interface RiskGuardStatus {
   riskMoneyUsd: number;
   tradesLimitHit: boolean;
   lossLimitHit: boolean;
+  /** missing from an old server */
+  lossStreak?: number;
+  cooldownUntil?: number | null;
+  cooldownHit?: boolean;
   anyLimitHit: boolean;
 }
 

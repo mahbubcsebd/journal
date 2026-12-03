@@ -9,6 +9,11 @@ interface Props {
   onOpenSettings(): void;
 }
 
+/** Whole minutes until `until` (unix s), at least 1. */
+function minutesLeft(until: number | null | undefined): number {
+  return until ? Math.max(1, Math.ceil((until - Date.now() / 1000) / 60)) : 0;
+}
+
 export default function RiskGuardBanner({ status, onOpenSettings }: Props) {
   const t = useT();
   if (!status || !status.anyLimitHit) return null;
@@ -23,7 +28,9 @@ export default function RiskGuardBanner({ status, onOpenSettings }: Props) {
         })
       : status.lossLimitHit
         ? t("riskGuard.lossHit", { r: fmtR(-status.effectiveLostR), max: status.maxLossR })
-        : t("riskGuard.tradesHit", { n: status.tradesToday, max: status.maxTrades });
+        : status.tradesLimitHit
+          ? t("riskGuard.tradesHit", { n: status.tradesToday, max: status.maxTrades })
+          : t("riskGuard.cooldownHit", { n: status.lossStreak ?? 0, m: minutesLeft(status.cooldownUntil) });
 
   return (
     <div

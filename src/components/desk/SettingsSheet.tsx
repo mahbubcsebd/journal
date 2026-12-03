@@ -85,6 +85,8 @@ export default function SettingsSheet({ telegram, onClose }: { telegram: boolean
         <div className="grid grid-cols-2 gap-3">
           <NumberField label={t("set.maxTrades")} value={s.maxTrades} onChange={(maxTrades) => set({ maxTrades })} min={1} />
           <NumberField label={t("set.maxLossR")} value={s.maxLossR} onChange={(maxLossR) => set({ maxLossR })} step={0.5} min={0.5} />
+          <NumberField label={t("set.cooldownLosses")} value={s.cooldownLosses} onChange={(cooldownLosses) => set({ cooldownLosses })} min={0} />
+          <NumberField label={t("set.cooldownMin")} value={s.cooldownMin} onChange={(cooldownMin) => set({ cooldownMin })} step={15} min={0} />
         </div>
         <p className="mt-2 text-[13px] text-mute">{t("set.limits.help")}</p>
       </Group>

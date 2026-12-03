@@ -186,7 +186,7 @@ function SetupBlock({
 
       {!replay && riskGuard?.anyLimitHit && (
         <p className="mt-4 rounded-md border border-coral/50 bg-coral/15 px-3 py-2 text-[13px] font-medium text-ink">
-          {t("riskGuard.briefNotice")}
+          {t(riskGuard.cooldownHit && !riskGuard.lossLimitHit && !riskGuard.tradesLimitHit ? "riskGuard.cooldownBrief" : "riskGuard.briefNotice")}
         </p>
       )}
       {!replay && (

@@ -7,7 +7,7 @@ import { Stat } from "./ui";
 
 /** Under this many trades a win rate is mostly noise. */
 const MIN_RELIABLE_TRADES = 30;
-const VARIANTS: DatVariantKey[] = ["smcLimit", "smcZone", "smcCandle", "dat", "trigger"];
+const VARIANTS: DatVariantKey[] = ["smcLimit", "smcZone", "smcCandle", "dat", "trigger", "breakout"];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const pf = (s: BacktestStats) => (s.profitFactor === null ? "–" : s.profitFactor.toFixed(2));
@@ -69,9 +69,10 @@ export default function DatBacktestReport({ result }: { result: DatBacktestResul
               </tr>
             </thead>
             <tbody>
-              {VARIANTS.map((v) => (
-                <StatsRow key={v} label={t(`bt.dat.variant.${v}`)} s={result[v].stats} recent={result[v].recent.stats} />
-              ))}
+              {VARIANTS.map((v) => {
+                const row = result[v];
+                return row ? <StatsRow key={v} label={t(`bt.dat.variant.${v}`)} s={row.stats} recent={row.recent.stats} /> : null;
+              })}
             </tbody>
           </table>
         </div>
