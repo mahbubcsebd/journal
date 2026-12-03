@@ -220,6 +220,7 @@ export class MockProvider implements Provider {
       volumeMax: 100,
       volumeStep: 0.01,
       currencyProfit: 'USD',
+      spread: isGold ? 0.2 : 8 * 10 ** -digits,
     };
   }
 

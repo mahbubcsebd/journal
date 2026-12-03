@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { BacktestResult, Candle, CheckWeights, Dir, Emotion, Grade, JournalTrade, ReactionModel, TF, TradeStatus } from './types.js';
+import type { BacktestResult, Candle, CheckWeights, Dir, Emotion, Grade, JournalTrade, ReactionModel, TF, TradeSnapshot, TradeStatus } from './types.js';
 import { OWNER } from './users.js';
 
 export function defaultDataDir(): string {
@@ -115,6 +115,7 @@ function initSchema(db: DatabaseSync) {
     ['volume', 'REAL'],
     ['exit_price', 'REAL'],
     ['chart_image', 'TEXT'],
+    ['snapshot', 'TEXT'],
   ];
   for (const [col, def] of extraCols) {
     if (!cols.has(col)) db.exec(`ALTER TABLE journal_trades ADD COLUMN ${col} ${def}`);
@@ -375,10 +376,24 @@ export interface TradeRow {
   volume?: number | null;
   exit_price?: number | null;
   chart_image?: string | null;
+  snapshot?: string | null;
+}
+
+/** A damaged snapshot must not break the journal list. */
+function parseSnapshot(json: string | null | undefined): TradeSnapshot | undefined {
+  if (!json) return undefined;
+  try {
+    return JSON.parse(json) as TradeSnapshot;
+  } catch (err) {
+    console.warn(`Unreadable trade snapshot: ${(err as Error).message}`);
+    return undefined;
+  }
 }
 
 export function rowToTrade(r: TradeRow): JournalTrade {
+  const snapshot = parseSnapshot(r.snapshot);
   return {
+    ...(snapshot ? { snapshot } : {}),
     id: r.id,
     symbol: r.symbol,
     tf: r.tf as TF,

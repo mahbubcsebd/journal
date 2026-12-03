@@ -420,6 +420,18 @@ export interface JournalTrade {
   volume?: number;
   exitPrice?: number;
   chartImage?: string;
+  snapshot?: TradeSnapshot;
+}
+
+/** Conditions at the moment a desk trade was saved, for win rate by condition. */
+export interface TradeSnapshot {
+  entryMode: 'limit' | 'confirm';
+  checks: { trend: boolean; confirm: boolean; lot: boolean; news: boolean; spread?: boolean };
+  dat?: { d: boolean; a: boolean; t: boolean };
+  datVerdict?: 'ready' | 'wait' | 'avoid';
+  pattern?: string;
+  /** spread as a share of the stop distance, 0.08 = 8% */
+  spreadPct?: number;
 }
 
 export interface JournalBucketStats {
@@ -521,6 +533,8 @@ export interface SymbolInfo {
   volumeMax: number;
   volumeStep: number;
   currencyProfit: string;
+  /** live ask - bid in price units */
+  spread?: number;
 }
 
 export interface PositionSizeResult {

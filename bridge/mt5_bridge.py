@@ -145,6 +145,14 @@ def candles(symbol, tf, count):
     }
 
 
+def current_spread(name):
+    """Live ask - bid in price units; 0 when there is no tick."""
+    tick = mt5.symbol_info_tick(name)
+    if tick is None or tick.ask <= 0 or tick.bid <= 0:
+        return 0.0
+    return max(0.0, float(tick.ask - tick.bid))
+
+
 def symbol_info(symbol):
     ensure_connected()
     name, digits = resolve(symbol)
@@ -167,6 +175,7 @@ def symbol_info(symbol):
         "volumeMax": float(info.volume_max),
         "volumeStep": float(info.volume_step),
         "currencyProfit": str(info.currency_profit or "USD"),
+        "spread": current_spread(name),
     }
 
 

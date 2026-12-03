@@ -88,6 +88,18 @@ app.get('/api/symbol-info', async (req, res) => {
   }
 });
 
+app.get('/api/spread', async (req, res) => {
+  const q = parseInput(schemas.newsQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  try {
+    const info = await provider.getSymbolInfo(q.data.symbol, true);
+    // 0 or missing means "unknown" (old bridge, or no tick).
+    res.json({ spread: info.spread || null });
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
 app.get('/api/position-size', async (req, res) => {
   const q = parseInput(schemas.positionSizeQuery, req.query);
   if (!q.ok) return fail(res, 400, q.error);

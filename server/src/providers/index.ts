@@ -6,7 +6,8 @@ export interface Provider {
   readonly name: 'mock' | 'mt5';
   readonly symbols: string[];
   getDigits(symbol: string): Promise<number>;
-  getSymbolInfo(symbol: string): Promise<SymbolInfo>;
+  /** `fresh` skips any cache, for the live spread */
+  getSymbolInfo(symbol: string, fresh?: boolean): Promise<SymbolInfo>;
   getAccountSnapshot(days?: number): Promise<AccountSnapshot>;
   /** Oldest first; the last candle is the one still forming. */
   getCandles(symbol: string, tf: TF, count: number): Promise<Candle[]>;

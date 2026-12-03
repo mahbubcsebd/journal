@@ -53,9 +53,9 @@ export class Mt5Provider implements Provider {
     return this.digits.get(symbol) ?? 2;
   }
 
-  async getSymbolInfo(symbol: string): Promise<SymbolInfo> {
+  async getSymbolInfo(symbol: string, fresh = false): Promise<SymbolInfo> {
     const cached = this.symbolInfoCache.get(symbol);
-    if (cached && Date.now() - cached.at < SYMBOL_INFO_TTL_MS) return cached.info;
+    if (!fresh && cached && Date.now() - cached.at < SYMBOL_INFO_TTL_MS) return cached.info;
     let res: Response;
     try {
       res = await fetch(`${this.bridgeUrl}/symbol_info?symbol=${encodeURIComponent(symbol)}`, {

@@ -1,4 +1,5 @@
 import { renderSetupChart } from './chartImage.js';
+import { confirmedNow } from './confirmAlert.js';
 import { getEconomicNews } from './news.js';
 import type { Analysis, Candle, Grade, TF } from './types.js';
 import { TIMEFRAMES } from './types.js';
@@ -93,6 +94,22 @@ export function describeChanges(prev: Analysis | undefined, next: Analysis, digi
   return out;
 }
 
+/** setup + candle already announced, so a recompute does not repeat it */
+const confirmSent = new Map<string, string>();
+
+function describeConfirmation(next: Analysis, digits: number, candles: Candle[]): AlertChange | null {
+  const found = confirmedNow(next, candles);
+  if (!found) return null;
+  const market = `${next.symbol}:${next.tf}`;
+  if (confirmSent.get(market) === found.key) return null;
+  confirmSent.set(market, found.key);
+  const { setup, trigger, stop } = found;
+  return {
+    text: `✅ ${next.symbol} ${next.tf}: ${setup.dir === 'bull' ? 'BUY' : 'SELL'} confirmed (${trigger.kind}) in the zone\nEnter near ${candles[candles.length - 1].close.toFixed(digits)}  Stop ${stop.toFixed(digits)}  Target ${setup.target.toFixed(digits)}`,
+    chart: false,
+  };
+}
+
 /** Sent once when the watched feed stops delivering candles, and once when it is back. */
 export function notifyFeed(lost: boolean, markets: string[], silentSec: number) {
   if (!telegramEnabled) return;
@@ -135,7 +152,8 @@ async function deliver(change: AlertChange, warning: string, next: Analysis, dig
 export function notify(prev: Analysis | undefined, next: Analysis, digits: number, candles: Candle[]) {
   if (!telegramEnabled) return;
   if (!watchList.some((w) => w.symbol === next.symbol && w.tf === next.tf)) return;
-  const changes = describeChanges(prev, next, digits);
+  const confirmation = describeConfirmation(next, digits, candles);
+  const changes = [...describeChanges(prev, next, digits), ...(confirmation ? [confirmation] : [])];
   if (!changes.length) return;
   void newsWarning(next.symbol).then(async (warning) => {
     for (const change of changes) await deliver(change, warning, next, digits, candles);

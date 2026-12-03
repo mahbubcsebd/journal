@@ -87,6 +87,21 @@ export function makeServerSchemas(symbols: readonly string[]) {
     id: z.string().trim().min(1).max(128),
   });
 
+  const snapshotSchema = z.strictObject({
+    entryMode: z.enum(['limit', 'confirm']),
+    checks: z.strictObject({
+      trend: z.boolean(),
+      confirm: z.boolean(),
+      lot: z.boolean(),
+      news: z.boolean(),
+      spread: z.boolean().optional(),
+    }),
+    dat: z.strictObject({ d: z.boolean(), a: z.boolean(), t: z.boolean() }).optional(),
+    datVerdict: z.enum(['ready', 'wait', 'avoid']).optional(),
+    pattern: z.string().max(40).optional(),
+    spreadPct: z.number().finite().nonnegative().optional(),
+  });
+
   const createTradeBody = z
     .strictObject({
       symbol: symbolSchema,
@@ -98,6 +113,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
       target: z.number().finite().positive(),
       emotion: emotionSchema.optional().default('calm'),
       note: z.string().max(2000).optional().default(''),
+      snapshot: snapshotSchema.optional(),
       chartImage: z
         .string()
         .max(400_000)
@@ -241,6 +257,7 @@ export const bridgeSymbolInfoSchema = z.strictObject({
   volumeMax: z.number().finite().positive(),
   volumeStep: z.number().finite().positive(),
   currencyProfit: z.string().min(1),
+  spread: z.number().finite().nonnegative().optional(),
 });
 
 export const bridgeSymbolInfoResponseSchema = z.union([bridgeErrorSchema, bridgeSymbolInfoSchema]);
