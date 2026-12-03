@@ -415,6 +415,14 @@
   }
 }
 
+/* Swipe-to-scroll rows (tabs, segmented pickers): still scroll, no visible bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .pulse-dot {
     animation: pulse-dot 2s ease-in-out infinite;

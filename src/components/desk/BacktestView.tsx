@@ -9,6 +9,8 @@ import DatBacktestReport from './DatBacktestReport';
 import ReactionReportPanel from './ReactionReportPanel';
 import { buttonClass, primaryClass, Segmented } from './ui';
 import { Checkbox, Input } from '@/components/ui/input';
+import { Combobox } from '@/components/ui/combobox';
+import { deskTriggerClass } from './DeskMenu';
 
 function defaultSpread(symbol: string): number {
   if (symbol.includes('XAU')) return 0.3;
@@ -134,11 +136,14 @@ function BacktestPanel({
             { value: 'dat', label: t('bt.strategy.dat') },
           ]}
         />
-        <Segmented
-          label={t('label.timeframe')}
+        <Combobox
+          aria-label={t('label.timeframe')}
           value={tf}
-          onChange={(v: TF) => setTf(v)}
+          onValueChange={(v) => setTf(v as TF)}
           options={TIMEFRAMES.map((x) => ({ value: x, label: tfLabel(x) }))}
+          searchable={false}
+          className={`${deskTriggerClass} w-auto min-w-20 shadow-none`}
+          contentClassName="dark w-44 min-w-0"
         />
         <button
           type="button"

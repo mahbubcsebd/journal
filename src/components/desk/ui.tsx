@@ -16,7 +16,7 @@ export function Segmented<V extends string | number>({
   solid?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex max-w-full overflow-x-auto rounded-md border border-line bg-hull p-0.5">
+    <div role="group" aria-label={label} className="no-scrollbar flex max-w-full overflow-x-auto rounded-md border border-line bg-hull p-0.5">
       {options.map((o) => (
         <button
           key={String(o.value)}

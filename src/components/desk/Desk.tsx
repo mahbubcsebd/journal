@@ -168,7 +168,7 @@ function Shell({ initialTab }: { initialTab: Tab }) {
 
         <nav
           aria-label={t("label.sections")}
-          className="brief-scroll order-1 -mx-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto rounded-lg bg-deck/40 p-1 lg:order-none lg:mx-0 lg:w-auto lg:bg-transparent lg:p-0"
+          className="no-scrollbar order-1 -mx-1 flex w-[calc(100%+0.5rem)] gap-1 overflow-x-auto rounded-lg bg-deck/40 p-1 lg:order-none lg:mx-0 lg:w-auto lg:bg-transparent lg:p-0"
         >
           {TABS.map((x) => (
             <button
@@ -176,7 +176,7 @@ function Shell({ initialTab }: { initialTab: Tab }) {
               type="button"
               onClick={() => setTab(x)}
               aria-current={tab === x ? "page" : undefined}
-              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[14px] font-semibold ${tab === x ? "bg-deck text-ink" : "text-mute hover:text-ink"}`}
+              className={`flex-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1.5 text-[13px] font-semibold sm:px-3 sm:text-[14px] lg:flex-none ${tab === x ? "bg-deck text-ink" : "text-mute hover:text-ink"}`}
             >
               {t(`tab.${x}`)}
             </button>
