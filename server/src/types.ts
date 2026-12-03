@@ -397,6 +397,8 @@ export interface DatBacktestResult {
   fvgLevel?: DatVariantResult;
   /** London breakout of the Asia range, a non-SMC benchmark */
   breakout: DatVariantResult;
+  /** New York breakout of the London session range, a non-SMC benchmark */
+  nyBreakout: DatVariantResult;
 }
 
 // ---- Journal -----------------------------------------------------------------

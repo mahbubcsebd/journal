@@ -5,7 +5,7 @@ import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { z } from 'zod';
 import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized, wsTokenUser } from './access.js';
-import { londonBreakout } from './breakout.js';
+import { londonBreakout, nyBreakout } from './breakout.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, getDb, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
@@ -196,7 +196,7 @@ app.get('/api/backtest/dat', async (req, res) => {
         datBacktest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles }),
         smcConfirmBacktest(candles, symbol, tf, { config, htfCandles, midCandles }),
       ]);
-      result = { ...dat, ...smc, breakout: londonBreakout(candles, tf, { config }) };
+      result = { ...dat, ...smc, breakout: londonBreakout(candles, tf, { config }), nyBreakout: nyBreakout(candles, tf, { config }) };
       if (datRuns.size >= DAT_CACHE_MAX) datRuns.delete(datRuns.keys().next().value!);
       datRuns.set(key, result);
     }

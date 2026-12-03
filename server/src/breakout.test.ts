@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tryFillPending } from './backtest.js';
-import { londonBreakout } from './breakout.js';
+import { londonBreakout, nyBreakout } from './breakout.js';
 import type { Candle, Setup } from './types.js';
 
 /** 2 Jan 2025, winter: London 07:00–10:00 UTC. */
@@ -21,6 +21,14 @@ test('closes at market at 21:00 UTC when neither stop nor target is hit', () => 
   const quiet = Array.from({ length: 12 }, (_, i) => h(9 + i, 103.5, 104, 103, 103.5));
   const r = londonBreakout([...asia, h(7, 101, 103.2, 101, 103), h(8, 103, 104, 102.5, 103.5), ...quiet, h(21, 104, 104, 104, 104)], 'H1');
   assert.equal(r.trades[0].resultR, 0.5);
+});
+
+test('New York breakout trades the London range in the New York window (winter: 12:00 UTC)', () => {
+  const london = [h(7, 101, 102, 100, 101), h(8, 101, 102, 100, 101), h(9, 101, 102, 100, 101)];
+  const r = nyBreakout([...asia, ...london, h(10, 101, 101.5, 100.5, 101), h(12, 101, 103.2, 101, 103), h(13, 103, 108, 102.5, 107.5)], 'H1');
+  assert.equal(r.stats.trades, 1);
+  assert.equal(r.trades[0].dir, 'bull');
+  assert.equal(r.trades[0].stop, 101);
 });
 
 test('skips timeframes above H1', () => {

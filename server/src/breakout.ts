@@ -1,7 +1,7 @@
 import { DEFAULT_BACKTEST_CONFIG, sessionAt, stepOpenTrade, type OpenTradeState } from './backtest.js';
 import type { PatternContext } from './dat/dat.js';
 import { openAtMarket, variantResult } from './datBacktest.js';
-import type { BacktestConfig, Candle, DatBacktestTrade, DatVariantResult, TF } from './types.js';
+import type { BacktestConfig, Candle, DatBacktestTrade, DatVariantResult, SessionKey, TF } from './types.js';
 import { TF_SECONDS } from './types.js';
 
 /**
@@ -64,6 +64,22 @@ function closeAtMarket(open: OpenTradeState, k: Candle, config: BacktestConfig):
 }
 
 export function londonBreakout(candles: readonly Candle[], tf: TF, options: { config?: Partial<BacktestConfig> } = {}): DatVariantResult {
+  return sessionBreakout(candles, tf, 'asia', 'london', options);
+}
+
+/** New York breakout of the London session range (London 07–10 local), signal in New York 07–10 local. */
+export function nyBreakout(candles: readonly Candle[], tf: TF, options: { config?: Partial<BacktestConfig> } = {}): DatVariantResult {
+  return sessionBreakout(candles, tf, 'london', 'newyork', options);
+}
+
+/** Range = `rangeSession` high/low of the UTC day; the first close outside it during `tradeSession` is the signal. */
+function sessionBreakout(
+  candles: readonly Candle[],
+  tf: TF,
+  rangeSession: SessionKey,
+  tradeSession: SessionKey,
+  options: { config?: Partial<BacktestConfig> } = {},
+): DatVariantResult {
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
   const recentFrom = candles[Math.floor(candles.length * RECENT_SPLIT)]?.time ?? 0;
   const trades: DatBacktestTrade[] = [];
@@ -98,9 +114,9 @@ export function londonBreakout(candles: readonly Candle[], tf: TF, options: { co
     }
 
     const session = sessionAt(k.time);
-    if (session === 'asia') {
+    if (session === rangeSession) {
       range = { ...range, high: Math.max(range.high, k.high), low: Math.min(range.low, k.low) };
-    } else if (session === 'london' && !open && !range.traded && range.high > range.low) {
+    } else if (session === tradeSession && !open && !range.traded && range.high > range.low) {
       next = signalFor(k, range);
       if (next) {
         range = { ...range, traded: true };
