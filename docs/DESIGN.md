@@ -38,6 +38,7 @@ src/components/ui (shadcn/ui pattern, Radix + cmdk): button, card, badge, input,
 - No generic uniform card grids; vary hierarchy and scale.
 
 ## SMC Desk (/desk)
+- Chart toolbar is one row of pickers: Timeframe / Mode / Quality = shadcn `Combobox`, Layers + View (split, lock M15, panel, full screen, replay, screenshot) = `DeskMenu` (components/desk/DeskMenu.tsx: same Popover+Command shell, toggles show a check and keep it open). Popups get `dark` class. Gold "Lock M15 plan" tag shows when locked and chart TF ≠ M15.
 - components/desk keep SMC class names (water/hull/deck/line/ink/mute/gold/jade/coral); globals.css `@theme inline` maps them onto Journal tokens (gold→warning, jade→profit, coral→loss).
 - Desk shell is always dark (`dark` class on its root): chart canvas colours (lib/desk/format.ts COLORS) are tuned for dark.
 - Fits inside app shell: rounded-xl bordered panel, height calc(100dvh-8rem) on lg.

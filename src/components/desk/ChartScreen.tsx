@@ -28,7 +28,9 @@ import DatPanel from "./DatPanel";
 import DrawingToolbar from "./DrawingToolbar";
 import HtfPane, { higherTimeframes, htfFor } from "./HtfPane";
 import SaveTradeDialog, { type SaveDraft } from "./SaveTradeDialog";
-import { buttonClass, Segmented } from "./ui";
+import { Combobox } from "@/components/ui/combobox";
+import { DeskMenu, deskTriggerClass } from "./DeskMenu";
+import { buttonClass } from "./ui";
 
 const SIMPLE_KEYS: (keyof Layers)[] = ["patterns", "blocks", "structure", "liquidity"];
 const PRO_KEYS: (keyof Layers)[] = ["patterns", "blocks", "structure", "liquidity", "fvg", "range", "sessions", "levels", "ote", "breakers", "swings"];
@@ -280,87 +282,74 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       }
     >
       <main className={full ? "fixed inset-0 z-40 flex flex-col bg-water" : "flex min-h-0 flex-col lg:overflow-hidden"}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2.5 lg:px-5">
-          <Segmented solid label={t("label.timeframe")} value={s.tf} onChange={setTf} options={TIMEFRAMES.map((x) => ({ value: x, label: tfLabel(x) }))} />
-          <Segmented
-            label={t("label.mode")}
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 lg:px-5">
+          <Combobox
+            aria-label={t("label.timeframe")}
+            value={s.tf}
+            onValueChange={(v) => setTf(v as TF)}
+            options={TIMEFRAMES.map((x) => ({ value: x, label: tfLabel(x) }))}
+            searchable={false}
+            className={`${deskTriggerClass} w-auto min-w-20 shadow-none`}
+            contentClassName="dark w-44 min-w-0"
+          />
+          <Combobox
+            aria-label={t("label.mode")}
             value={s.mode}
-            onChange={(mode) => set({ mode, layers: mode === "simple" ? SIMPLE_LAYERS : PRO_LAYERS })}
+            onValueChange={(v) => {
+              const mode = v === "pro" ? "pro" : "simple";
+              set({ mode, layers: mode === "simple" ? SIMPLE_LAYERS : PRO_LAYERS });
+            }}
             options={[
               { value: "simple", label: t("mode.simple") },
               { value: "pro", label: t("mode.pro") },
             ]}
+            className={`${deskTriggerClass} w-auto min-w-20 shadow-none`}
+            contentClassName="dark w-44 min-w-0"
           />
-          <div className="ml-auto flex gap-1.5">
-            {!replay && (
-              <button type="button" className={buttonClass} onClick={startReplay}>
-                {t("action.replay")}
-              </button>
-            )}
-            {canSplit && !replay && (
-              <button
-                type="button"
-                className={`${buttonClass} aria-pressed:border-gold aria-pressed:text-gold`}
-                onClick={() => set({ split: !s.split })}
-                aria-pressed={s.split}
-              >
-                {t("action.split")}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`${buttonClass} aria-pressed:border-gold aria-pressed:text-gold`}
-              onClick={() => set({ lockPlan: !s.lockPlan })}
-              aria-pressed={s.lockPlan}
-              title={t("action.lockPlan.hint")}
-            >
+          <DeskMenu
+            label={t("label.layers")}
+            badge={`${keys.filter((k) => s.layers[k]).length}/${keys.length}`}
+            groups={[
+              keys.map((key) => ({
+                key,
+                label: t(`layer.${key}`),
+                checked: s.layers[key],
+                onSelect: () => set({ layers: { ...s.layers, [key]: !s.layers[key] } }),
+              })),
+            ]}
+          />
+          <Combobox
+            aria-label={t("label.quality")}
+            value={String(s.minScore)}
+            onValueChange={(v) => set({ minScore: Number(v) === 4 ? 4 : Number(v) === 3 ? 3 : 0 })}
+            options={[
+              { value: "0", label: `${t("label.quality")}: ${t("quality.all")}` },
+              { value: "3", label: `${t("label.quality")}: 3+` },
+              { value: "4", label: `${t("label.quality")}: 4+` },
+            ]}
+            className={`${deskTriggerClass} w-auto shadow-none`}
+            contentClassName="dark w-52 min-w-0"
+          />
+          {s.lockPlan && s.tf !== PLAN_TF && (
+            <span className="rounded-md border border-gold/40 px-2 py-1 text-[12px] font-semibold text-gold" title={t("action.lockPlan.hint")}>
               {t("action.lockPlan")}
-            </button>
-            <button type="button" className={buttonClass} onClick={screenshot}>
-              {t("action.screenshot")}
-            </button>
-            <button
-              type="button"
-              className={`${buttonClass} hidden lg:inline-block`}
-              onClick={toggleBrief}
-              aria-expanded={briefOpen}
-              aria-controls="desk-brief"
-              title={t("action.brief.key")}
-            >
-              {t(briefOpen ? "action.brief.hide" : "action.brief.show")}
-            </button>
-            <button type="button" className={buttonClass} onClick={() => setFull((v) => !v)} aria-pressed={full}>
-              {t(full ? "action.exitFull" : "action.full")}
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 lg:px-5">
-          <div className="flex flex-wrap gap-1.5">
-            {keys.map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={s.layers[key]}
-                onClick={() => set({ layers: { ...s.layers, [key]: !s.layers[key] } })}
-                className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${
-                  s.layers[key] ? "border-mute bg-deck text-ink" : "border-line text-mute hover:text-ink"
-                }`}
-              >
-                {t(`layer.${key}`)}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2 text-[13px] text-mute lg:ml-auto">
-            {t("label.quality")}
-            <Segmented
-              label={t("label.quality")}
-              value={s.minScore}
-              onChange={(minScore) => set({ minScore })}
-              options={[
-                { value: 0, label: t("quality.all") },
-                { value: 3, label: "3+" },
-                { value: 4, label: "4+" },
+            </span>
+          )}
+          <div className="ml-auto">
+            <DeskMenu
+              label={t("label.view")}
+              align="end"
+              groups={[
+                [
+                  ...(canSplit && !replay ? [{ key: "split", label: t("action.split"), checked: s.split, onSelect: () => set({ split: !s.split }) }] : []),
+                  { key: "lock", label: t("action.lockPlan"), hint: t("action.lockPlan.hint"), checked: s.lockPlan, onSelect: () => set({ lockPlan: !s.lockPlan }) },
+                  { key: "brief", label: t("action.brief.show"), hint: t("action.brief.key"), checked: briefOpen, onSelect: toggleBrief },
+                  { key: "full", label: t("action.full"), checked: full, onSelect: () => setFull((v) => !v) },
+                ],
+                [
+                  ...(!replay ? [{ key: "replay", label: t("action.replay"), onSelect: startReplay }] : []),
+                  { key: "shot", label: t("action.screenshot"), onSelect: screenshot },
+                ],
               ]}
             />
           </div>

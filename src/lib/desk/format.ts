@@ -111,6 +111,7 @@ export function downloadFile(name: string, content: string | Blob, type = "text/
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Display form of a timeframe code, number first, minutes lowercase: "M15" → "15m", "H1" → "1H", "MN1" → "1MN". */
+/** Display form of a timeframe code, number first, minutes lowercase: "M15" → "15m", "H1" → "1H", "MN1" → "1M", "Y1" → "1Y". */
+const TF_UNIT: Record<string, string> = { M: "m", MN: "M" };
 export const tfLabel = (tf: string) =>
-  tf.replace(/^(MN|M|H|D|W)(\d+)$/, (_, unit: string, n: string) => `${n}${unit === "M" ? "m" : unit}`);
+  tf.replace(/^(MN|M|H|D|W|Y)(\d+)$/, (_, unit: string, n: string) => `${n}${TF_UNIT[unit] ?? unit}`);
