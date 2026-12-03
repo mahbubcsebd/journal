@@ -14,7 +14,7 @@ import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
 import { breakoutSlot, sessionBreakout, type BreakoutKind, type SessionBreakout } from "@/lib/desk/londonBreakout";
 import { upcomingEntries } from "@/lib/desk/upcomingEntries";
-import { isTradeStyle, STYLE_PLAN_TF, STYLE_PROVEN, TRADE_STYLES } from "@/lib/desk/tradeStyle";
+import { isTradeStyle, STYLE_BREAKOUTS, STYLE_PLAN_TF, STYLE_PROVEN, TRADE_STYLES } from "@/lib/desk/tradeStyle";
 import { useBreakoutAlert } from "@/lib/desk/useBreakoutAlert";
 import { TF_SECONDS, TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
 import { useConfirmAlert } from "@/lib/desk/useConfirmAlert";
@@ -265,22 +265,26 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const boNow = replay ? (replay.candles[replay.index]?.time ?? 0) + TF_SECONDS[planTf] : now;
   const londonBo = useMemo(() => sessionBreakout("london", planCandles, planTf, boNow), [planCandles, planTf, boNow]);
   const nyBo = useMemo(() => sessionBreakout("ny", planCandles, planTf, boNow), [planCandles, planTf, boNow]);
-  const breakouts = useMemo(() => [londonBo, nyBo].filter((b): b is SessionBreakout => b !== null), [londonBo, nyBo]);
+  const withBreakouts = STYLE_BREAKOUTS[s.style] ?? true;
+  const breakouts = useMemo(
+    () => (withBreakouts ? [londonBo, nyBo].filter((b): b is SessionBreakout => b !== null) : []),
+    [withBreakouts, londonBo, nyBo],
+  );
   const boMuted = Boolean(replay) || newsBlock !== null;
-  useBreakoutAlert({ symbol: s.symbol, read: londonBo, digits: feed.digits, muted: boMuted, push: toast });
-  useBreakoutAlert({ symbol: s.symbol, read: nyBo, digits: feed.digits, muted: boMuted, push: toast });
+  useBreakoutAlert({ symbol: s.symbol, read: withBreakouts ? londonBo : null, digits: feed.digits, muted: boMuted, push: toast });
+  useBreakoutAlert({ symbol: s.symbol, read: withBreakouts ? nyBo : null, digits: feed.digits, muted: boMuted, push: toast });
   const entries = useMemo(
     () =>
       upcomingEntries({
         setup,
         confirm,
         breakouts,
-        slots: BREAKOUT_KINDS.map((k) => breakoutSlot(k, planTf, boNow)).filter((x) => x !== null),
+        slots: withBreakouts ? BREAKOUT_KINDS.map((k) => breakoutSlot(k, planTf, boNow)).filter((x) => x !== null) : [],
         price,
         now: boNow,
         smcUntested: !STYLE_PROVEN[s.style],
       }),
-    [setup, confirm, breakouts, planTf, boNow, price, s.style],
+    [setup, confirm, breakouts, withBreakouts, planTf, boNow, price, s.style],
   );
   const openBreakoutSave = (read: SessionBreakout) => {
     const trade = read.status === "open" ? read.trade : null;
