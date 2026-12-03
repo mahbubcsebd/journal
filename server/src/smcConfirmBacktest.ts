@@ -9,6 +9,8 @@ import {
 } from './backtest.js';
 import { atrSeries, detectPatterns, type CandlePattern } from './dat/candlePatterns.js';
 import type { PatternContext } from './dat/dat.js';
+import { findFvgLevelSetup } from './dat/fvgLevel.js';
+import { createKeyLevelTracker } from './dat/keyLevels.js';
 import { openAtMarket, variantResult } from './datBacktest.js';
 import type { BacktestConfig, Candle, DatBacktestTrade, DatVariantResult, Setup, TF } from './types.js';
 import { HTF, TF_SECONDS } from './types.js';
@@ -23,12 +25,17 @@ import { HTF, TF_SECONDS } from './types.js';
  * smcCandle: same entry, stop beyond the confirmation candle instead.
  * smcAligned: smcLimit, taken only when H4, H1 and M15 trends all agree with the setup
  *            (D.A.T triple alignment). M15 only, needs H1 candles.
+ * fvgLevel:  the video's D.A.T rule: triple alignment, an untouched M15 FVG with a
+ *            key level (PDH/PDL/PWH/PWL or session high/low) inside it, limit at
+ *            the near edge, target at least 1:3 (dat/fvgLevel.ts).
  * A confirmation setup is dropped, with no loss, when price hits the SMC stop or
  * no confirmation comes within CONFIRM_BARS of the touch.
  */
 
-export type SmcVariant = 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned';
-const VARIANTS: readonly SmcVariant[] = ['smcLimit', 'smcZone', 'smcCandle', 'smcAligned'];
+export type SmcVariant = 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned' | 'fvgLevel';
+const VARIANTS: readonly SmcVariant[] = ['smcLimit', 'smcZone', 'smcCandle', 'smcAligned', 'fvgLevel'];
+/** Variants that need H4 + H1 + M15 alignment, M15 runs only. */
+const ALIGNED_ONLY: readonly SmcVariant[] = ['smcAligned', 'fvgLevel'];
 /** Triple alignment needs this chart timeframe, its HTF (H4) and the middle timeframe. */
 export const ALIGN_TF: TF = 'M15';
 export const ALIGN_MID_TF: TF = 'H1';
@@ -128,11 +135,10 @@ function stepState(v: SmcVariant, st: State, candles: readonly Candle[], i: numb
     if (!st.open) st.dropped++;
   } else if (st.pending) {
     const res = tryFillPending(st.pending, k, i, config);
-    if (res.status === 'closed') st.trades.push({ ...res.trade, pattern: 'limit', confluence: 0 });
+    if (res.status === 'closed') st.trades.push({ ...res.trade, pattern: st.pattern, confluence: 0 });
     if (res.status === 'opened') st.open = res.open;
     if (res.status === 'cancelled') st.dropped++;
     if (res.status !== 'pending') st.pending = null;
-    st.pattern = 'limit';
     return;
   } else if (st.waiting) {
     const res = stepWaiting(st.waiting, candles, i, atr);
@@ -157,7 +163,7 @@ export async function smcConfirmBacktest(
   symbol: string,
   tf: TF,
   options: { config?: Partial<BacktestConfig>; htfCandles?: readonly Candle[]; midCandles?: readonly Candle[] } = {},
-): Promise<Record<Exclude<SmcVariant, 'smcAligned'>, DatVariantResult> & { smcAligned?: DatVariantResult }> {
+): Promise<Record<Exclude<SmcVariant, 'smcAligned' | 'fvgLevel'>, DatVariantResult> & { smcAligned?: DatVariantResult; fvgLevel?: DatVariantResult }> {
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
   const htf = options.htfCandles?.length ? HTF[tf] : null;
   const htfTrendAt = createHtfTrendTracker(options.htfCandles, htf, symbol);
@@ -166,8 +172,9 @@ export async function smcConfirmBacktest(
   const ltfSec = TF_SECONDS[tf];
   const atr = atrSeries(candles);
   const n = candles.length;
-  const states: Record<SmcVariant, State> = { smcLimit: newState(), smcZone: newState(), smcCandle: newState(), smcAligned: newState() };
-  const variants = canAlign ? VARIANTS : VARIANTS.filter((v) => v !== 'smcAligned');
+  const states: Record<SmcVariant, State> = { smcLimit: newState(), smcZone: newState(), smcCandle: newState(), smcAligned: newState(), fvgLevel: newState() };
+  const variants = canAlign ? VARIANTS : VARIANTS.filter((v) => !ALIGNED_ONLY.includes(v));
+  const levelsAt = createKeyLevelTracker(candles);
   const start = Math.min(120, Math.max(60, n - 1));
 
   for (let i = start; i < n; i++) {
@@ -182,12 +189,25 @@ export async function smcConfirmBacktest(
       if (setup && !setup.tapped) {
         const aligned = canAlign && a.trend === setup.dir && htfTrend === setup.dir && midTrendAt(k.time + ltfSec) === setup.dir;
         for (const v of idle) {
+          if (v === 'fvgLevel') continue;
           const st = states[v];
           if (st.used.has(setup.obId)) continue;
           if (v === 'smcAligned' && !aligned) continue;
           st.used.add(setup.obId);
-          if (v === 'smcLimit' || v === 'smcAligned') st.pending = { setup, signalTime: k.time, index: i };
-          else st.waiting = { setup, signalTime: k.time, index: i, touchIndex: null };
+          if (v === 'smcLimit' || v === 'smcAligned') {
+            st.pending = { setup, signalTime: k.time, index: i };
+            st.pattern = 'limit';
+          } else st.waiting = { setup, signalTime: k.time, index: i, touchIndex: null };
+        }
+      }
+      const fl = states.fvgLevel;
+      if (canAlign && !busy(fl) && a.trend !== 'neutral' && htfTrend === a.trend && midTrendAt(k.time + ltfSec) === a.trend) {
+        const targets = a.liquidity.filter((l) => !l.swept).map((l) => l.price);
+        const found = findFvgLevelSetup({ dir: a.trend, fvgs: a.fvgs, levels: levelsAt(i), targets, price: k.close, atr: atr[i] });
+        if (found && !fl.used.has(found.obId)) {
+          fl.used.add(found.obId);
+          fl.pending = { setup: found, signalTime: k.time, index: i };
+          fl.pattern = found.level.kind;
         }
       }
     }
@@ -199,6 +219,11 @@ export async function smcConfirmBacktest(
     smcLimit: variantResult(states.smcLimit.trades, states.smcLimit.dropped, recentFrom),
     smcZone: variantResult(states.smcZone.trades, states.smcZone.dropped, recentFrom),
     smcCandle: variantResult(states.smcCandle.trades, states.smcCandle.dropped, recentFrom),
-    ...(canAlign ? { smcAligned: variantResult(states.smcAligned.trades, states.smcAligned.dropped, recentFrom) } : {}),
+    ...(canAlign
+      ? {
+          smcAligned: variantResult(states.smcAligned.trades, states.smcAligned.dropped, recentFrom),
+          fvgLevel: variantResult(states.fvgLevel.trades, states.fvgLevel.dropped, recentFrom),
+        }
+      : {}),
   };
 }
