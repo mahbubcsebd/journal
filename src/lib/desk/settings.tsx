@@ -68,6 +68,8 @@ export interface Settings {
   maxLossR: number;
   /** SMC setup entry: limit order at the zone, or wait for a confirmation candle (candle stop) */
   entryMode: "limit" | "confirm";
+  /** right-hand brief panel shown next to the chart on desktop */
+  briefOpen: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -88,6 +90,7 @@ const DEFAULTS: Settings = {
   maxTrades: 3,
   maxLossR: 2,
   entryMode: "limit",
+  briefOpen: true,
 };
 
 const KEY = "smc-desk-settings-v1";

@@ -1,10 +1,9 @@
 "use client";
 
-import { fmt, lotSize } from "@/lib/desk/format";
-import { preTradeChecks, type PreTradeItem } from "@/lib/desk/positionRisk";
+import { fmt, lotSize, tfLabel } from "@/lib/desk/format";
+import type { PreTradeItem } from "@/lib/desk/positionRisk";
 import { useSettings, useT, type T } from "@/lib/desk/settings";
-import type { Analysis, OpenPosition, Setup } from "@/lib/desk/types";
-import { usePositionRisks } from "@/lib/desk/usePositionRisks";
+import type { Analysis, Setup } from "@/lib/desk/types";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
 import { CheckRow } from "./BriefSections";
 
@@ -14,42 +13,36 @@ interface Props {
   /** entry and stop of the trade the user would take now */
   entry: number;
   stop: number;
-  confirmed: boolean;
+  items: readonly PreTradeItem[];
+  /** spread as a share of the stop distance */
+  spreadShare: number | null;
   newsTitle: string | null;
-  positions: readonly OpenPosition[];
-  digits: number;
 }
 
 function itemText(item: PreTradeItem, p: Props, t: T, lots: string, money: string, pct: number) {
   const dir = t(p.setup.dir === "bull" ? "word.bullish" : "word.bearish");
   switch (item.key) {
     case "trend":
-      return t("pre.trend", { tf: p.analysis.tf, htf: p.analysis.htf ?? t("dat.htf"), dir });
+      return t("pre.trend", { tf: tfLabel(p.analysis.tf), htf: p.analysis.htf ? tfLabel(p.analysis.htf) : t("dat.htf"), dir });
     case "confirm":
       return t(item.ok ? "pre.confirm.ok" : "pre.confirm");
     case "lot":
       return item.ok ? t("pre.lot", { lots, money, pct }) : t("pre.lot.over");
     case "news":
       return p.newsTitle ? t("pre.news.hit", { title: p.newsTitle }) : t("pre.news");
+    case "spread":
+      return t(item.ok ? "pre.spread" : "pre.spread.wide", { pct: Math.round((p.spreadShare ?? 0) * 100) });
   }
 }
 
-/** The four checks to pass before every trade, under the setup. */
+/** The checks to pass before every trade, under the setup. */
 export default function PreTradeChecklist(props: Props) {
   const t = useT();
   const { s } = useSettings();
   const info = useSymbolInfo(props.analysis.symbol);
-  const { overRisk } = usePositionRisks(props.positions, props.analysis.symbol);
   const riskMoney = (s.balance * s.riskPct) / 100;
   const lot = lotSize(props.analysis.symbol, props.entry, props.stop, riskMoney, info);
-  const items = preTradeChecks({
-    trend: props.analysis.trend,
-    htfTrend: props.analysis.htfTrend,
-    setupDir: props.setup.dir,
-    confirmed: props.confirmed,
-    overRisk,
-    newsNear: props.newsTitle !== null,
-  });
+  const items = props.items;
   const ready = items.every((x) => x.ok);
   const lots = lot.lots >= 0.01 ? lot.lots.toFixed(2) : "0.00";
 

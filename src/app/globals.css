@@ -356,10 +356,38 @@
   pointer-events: none;
 }
 
-/* SMC Desk: thin scrollbar for the brief column, live-status pulse. */
+/* SMC Desk: slim scrollbar for scroll panels (faint at rest, clearer on hover), live-status pulse. */
 .brief-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  --scroll-thumb: color-mix(in oklch, var(--muted-foreground) 22%, transparent);
+  --scroll-thumb-hover: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  scrollbar-gutter: stable;
+}
+.brief-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.brief-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.brief-scroll::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+}
+.brief-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb-hover);
+}
+.brief-scroll::-webkit-scrollbar-thumb:active {
+  background: var(--muted-foreground);
+}
+/* Firefox has no ::-webkit-scrollbar; Chrome would ignore the rules above if these were set for it too. */
+@supports not selector(::-webkit-scrollbar) {
+  .brief-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+  .brief-scroll:hover {
+    scrollbar-color: var(--scroll-thumb-hover) transparent;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

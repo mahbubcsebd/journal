@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fmt } from "@/lib/desk/format";
+import { fmt, tfLabel } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import { TIMEFRAMES, type OpenPosition, type TF } from "@/lib/desk/types";
 import { useSymbolDrawings } from "@/lib/desk/useDrawings";
@@ -76,7 +76,7 @@ function WatchlistPane({
             >
               {TIMEFRAMES.map((x) => (
                 <option key={x} value={x} className="bg-hull">
-                  {x}
+                  {tfLabel(x)}
                 </option>
               ))}
             </select>
@@ -135,7 +135,7 @@ export default function WatchlistGrid({
             setBaseTf(next);
             setOverrides({});
           }}
-          options={GRID_TFS.map((tf) => ({ value: tf, label: tf }))}
+          options={GRID_TFS.map((tf) => ({ value: tf, label: tfLabel(tf) }))}
         />
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

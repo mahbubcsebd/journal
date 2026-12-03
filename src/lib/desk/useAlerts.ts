@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { fmt } from "./format";
+import { fmt, tfLabel } from "./format";
 import { useSettings, useT } from "./settings";
 import type { Analysis } from "./types";
 
@@ -53,7 +53,7 @@ export function useAlerts(analysis: Analysis | null, price: number | null, digit
     if (!before || before.key !== key) return;
 
     const messages: string[] = [];
-    const tag = `${analysis.symbol} ${analysis.tf}`;
+    const tag = `${analysis.symbol} ${tfLabel(analysis.tf)}`;
     if (setup && now.obId !== before.obId) {
       messages.push(t(setup.dir === "bull" ? "alert.newBuy" : "alert.newSell", { tag, price: fmt(setup.entry, digits), grade: setup.grade }));
     } else if (setup && inside && !before.inside) {

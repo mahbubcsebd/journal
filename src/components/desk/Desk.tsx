@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, fmt } from "@/lib/desk/format";
+import { api, fmt, tfLabel } from "@/lib/desk/format";
 import { syncPaperTrades } from "@/server/actions/desk-trades";
 import { SettingsProvider, useSettings, useT } from "@/lib/desk/settings";
 import { TF_SECONDS, type PriceAlert, type TF } from "@/lib/desk/types";
@@ -205,7 +205,7 @@ function Shell() {
           </span>
           {feed.status === "live" && (
             <span className="text-[13px] tabular-nums text-mute" title={t("label.countdown")}>
-              {s.tf} <Countdown closeAt={closeAt} />
+              {tfLabel(s.tf)} <Countdown closeAt={closeAt} />
             </span>
           )}
           <NewsPill events={news?.events ?? []} nextEvent={news?.nextEvent} />

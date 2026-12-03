@@ -1,7 +1,7 @@
 "use client";
 
 import { MIN_CONFLUENCE, MIN_RR, type DatGroup, type DatItem, type DatResult, type DatVerdict } from "@/lib/desk/dat";
-import { fmt, fmtTime } from "@/lib/desk/format";
+import { fmt, fmtTime, tfLabel } from "@/lib/desk/format";
 import { useT, type T } from "@/lib/desk/settings";
 import type { Dir, TF } from "@/lib/desk/types";
 import { CheckRow } from "./BriefSections";
@@ -29,7 +29,7 @@ function itemText(item: DatItem, r: DatResult, p: Props, t: T) {
         ? t("dat.item.levels.ok", { s: fmt(r.support ?? 0, p.digits), r: fmt(r.resistance ?? 0, p.digits) })
         : t("dat.item.levels");
     case "trend":
-      return r.dir ? t("dat.item.trend.ok", { tf: p.tf, dir: t(`word.${r.dir}`) }) : t("dat.item.trend", { tf: p.tf });
+      return r.dir ? t("dat.item.trend.ok", { tf: tfLabel(p.tf), dir: t(`word.${r.dir}`) }) : t("dat.item.trend", { tf: tfLabel(p.tf) });
     case "retrace":
       return t(`dat.item.retrace.${dir}`);
     case "confirm":
@@ -37,7 +37,7 @@ function itemText(item: DatItem, r: DatResult, p: Props, t: T) {
         ? t("dat.item.confirm.ok", { name: t(`pat.${r.trigger.kind}`), time: fmtTime(r.trigger.time, p.localTime) })
         : t("dat.item.confirm");
     case "timeframe":
-      return t("dat.item.timeframe", { htf: p.htf ?? t("dat.htf") });
+      return t("dat.item.timeframe", { htf: p.htf ? tfLabel(p.htf) : t("dat.htf") });
     case "confluence": {
       const factors = r.trigger?.factors ?? [];
       const names = factors.map((f) => t(f === "location" ? `fac.location.${dir}` : `fac.${f}`)).join(", ");
@@ -90,7 +90,7 @@ export default function DatPanel(props: Props) {
       {r.next && (
         <p className="mt-4 rounded-md border border-gold/40 bg-gold/10 px-3 py-2 text-[13px]">
           <span className="font-semibold text-gold">{t("dat.next")} </span>
-          {t(`dat.next.${r.next}`, { dir: t(r.dir === "bear" ? "word.bearish" : "word.bullish"), htf: props.htf ?? t("dat.htf") })}
+          {t(`dat.next.${r.next}`, { dir: t(r.dir === "bear" ? "word.bearish" : "word.bullish"), htf: props.htf ? tfLabel(props.htf) : t("dat.htf") })}
         </p>
       )}
 

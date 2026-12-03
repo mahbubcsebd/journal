@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fmt, fmtTime } from "@/lib/desk/format";
+import { fmt, fmtTime, tfLabel } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import { TIMEFRAMES, type AlertCondition, type PriceAlert, type TF } from "@/lib/desk/types";
 import type { PushState } from "@/lib/desk/usePush";
@@ -26,8 +26,8 @@ const CONDITIONS: readonly AlertCondition[] = ["above", "below", "zone_ob", "zon
 
 function describeAlert(a: PriceAlert, t: (k: string, vars?: Record<string, string | number>) => string): string {
   const condLabel = t(`alerts.cond.${a.condition}`);
-  if (a.targetPrice !== null) return `${a.symbol} ${a.tf} · ${condLabel} ${fmt(a.targetPrice, a.digits)}`;
-  return `${a.symbol} ${a.tf} · ${condLabel}`;
+  if (a.targetPrice !== null) return `${a.symbol} ${tfLabel(a.tf)} · ${condLabel} ${fmt(a.targetPrice, a.digits)}`;
+  return `${a.symbol} ${tfLabel(a.tf)} · ${condLabel}`;
 }
 
 export default function AlertsSheet({
@@ -133,7 +133,7 @@ export default function AlertsSheet({
             <select className={`${inputClass} mt-1 text-ink`} value={tf} onChange={(e) => setTf(e.target.value as TF)}>
               {TIMEFRAMES.map((frame) => (
                 <option key={frame} value={frame}>
-                  {frame}
+                  {tfLabel(frame)}
                 </option>
               ))}
             </select>

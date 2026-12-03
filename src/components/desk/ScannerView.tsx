@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Segmented } from "@/components/desk/ui";
-import { api, fmt } from "@/lib/desk/format";
+import { api, fmt, tfLabel } from "@/lib/desk/format";
 import { useT } from "@/lib/desk/settings";
 import type { CurrencyStrengthRow, OpenPosition, ScanRow, StrengthResponse, TF } from "@/lib/desk/types";
 import WatchlistGrid from "./WatchlistGrid";
 
 const TREND_COLOR = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" } as const;
-const STRENGTH_TFS: { value: TF; label: string }[] = (["M15", "M30", "H1", "H4", "D1", "W1", "MN1"] as const).map((x) => ({ value: x, label: x }));
+const STRENGTH_TFS: { value: TF; label: string }[] = (["M15", "M30", "H1", "H4", "D1", "W1", "MN1"] as const).map((x) => ({ value: x, label: tfLabel(x) }));
 
 export default function ScannerView({
   symbols = ["XAUUSD", "EURUSD", "GBPUSD"],
@@ -114,7 +114,7 @@ export default function ScannerView({
                       className="grid w-full grid-cols-[5.5rem_1fr_auto] items-center gap-x-4 px-1 py-3 text-left hover:bg-hull sm:grid-cols-[7rem_5rem_1fr_auto]"
                     >
                       <span>
-                        <span className="font-semibold">{r.symbol}</span> <span className="text-mute">{r.tf}</span>
+                        <span className="font-semibold">{r.symbol}</span> <span className="text-mute">{tfLabel(r.tf)}</span>
                       </span>
                       <span className={`hidden text-[13px] font-semibold sm:block ${TREND_COLOR[r.trend]}`}>{t(`trend.${r.trend}`)}</span>
                       {r.setup ? (

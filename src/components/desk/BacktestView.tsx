@@ -1,6 +1,6 @@
 'use client';
 
-import { api, downloadFile, fmtTime } from '@/lib/desk/format';
+import { api, downloadFile, fmtTime, tfLabel } from '@/lib/desk/format';
 import { useSettings, useT } from '@/lib/desk/settings';
 import { TIMEFRAMES, type BacktestResult, type DatBacktestResult, type TF } from '@/lib/desk/types';
 import { useState } from 'react';
@@ -135,7 +135,7 @@ function BacktestPanel({
           label={t('label.timeframe')}
           value={tf}
           onChange={(v: TF) => setTf(v)}
-          options={TIMEFRAMES.map((x) => ({ value: x, label: x }))}
+          options={TIMEFRAMES.map((x) => ({ value: x, label: tfLabel(x) }))}
         />
         <button
           type="button"
@@ -207,7 +207,7 @@ function BacktestPanel({
           <p className="mt-6 text-[13px] text-mute">
             {t('bt.period', {
               symbol: datResult.symbol,
-              tf: datResult.tf,
+              tf: tfLabel(datResult.tf),
               n: datResult.candles,
               from: fmtTime(datResult.from, localTime),
               to: fmtTime(datResult.to, localTime),
@@ -222,7 +222,7 @@ function BacktestPanel({
           <p className="mt-6 text-[13px] text-mute">
             {t('bt.period', {
               symbol: result.symbol,
-              tf: result.tf,
+              tf: tfLabel(result.tf),
               n: result.candles,
               from: fmtTime(result.from, localTime),
               to: fmtTime(result.to, localTime),

@@ -2,7 +2,7 @@ import type { Dir, OpenPosition, SymbolInfo } from "./types";
 
 /**
  * Risk checks for trades: money at risk on open positions, and the pre-trade
- * checklist (trend, confirmation, lot size, news).
+ * checklist (trend, confirmation, lot size, news, spread).
  */
 
 /** Money lost per 1.0 lot when price moves from `entry` to `stop` (account in USD). */
@@ -41,7 +41,16 @@ export function positionRisk(p: OpenPosition, balance: number, limit: number, in
   return { ticket: p.ticket, risk, pct: balance > 0 ? risk / balance : null, over: risk > limit * 1.001, exact };
 }
 
-export type PreTradeKey = "trend" | "confirm" | "lot" | "news";
+export type PreTradeKey = "trend" | "confirm" | "lot" | "news" | "spread";
+
+/** A spread above this share of the stop distance eats too much of the trade. */
+export const MAX_SPREAD_SHARE = 0.1;
+
+/** Spread as a share of the stop distance; null when either is unknown. */
+export function spreadShare(spread: number | null, entry: number, stop: number): number | null {
+  const risk = Math.abs(entry - stop);
+  return spread !== null && spread > 0 && risk > 0 ? spread / risk : null;
+}
 
 export interface PreTradeItem {
   key: PreTradeKey;
@@ -58,6 +67,8 @@ export interface PreTradeInput {
   overRisk: boolean;
   /** high-impact news within the window */
   newsNear: boolean;
+  /** from `spreadShare`; the check is left out while unknown */
+  spreadShare?: number | null;
 }
 
 export function preTradeChecks(i: PreTradeInput): PreTradeItem[] {
@@ -66,5 +77,6 @@ export function preTradeChecks(i: PreTradeInput): PreTradeItem[] {
     { key: "confirm", ok: i.confirmed },
     { key: "lot", ok: !i.overRisk },
     { key: "news", ok: !i.newsNear },
+    ...(typeof i.spreadShare === "number" ? [{ key: "spread" as const, ok: i.spreadShare <= MAX_SPREAD_SHARE }] : []),
   ];
 }

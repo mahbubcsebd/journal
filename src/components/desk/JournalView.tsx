@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { api, downloadFile, fmt, fmtR, fmtTime } from "@/lib/desk/format";
+import { api, downloadFile, fmt, fmtR, fmtTime, tfLabel } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
 import type { Emotion, JournalAnalytics as JournalAnalyticsData, JournalTrade, TradeStatus } from "@/lib/desk/types";
 import { useNowSec } from "@/lib/desk/useNews";
 import { notifyJournalChanged } from "@/lib/desk/useRiskGuard";
+import ConditionStats from "./ConditionStats";
 import JournalAnalytics from "./JournalAnalytics";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
 import { buttonClass, inputClass, Modal, Stat } from "./ui";
@@ -55,7 +56,7 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
           {isMt5 ? (
             <span className="rounded border border-line px-1.5 py-0.5 text-[11px] font-semibold text-gold">{t("journal.mt5Badge")}</span>
           ) : (
-            <span className="text-mute">{trade.tf}</span>
+            <span className="text-mute">{tfLabel(trade.tf)}</span>
           )}{" "}
           <span className={trade.dir === "bull" ? "text-jade" : "text-coral"}>{t(trade.dir === "bull" ? "scan.buy" : "scan.sell")}</span>{" "}
           <span className="tabular-nums">{fmt(trade.entry, d)}</span>
@@ -163,7 +164,7 @@ function TradeRow({ trade, onChange, onDelete }: { trade: JournalTrade; onChange
                 />
               </button>
               {previewOpen && (
-                <Modal title={`${trade.symbol} ${trade.tf} · ${t("journal.chartSnapshot")}`} onClose={() => setPreviewOpen(false)}>
+                <Modal title={`${trade.symbol} ${tfLabel(trade.tf)} · ${t("journal.chartSnapshot")}`} onClose={() => setPreviewOpen(false)}>
                   <Image
                     unoptimized
                     src={trade.chartImage}
@@ -300,6 +301,7 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
             </dl>
 
             {analytics && <JournalAnalytics analytics={analytics} localTime={s.localTime} />}
+            <ConditionStats trades={trades} />
 
             {byEmotion.length > 0 && (
               <>

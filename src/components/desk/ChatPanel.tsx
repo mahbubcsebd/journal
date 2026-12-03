@@ -1,5 +1,6 @@
 "use client";
 
+import { tfLabel } from "@/lib/desk/format";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/desk/settings";
 import { useChat } from "@/lib/desk/useChat";
@@ -67,7 +68,7 @@ export default function ChatPanel({ symbol, tf, tab }: Props) {
             <header className="flex items-center gap-3 border-b border-line px-4 py-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-[16px] font-semibold">{t("chat.title")}</h2>
-                <p className="text-[12px] text-mute">{t("chat.context", { symbol, tf })}</p>
+                <p className="text-[12px] text-mute">{t("chat.context", { symbol, tf: tfLabel(tf) })}</p>
               </div>
               {chat.messages.length > 0 && (
                 <button type="button" onClick={chat.clear} className="rounded-md px-2 py-1 text-[13px] text-mute hover:text-ink">

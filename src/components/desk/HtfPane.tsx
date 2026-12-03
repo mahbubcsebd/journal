@@ -1,5 +1,6 @@
 "use client";
 
+import { tfLabel } from "@/lib/desk/format";
 import { useEffect, useRef, useState } from "react";
 import { useSettings, useT } from "@/lib/desk/settings";
 import { TF_SECONDS, TIMEFRAMES, type OpenPosition, type TF } from "@/lib/desk/types";
@@ -65,7 +66,7 @@ export default function HtfPane({ tf, mainTf, positions }: { tf: TF; mainTf: TF;
           >
             {higherTimeframes(mainTf).map((x) => (
               <option key={x} value={x} className="bg-hull">
-                {x}
+                {tfLabel(x)}
               </option>
             ))}
           </select>

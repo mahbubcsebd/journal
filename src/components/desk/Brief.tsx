@@ -1,6 +1,6 @@
 "use client";
 
-import { fmt, lotSize } from "@/lib/desk/format";
+import { fmt, lotSize, tfLabel } from "@/lib/desk/format";
 import { useSettings, useT, type T } from "@/lib/desk/settings";
 import {
   TIMEFRAMES,
@@ -15,6 +15,7 @@ import {
 import { matchesSymbol } from "@/lib/desk/useAccount";
 import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
+import CopyPrice from "./CopyPrice";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
 import PositionRiskBanner from "./PositionRiskBanner";
 import ReactionZones from "./ReactionZones";
@@ -52,7 +53,7 @@ export const TREND_COLOR: Record<Trend, string> = { bull: "text-jade", bear: "te
 const LIGHT_COLOR: Record<Light, string> = { ready: "bg-jade", wait: "bg-gold", avoid: "bg-coral" };
 
 function summary(a: Analysis, price: number, digits: number, t: T) {
-  const parts = [t(`sum.trend.${a.trend}`, { tf: a.tf })];
+  const parts = [t(`sum.trend.${a.trend}`, { tf: tfLabel(a.tf) })];
   if (a.range) parts.push(t(price > a.range.eq ? "sum.premium" : "sum.discount"));
   if (a.setup) parts.push(t(a.setup.dir === "bull" ? "sum.zone.buy" : "sum.zone.sell", { d: fmt(Math.abs(price - a.setup.entry), digits) }));
   return parts.join(" ");
@@ -95,7 +96,7 @@ function SetupBlock({
     <p className="flex items-center gap-2 text-[13px] font-semibold">
       <span className={`h-2.5 w-2.5 rounded-full ${LIGHT_COLOR[light]}`} aria-hidden />
       {t(`light.${light}`)}
-      <span className="font-normal text-mute">{s ? t("setup.label", { tf: analysis.tf, grade: s.grade }) : analysis.tf}</span>
+      <span className="font-normal text-mute">{s ? t("setup.label", { tf: tfLabel(analysis.tf), grade: s.grade }) : tfLabel(analysis.tf)}</span>
     </p>
   );
 
@@ -142,15 +143,21 @@ function SetupBlock({
 
       <dl className="mt-5 grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 gap-y-2 tabular-nums">
         <dt className="text-mute">{t("row.entry")}</dt>
-        <dd className="text-[18px] font-medium">{fmt(s.entry, digits)}</dd>
+        <dd className="text-[18px] font-medium">
+          <CopyPrice value={s.entry} digits={digits} />
+        </dd>
         <dd className="text-[13px] text-mute">{t("row.zoneEdge")}</dd>
 
         <dt className="text-mute">{t("row.stop")}</dt>
-        <dd className="text-[18px] font-medium text-coral">{fmt(s.stop, digits)}</dd>
+        <dd className="text-[18px] font-medium text-coral">
+          <CopyPrice value={s.stop} digits={digits} />
+        </dd>
         <dd className="text-[13px] text-mute">{t("row.risk", { x: fmt(Math.abs(s.entry - s.stop), digits) })}</dd>
 
         <dt className="text-mute">{t("row.target")}</dt>
-        <dd className="text-[18px] font-medium text-jade">{fmt(s.target, digits)}</dd>
+        <dd className="text-[18px] font-medium text-jade">
+          <CopyPrice value={s.target} digits={digits} />
+        </dd>
         <dd className="text-[13px] text-mute">{t(`target.${s.targetKind}`)}</dd>
 
         <dt className="text-mute">{t("row.reward")}</dt>
@@ -170,7 +177,7 @@ function SetupBlock({
         {s.checks.map((c) => (
           <CheckRow key={c.key} ok={c.ok}>
             <span className={c.ok ? "" : "line-through decoration-line"}>
-              {t(c.key === "location" ? `check.location.${s.dir}` : `check.${c.key}`, { tf: analysis.tf, htf: analysis.htf ?? "" })}
+              {t(c.key === "location" ? `check.location.${s.dir}` : `check.${c.key}`, { tf: tfLabel(analysis.tf), htf: tfLabel(analysis.htf ?? "") })}
             </span>
             {!c.ok && <span className="sr-only"> ({t("check.notMet")})</span>}
           </CheckRow>
@@ -234,7 +241,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
                   aria-pressed={x === tf}
                   className={`rounded-md px-1 py-2 text-center transition-colors hover:bg-deck ${x === tf ? "bg-deck ring-1 ring-line" : ""}`}
                 >
-                  <span className="block text-[12px] text-mute">{x}</span>
+                  <span className="block text-[12px] text-mute">{tfLabel(x)}</span>
                   <span className={`block text-[13px] font-semibold ${TREND_COLOR[trend]}`}>{t(`trend.${trend}`)}</span>
                 </button>
               );
@@ -243,7 +250,7 @@ export default function Brief({ analysis, bias, price, digits, tf, minScore, sel
           {lastEvent && (
             <p className="mt-3 text-[13px] text-mute">
               {t("latest.event", {
-                tf,
+                tf: tfLabel(tf),
                 dir: t(lastEvent.dir === "bull" ? "word.bullish" : "word.bearish"),
                 type: t(lastEvent.type === "CHoCH" ? "word.choch" : "word.bos"),
                 price: fmt(lastEvent.price, digits),

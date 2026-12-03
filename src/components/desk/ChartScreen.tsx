@@ -5,10 +5,15 @@ import { detectPatterns } from "@/lib/desk/candlePatterns";
 import { captureChartBlob, captureChartDataUrl } from "@/lib/desk/chartImage";
 import { confirmEntry, withPrice } from "@/lib/desk/confirmEntry";
 import { evaluateDat, withContext } from "@/lib/desk/dat";
+import { preTradeChecks, spreadShare } from "@/lib/desk/positionRisk";
+import { buildSnapshot } from "@/lib/desk/tradeSnapshot";
 import type { DrawingTool } from "@/lib/desk/drawings";
-import { api, downloadFile, fmtTime } from "@/lib/desk/format";
+import { api, downloadFile, fmtTime, tfLabel } from "@/lib/desk/format";
 import { PRO_LAYERS, SIMPLE_LAYERS, useSettings, useT, type Layers } from "@/lib/desk/settings";
-import { TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF } from "@/lib/desk/types";
+import { TIMEFRAMES, type Analysis, type Candle, type EconomicEvent, type OpenPosition, type PriceAlert, type RiskGuardStatus, type TF, type TradeSnapshot } from "@/lib/desk/types";
+import { useConfirmAlert } from "@/lib/desk/useConfirmAlert";
+import { usePositionRisks } from "@/lib/desk/usePositionRisks";
+import { useSpread } from "@/lib/desk/useSpread";
 import { useSymbolDrawings } from "@/lib/desk/useDrawings";
 import type { FeedHandlers, FeedState } from "@/lib/desk/useFeed";
 import { useNowSec } from "@/lib/desk/useNews";
@@ -19,7 +24,7 @@ import PreTradeChecklist from "./PreTradeChecklist";
 import DatPanel from "./DatPanel";
 import DrawingToolbar from "./DrawingToolbar";
 import HtfPane, { higherTimeframes, htfFor } from "./HtfPane";
-import SaveTradeDialog from "./SaveTradeDialog";
+import SaveTradeDialog, { type SaveDraft } from "./SaveTradeDialog";
 import { buttonClass, Segmented } from "./ui";
 
 const SIMPLE_KEYS: (keyof Layers)[] = ["patterns", "blocks", "structure", "liquidity"];
@@ -46,6 +51,8 @@ interface Replay {
   playing: boolean;
 }
 
+const NO_POSITIONS: OpenPosition[] = [];
+
 export default function ChartScreen({ active, feed, positions, alerts, riskGuard, newsEvents, onHandlers, toast }: Props) {
   const { s, set } = useSettings();
   const t = useT();
@@ -59,7 +66,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
   const [full, setFull] = useState(false);
-  const [savingShot, setSavingShot] = useState<{ open: boolean; chartImage: string | null }>({ open: false, chartImage: null });
+  const [savingShot, setSavingShot] = useState<SaveDraft | null>(null);
   const [replay, setReplay] = useState<Replay | null>(null);
   const { drawings, addDrawing, deleteDrawing, clearDrawings } = useSymbolDrawings(s.symbol);
 
@@ -145,6 +152,8 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   };
 
   const setTf = useCallback((tf: TF) => set({ tf }), [set]);
+  const briefOpen = s.briefOpen;
+  const toggleBrief = useCallback(() => set({ briefOpen: !briefOpen }), [set, briefOpen]);
 
   useEffect(() => {
     if (!active) return;
@@ -156,6 +165,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
       const slot = e.key === "0" ? 10 : n;
       if (slot >= 1 && slot <= TIMEFRAMES.length) setTf(TIMEFRAMES[slot - 1]);
       else if (e.key === "f") setFull((v) => !v);
+      else if (e.key === "b") toggleBrief();
       else if ((e.key === "Delete" || e.key === "Backspace") && selectedDrawingId) {
         deleteDrawing(selectedDrawingId);
         setSelectedDrawingId(null);
@@ -168,7 +178,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, setTf, selectedDrawingId, deleteDrawing]);
+  }, [active, setTf, selectedDrawingId, deleteDrawing, toggleBrief]);
 
   const analysis = replay ? replay.analysis : feed.analysis;
   const price = replay ? (replay.candles[replay.index]?.close ?? null) : feed.price;
@@ -201,6 +211,38 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
     dat?.news && now > 0 ? { title: dat.news.title, minutes: Math.round((dat.news.timestamp - now) / 60) } : null;
   const confirmed = s.entryMode === "confirm" && confirm?.status === "confirmed" && confirm.plan !== null;
 
+  const entry = confirm?.plan?.entry ?? setup?.entry ?? 0;
+  const stop = confirm?.plan?.stop ?? setup?.stop ?? 0;
+  const spread = useSpread(s.symbol, active && !replay && setup !== null);
+  const share = spreadShare(spread, entry, stop);
+  const { overRisk } = usePositionRisks(replay ? NO_POSITIONS : positions, analysis?.symbol ?? s.symbol);
+  const preItems =
+    analysis && setup
+      ? preTradeChecks({
+          trend: analysis.trend,
+          htfTrend: analysis.htfTrend,
+          setupDir: setup.dir,
+          confirmed,
+          overRisk,
+          newsNear: newsBlock !== null,
+          spreadShare: share,
+        })
+      : [];
+  useConfirmAlert({ symbol: s.symbol, tf: s.tf, setup, confirm, digits: feed.digits, muted: Boolean(replay) || newsBlock !== null, push: toast });
+
+  const openSave = () => {
+    const live = feed.analysis?.setup;
+    if (!live) return;
+    const shot = chart.current?.screenshot();
+    const plan = confirmed ? confirm?.plan : null;
+    const round = (v: number) => Number(v.toFixed(feed.digits));
+    setSavingShot({
+      chartImage: shot ? captureChartDataUrl(shot) : null,
+      setup: plan ? { ...live, entry: round(plan.entry), stop: round(plan.stop), target: round(plan.target) } : live,
+      snapshot: buildSnapshot({ entryMode: s.entryMode, items: preItems, dat, spreadShare: share }) satisfies TradeSnapshot,
+    });
+  };
+
   const setupLines = useMemo(() => {
     if (!setup || !confirm) return undefined;
     if (confirm.plan) return { entry: confirm.plan.entry, stop: confirm.plan.stop, target: confirm.plan.target };
@@ -211,10 +253,16 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
   const showSplit = s.split && canSplit && !replay;
 
   return (
-    <div className={active ? "grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden" : "hidden"}>
+    <div
+      className={
+        active
+          ? `grid min-h-0 flex-1 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden ${briefOpen ? "lg:grid-cols-[minmax(0,1fr)_380px]" : "lg:grid-cols-[minmax(0,1fr)]"}`
+          : "hidden"
+      }
+    >
       <main className={full ? "fixed inset-0 z-40 flex flex-col bg-water" : "flex min-h-0 flex-col lg:overflow-hidden"}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2.5 lg:px-5">
-          <Segmented solid label={t("label.timeframe")} value={s.tf} onChange={setTf} options={TIMEFRAMES.map((x) => ({ value: x, label: x }))} />
+          <Segmented solid label={t("label.timeframe")} value={s.tf} onChange={setTf} options={TIMEFRAMES.map((x) => ({ value: x, label: tfLabel(x) }))} />
           <Segmented
             label={t("label.mode")}
             value={s.mode}
@@ -242,6 +290,16 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
             )}
             <button type="button" className={buttonClass} onClick={screenshot}>
               {t("action.screenshot")}
+            </button>
+            <button
+              type="button"
+              className={`${buttonClass} hidden lg:inline-block`}
+              onClick={toggleBrief}
+              aria-expanded={briefOpen}
+              aria-controls="desk-brief"
+              title={t("action.brief.key")}
+            >
+              {t(briefOpen ? "action.brief.hide" : "action.brief.show")}
             </button>
             <button type="button" className={buttonClass} onClick={() => setFull((v) => !v)} aria-pressed={full}>
               {t(full ? "action.exitFull" : "action.full")}
@@ -364,7 +422,7 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
             />
             {showSplit && (
               <span className="absolute left-3 top-2 z-10 rounded-md border border-line bg-hull/90 px-2.5 py-1 text-[13px] font-semibold shadow-md shadow-black/30">
-                {s.tf}
+                {tfLabel(s.tf)}
               </span>
             )}
             {feed.status !== "live" && (
@@ -378,7 +436,10 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
         </div>
       </main>
 
-      <aside className="brief-scroll relative min-h-0 border-t border-line bg-hull lg:overflow-y-auto lg:border-l lg:border-t-0">
+      <aside
+        id="desk-brief"
+        className={`brief-scroll relative min-h-0 border-t border-line bg-hull lg:overflow-y-auto lg:border-l lg:border-t-0 ${briefOpen ? "" : "lg:hidden"}`}
+      >
         <Brief
           analysis={analysis}
           bias={feed.bias}
@@ -400,34 +461,31 @@ export default function ChartScreen({ active, feed, positions, alerts, riskGuard
                 <PreTradeChecklist
                   analysis={analysis}
                   setup={setup}
-                  entry={confirm?.plan?.entry ?? setup.entry}
-                  stop={confirm?.plan?.stop ?? setup.stop}
-                  confirmed={confirmed}
+                  entry={entry}
+                  stop={stop}
+                  items={preItems}
+                  spreadShare={share}
                   newsTitle={newsBlock?.title ?? null}
-                  positions={replay ? [] : positions}
-                  digits={feed.digits}
                 />
               )}
               {setup && <ConfirmEntryPanel symbol={s.symbol} setup={setup} confirm={confirm} digits={feed.digits} blocked={newsBlock !== null} />}
               {dat && <DatPanel result={dat} digits={feed.digits} tf={s.tf} htf={analysis?.htf ?? null} localTime={s.localTime} />}
             </>
           }
-          onSave={() => {
-            const shot = chart.current?.screenshot();
-            setSavingShot({ open: true, chartImage: shot ? captureChartDataUrl(shot) : null });
-          }}
+          onSave={openSave}
         />
       </aside>
 
-      {savingShot.open && feed.analysis?.setup && (
+      {savingShot && (
         <SaveTradeDialog
           symbol={s.symbol}
           tf={s.tf}
-          setup={feed.analysis.setup}
+          setup={savingShot.setup}
           chartImage={savingShot.chartImage}
-          onClose={() => setSavingShot({ open: false, chartImage: null })}
+          snapshot={savingShot.snapshot}
+          onClose={() => setSavingShot(null)}
           onSaved={() => {
-            setSavingShot({ open: false, chartImage: null });
+            setSavingShot(null);
             toast(t("save.done"));
           }}
         />

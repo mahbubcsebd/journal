@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { api, fmt, fmtR, lotSize } from "@/lib/desk/format";
 import { useSettings, useT } from "@/lib/desk/settings";
-import type { Emotion, JournalTrade, Setup, TF } from "@/lib/desk/types";
+import type { Emotion, JournalTrade, Setup, TF, TradeSnapshot } from "@/lib/desk/types";
 import { notifyJournalChanged } from "@/lib/desk/useRiskGuard";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
 import { inputClass, Modal, primaryClass } from "./ui";
@@ -12,11 +12,19 @@ import { inputClass, Modal, primaryClass } from "./ui";
 export const EMOTIONS: Emotion[] = ["calm", "confident", "fomo", "revenge", "fear", "bored"];
 const CHECKLIST = ["htf", "risk", "news", "calm"] as const;
 
+/** What was on screen when the dialog opened. */
+export interface SaveDraft {
+  setup: Setup;
+  chartImage: string | null;
+  snapshot: TradeSnapshot;
+}
+
 interface Props {
   symbol: string;
   tf: TF;
   setup: Setup;
   chartImage?: string | null;
+  snapshot?: TradeSnapshot;
   onClose(): void;
   onSaved(): void;
 }
@@ -40,7 +48,7 @@ export function todayUsage(trades: JournalTrade[], riskMoneyUsd = 0) {
   return { count, lostR };
 }
 
-export default function SaveTradeDialog({ symbol, tf, setup, chartImage, onClose, onSaved }: Props) {
+export default function SaveTradeDialog({ symbol, tf, setup, chartImage, snapshot, onClose, onSaved }: Props) {
   const t = useT();
   const { s } = useSettings();
   const [entry, setEntry] = useState(String(setup.entry));
@@ -84,6 +92,7 @@ export default function SaveTradeDialog({ symbol, tf, setup, chartImage, onClose
           target: Number(target),
           emotion,
           note,
+          ...(snapshot ? { snapshot } : {}),
           ...(attachImage && chartImage ? { chartImage } : {}),
         }),
       });

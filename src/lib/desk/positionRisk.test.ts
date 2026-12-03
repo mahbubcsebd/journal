@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lossPerLot, positionRisk, preTradeChecks } from "./positionRisk";
+import { lossPerLot, positionRisk, preTradeChecks, spreadShare } from "./positionRisk";
 import type { OpenPosition } from "./types";
 
 const pos = (over: Partial<OpenPosition> = {}): OpenPosition => ({
@@ -65,6 +65,12 @@ describe("preTradeChecks", () => {
 
   it("fails trend when the higher timeframe disagrees", () => {
     expect(preTradeChecks({ ...base, htfTrend: "bear" }).find((x) => x.key === "trend")?.ok).toBe(false);
+  });
+
+  it("fails a spread above 10% of the stop and skips an unknown one", () => {
+    const wide = preTradeChecks({ ...base, spreadShare: spreadShare(0.4, 3650, 3647) });
+    expect(wide.find((x) => x.key === "spread")?.ok).toBe(false);
+    expect(preTradeChecks({ ...base, spreadShare: spreadShare(null, 3650, 3647) }).some((x) => x.key === "spread")).toBe(false);
   });
 
   it("fails news and lot independently", () => {
