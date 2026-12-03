@@ -22,7 +22,9 @@ import { createProvider } from './providers/index.js';
 import { calculatePositionSize } from './risk.js';
 import { formatZodError, makeServerSchemas } from './schemas.js';
 import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
-import type { ScanRow, ServerMessage, TF } from './types.js';
+import { datBacktest } from './datBacktest.js';
+import { smcConfirmBacktest } from './smcConfirmBacktest.js';
+import type { DatBacktestResult, ScanRow, ServerMessage, TF } from './types.js';
 import { TIMEFRAMES } from './types.js';
 import { attachUser, isOwner, OWNER, OWNER_USER_ID, setSocketUser, userOf } from './users.js';
 import { backtestWithWalkForward } from './walkForward.js';
@@ -149,6 +151,40 @@ app.get('/api/backtest', async (req, res) => {
       saveBacktestRun(key, result);
     }
     if (result.stats.trades >= 10) saveCheckWeights(symbol, tf, result.weights);
+    res.json(result);
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
+/** D.A.T checklist backtest; results cached per data snapshot and settings. */
+const datRuns = new Map<string, DatBacktestResult>();
+const DAT_CACHE_MAX = 20;
+
+app.get('/api/backtest/dat', async (req, res) => {
+  const q = parseInput(schemas.backtestQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  const { symbol, tf, spread = 0, commissionR = 0, partialTp = false, breakEven = false } = q.data;
+  const config = { spread, commissionR, partialTp, breakEven };
+  try {
+    const htf = HTF[tf];
+    const [rawCandles, rawHtf] = await Promise.all([
+      syncCandles(provider, symbol, tf, HISTORY),
+      htf ? syncCandles(provider, symbol, htf, HISTORY) : Promise.resolve(undefined),
+    ]);
+    const candles = rawCandles.slice(0, -1);
+    const htfCandles = rawHtf?.slice(0, -1);
+    const key = `${symbol}:${tf}:${candles.at(-1)?.time ?? 0}:${htfCandles?.at(-1)?.time ?? 0}:${spread}:${commissionR}:${partialTp}:${breakEven}`;
+    let result = datRuns.get(key);
+    if (!result) {
+      const [dat, smc] = await Promise.all([
+        datBacktest(candles, symbol, tf, await provider.getDigits(symbol), { config, htfCandles }),
+        smcConfirmBacktest(candles, symbol, tf, { config, htfCandles }),
+      ]);
+      result = { ...dat, ...smc };
+      if (datRuns.size >= DAT_CACHE_MAX) datRuns.delete(datRuns.keys().next().value!);
+      datRuns.set(key, result);
+    }
     res.json(result);
   } catch (err) {
     fail(res, 502, err);
