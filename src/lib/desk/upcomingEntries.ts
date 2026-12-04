@@ -1,5 +1,6 @@
 import type { ConfirmEntry } from "./confirmEntry";
 import type { BreakoutKind, SessionBreakout } from "./londonBreakout";
+import { setupReach } from "./setupReach";
 import type { Dir, Setup } from "./types";
 
 /**
@@ -60,7 +61,11 @@ const ORDER: Record<EntryWhen, number> = { enter: 0, watch: 1, next: 2, running:
 
 function smcEntry(setup: Setup, confirm: ConfirmEntry | null, price: number | null): PlannedEntry {
   const base = { source: "smc" as const, dir: setup.dir, price: setup.entry, away: price === null ? undefined : Math.abs(price - setup.entry) };
-  if (!confirm) return { ...base, when: "next", text: "up.smc.limit" };
+  if (!confirm) {
+    // Price is too far from the zone to be a live plan — show it as done, not a waiting limit.
+    if (price !== null && setupReach(setup, price).far) return { ...base, when: "done", text: "up.smc.far" };
+    return { ...base, when: "next", text: "up.smc.limit" };
+  }
   if (confirm.status === "confirmed" && confirm.plan) return { ...base, when: "enter", text: "up.smc.ready", price: confirm.plan.entry, away: undefined };
   if (confirm.status === "waiting") return { ...base, when: "watch", text: "up.smc.confirm", away: undefined };
   if (confirm.status === "touch") return { ...base, when: "next", text: "up.smc.confirm" };

@@ -15,6 +15,7 @@ import {
 import { matchesSymbol } from "@/lib/desk/useAccount";
 import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
+import { FAR_RISK_MULT } from "@/lib/desk/setupReach";
 import PriceTiles from "./PriceTiles";
 import { BOX, DIR_SECTION, DirBadge, Tag } from "./Chips";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
@@ -59,7 +60,7 @@ export interface NewsBlock {
 }
 
 export const TREND_COLOR: Record<Trend, string> = { bull: "text-jade", bear: "text-coral", neutral: "text-mute" };
-const LIGHT_COLOR: Record<Light, string> = { ready: "bg-jade", wait: "bg-gold", avoid: "bg-coral" };
+const LIGHT_COLOR: Record<Light, string> = { ready: "bg-jade", wait: "bg-gold", stale: "bg-mute", avoid: "bg-coral" };
 
 function summary(a: Analysis, price: number, digits: number, t: T) {
   const parts = [t(`sum.trend.${a.trend}`, { tf: tfLabel(a.tf) })];
@@ -142,19 +143,26 @@ function SetupBlock({
   }
 
   const long = s.dir === "bull";
+  const far = base.far;
   const distance = fmt(Math.abs(price - s.entry), digits);
-  const status = gone ? t("status.gone") : inside ? t("status.inside") : t(long ? "status.above" : "status.below", { d: distance });
+  const status = gone
+    ? t("status.gone")
+    : inside
+      ? t("status.inside")
+      : far
+        ? t("status.far", { d: distance, mult: FAR_RISK_MULT })
+        : t(long ? "status.above" : "status.below", { d: distance });
   const passed = s.checks.filter((c) => c.ok).length;
   const riskMoney = (settings.balance * settings.riskPct) / 100;
   const lot = lotSize(analysis.symbol, s.entry, s.stop, riskMoney, symbolInfo);
 
   return (
-    <div className={`px-4 sm:px-5 py-6 ${DIR_SECTION[s.dir]}`}>
+    <div className={`px-4 sm:px-5 py-6 ${far ? "" : DIR_SECTION[s.dir]}`}>
       {lightRow}
-      <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">
+      <h1 className={`mt-2 text-[28px] font-semibold leading-tight tracking-tight ${far ? "text-mute" : ""}`}>
         {t(long ? "setup.buy" : "setup.sell", { price: fmt(s.entry, digits) })}
       </h1>
-      <p className="mt-2 max-w-[40ch] text-mute">{status}</p>
+      <p className={`mt-2 max-w-[44ch] ${far ? "text-ink" : "text-mute"}`}>{status}</p>
 
       <div className="mt-5">
         <PriceTiles

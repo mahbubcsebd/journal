@@ -2,18 +2,32 @@
 
 import { useEffect, useRef } from "react";
 import { fmt, tfLabel } from "./format";
+import { setupReach } from "./setupReach";
 import { useSettings, useT } from "./settings";
 import type { Analysis } from "./types";
 
-export type Light = "ready" | "wait" | "avoid";
+/** ready = price at the zone · wait = waiting for a pullback · stale = too far to be a live plan · avoid = failed/blocked. */
+export type Light = "ready" | "wait" | "stale" | "avoid";
+
+export interface LightState {
+  light: Light;
+  inside: boolean;
+  gone: boolean;
+  /** price is too far from the entry for the setup to be a live plan */
+  far: boolean;
+  /** distance from price to the entry */
+  distance: number;
+  /** the trade's risk (entry → stop) */
+  risk: number;
+}
 
 /** Traffic-light state for the current setup against the live price. */
-export function lightOf(analysis: Analysis | null, price: number | null): { light: Light; inside: boolean; gone: boolean } {
+export function lightOf(analysis: Analysis | null, price: number | null): LightState {
   const s = analysis?.setup;
-  if (!s || price === null) return { light: "avoid", inside: false, gone: false };
-  const inside = price <= s.zoneTop && price >= s.zoneBottom;
-  const gone = s.dir === "bull" ? price < s.zoneBottom : price > s.zoneTop;
-  return { light: gone ? "avoid" : inside ? "ready" : "wait", inside, gone };
+  if (!s || price === null) return { light: "avoid", inside: false, gone: false, far: false, distance: 0, risk: 0 };
+  const { inside, gone, far, distance, risk } = setupReach(s, price);
+  const light: Light = gone ? "avoid" : inside ? "ready" : far ? "stale" : "wait";
+  return { light, inside, gone, far, distance, risk };
 }
 
 export function beep() {

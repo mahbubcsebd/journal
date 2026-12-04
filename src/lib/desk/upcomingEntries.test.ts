@@ -54,6 +54,15 @@ describe("upcomingEntries", () => {
     ]);
   });
 
+  it("a nearby SMC zone is a waiting limit", () => {
+    expect(upcomingEntries({ setup, confirm: null, breakouts: [], price: 103, now: 1 })[0]).toMatchObject({ when: "next", text: "up.smc.limit" });
+  });
+
+  it("an SMC zone more than 1.5x the risk away is stale (done), not a live limit", () => {
+    // entry 100, stop 95 → risk 5; price 110 is 10 away (2x risk).
+    expect(upcomingEntries({ setup, confirm: null, breakouts: [], price: 110, now: 1 })[0]).toMatchObject({ when: "done", text: "up.smc.far" });
+  });
+
   it("marks the SMC setup unproven for swing", () => {
     expect(upcomingEntries({ setup, confirm: null, breakouts: [], price: 100, now: 1, smcUntested: true })[0].untested).toBe(true);
     expect(upcomingEntries({ setup, confirm: null, breakouts: [], price: 100, now: 1 })[0].untested).toBe(false);

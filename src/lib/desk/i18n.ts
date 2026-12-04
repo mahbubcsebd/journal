@@ -143,6 +143,7 @@ const en: Record<string, string> = {
   'up.when.next': 'Later',
   'up.when.done': 'Done',
   'up.smc.limit': '{dir} limit at {price}',
+  'up.smc.far': '{dir} zone at {price}: too far, skip',
   'up.smc.confirm': '{dir} at {price} after a confirmation candle',
   'up.smc.ready': '{dir} confirmed: enter at {price}',
   'up.bo.forming': 'Range builds until {until}',
@@ -314,6 +315,7 @@ const en: Record<string, string> = {
 
   'light.ready': 'Zone reached',
   'light.wait': 'Wait',
+  'light.stale': 'Out of range',
   'light.avoid': 'Stay out',
   'setup.label': '{tf} setup, grade {grade}',
   'setup.none': 'No trade right now',
@@ -350,6 +352,8 @@ const en: Record<string, string> = {
     'Price is {d} above the zone. Wait for it to come back; do not chase.',
   'status.below':
     'Price is {d} below the zone. Wait for it to come back; do not chase.',
+  'status.far':
+    'Price is {d} away — more than {mult}× the risk. The zone will likely change before price returns; this is not a live plan.',
   'row.entry': 'Entry',
   'row.stop': 'Stop',
   'row.target': 'Target',
@@ -1060,6 +1064,7 @@ const bn: Record<string, string> = {
   'up.when.next': 'পরে',
   'up.when.done': 'শেষ',
   'up.smc.limit': '{price}-এ {dir} লিমিট',
+  'up.smc.far': '{price}-এর জোন: অনেক দূরে, বাদ দিন',
   'up.smc.confirm': 'কনফার্মেশন ক্যান্ডেলের পর {price}-এ {dir}',
   'up.smc.ready': '{dir} কনফার্মড: {price}-এ এন্ট্রি',
   'up.bo.forming': '{until} পর্যন্ত রেঞ্জ তৈরি হবে',
@@ -1231,6 +1236,7 @@ const bn: Record<string, string> = {
 
   'light.ready': 'জোনে পৌঁছেছে',
   'light.wait': 'অপেক্ষা করুন',
+  'light.stale': 'নাগালের বাইরে',
   'light.avoid': 'ট্রেড করবেন না',
   'setup.label': '{tf} সেটআপ, গ্রেড {grade}',
   'setup.none': 'এখন কোনো ট্রেড নেই',
@@ -1268,6 +1274,8 @@ const bn: Record<string, string> = {
     'দাম জোন থেকে {d} উপরে। ফিরে আসার অপেক্ষা করুন, পেছনে ছুটবেন না।',
   'status.below':
     'দাম জোন থেকে {d} নিচে। ফিরে আসার অপেক্ষা করুন, পেছনে ছুটবেন না।',
+  'status.far':
+    'দাম {d} দূরে — রিস্কের {mult}× এর বেশি। দাম ফিরে আসার আগেই জোন বদলে যাবে; এটা লাইভ প্ল্যান নয়।',
   'row.entry': 'এন্ট্রি',
   'row.stop': 'স্টপ',
   'row.target': 'টার্গেট',
