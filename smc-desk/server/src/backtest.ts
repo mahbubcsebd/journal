@@ -1,4 +1,5 @@
 import { calibrateWeights, regradeByCalibration } from './analysis/calibration.js';
+import { isSniper } from './analysis/sniper.js';
 import { analyze } from './analysis/engine.js';
 import { inSession, SESSIONS } from './analysis/sessions.js';
 import type {
@@ -36,6 +37,7 @@ export const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
   partialTp: false,
   breakEven: false,
   killzone: false,
+  sniperOnly: false,
 };
 
 /** London or New York session, where ICT traders take their entries. */
@@ -343,7 +345,7 @@ export async function backtest(
         peerCandles: peer ? peer.slice(Math.max(0, peerCursor - WINDOW), peerCursor) : undefined,
         checkWeights: options.checkWeights,
       });
-      if (a.setup && !a.setup.tapped && !used.has(a.setup.obId)) {
+      if (a.setup && !a.setup.tapped && !used.has(a.setup.obId) && (!config.sniperOnly || isSniper(a.setup))) {
         used.add(a.setup.obId);
         pending = { setup: a.setup, signalTime: k.time, index: i };
       }

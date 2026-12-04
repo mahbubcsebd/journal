@@ -69,6 +69,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     partialTp: optionalBool,
     breakEven: optionalBool,
     killzone: optionalBool,
+    sniperOnly: optionalBool,
   });
 
   const scanQuery = z.strictObject({

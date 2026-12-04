@@ -264,6 +264,8 @@ export interface BacktestConfig {
   breakEven: boolean;
   /** Only enter during the London and New York killzones */
   killzone?: boolean;
+  /** Only take setups where all three sniper pillars align (bias + trigger + precision) */
+  sniperOnly?: boolean;
 }
 
 export interface BacktestTrade {
