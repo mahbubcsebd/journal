@@ -53,7 +53,7 @@ export function OpenPositions({
         </div>
       </CardHeader>
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="table-cards w-full text-sm [--cards-cols:3] [--cards-pad:0.75rem] sm:min-w-[640px]">
           <thead className="border-y bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="py-2 pr-3 pl-5 font-medium">Symbol</th>
@@ -72,23 +72,23 @@ export function OpenPositions({
                   <span className="mr-2 font-medium">{r.symbol}</span>
                   <Badge variant={r.side === "LONG" ? "profit" : "loss"}>{r.side === "LONG" ? "Long" : "Short"}</Badge>
                 </td>
-                <td className="px-3 py-2.5 text-muted-foreground">
+                <td data-label="Account" className="px-3 py-2.5 text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="size-2 rounded-full" style={{ background: r.account.color }} />
                     {r.account.nickname}
                   </span>
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono tabular">{r.volume.toFixed(2)}</td>
-                <td className="px-3 py-2.5 text-right text-[13px]">
+                <td data-label="Lots" className="px-3 py-2.5 text-right font-mono tabular">{r.volume.toFixed(2)}</td>
+                <td data-label="Held" className="px-3 py-2.5 text-right text-[13px]">
                   <HoldTimer openTime={r.openTime} avgWinSec={benchmark.avgWinSec} avgLossSec={benchmark.avgLossSec} />
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono text-[13px] text-muted-foreground tabular">
+                <td data-label="Open → now" data-wide className="px-3 py-2.5 text-right font-mono text-[13px] text-muted-foreground tabular">
                   {formatPrice(r.openPrice)} → {formatPrice(r.currentPrice)}
                 </td>
-                <td className="px-3 py-2.5 text-right font-mono text-[13px] text-muted-foreground tabular">
+                <td data-label="SL / TP" className="px-3 py-2.5 text-right font-mono text-[13px] text-muted-foreground tabular">
                   {r.sl ? formatPrice(r.sl) : "—"} / {r.tp ? formatPrice(r.tp) : "—"}
                 </td>
-                <td className={cn("py-2.5 pr-5 pl-3 text-right font-mono font-semibold tabular", pnlText(r.profit))}>
+                <td data-label="P&L" className={cn("py-2.5 pr-5 pl-3 text-right font-mono font-semibold tabular", pnlText(r.profit))}>
                   {formatMoney(r.profit, r.account.currency, { sign: true })}
                 </td>
               </tr>

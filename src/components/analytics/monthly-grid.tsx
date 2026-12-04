@@ -10,7 +10,7 @@ export function MonthlyGrid({ months, currency }: { months: Map<string, number>;
   if (years.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No data for this period.</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] border-separate border-spacing-1 text-xs">
+      <table className="table-cards w-full border-separate border-spacing-1 text-xs [--cards-cols:4] sm:min-w-[760px]">
         <thead>
           <tr className="text-muted-foreground">
             <th className="w-14 text-left font-medium">Year</th>
@@ -33,6 +33,7 @@ export function MonthlyGrid({ months, currency }: { months: Map<string, number>;
                   return (
                     <td
                       key={i}
+                      data-label={MONTHS[i]}
                       title={v != null ? formatMoney(v, currency, { sign: true }) : undefined}
                       className={cn("h-10 rounded-md border text-center font-mono font-semibold tabular", v == null && "border-dashed text-muted-foreground/50", v != null && pnlText(v))}
                       style={v != null ? pnlFill(v, max) : undefined}
@@ -41,7 +42,7 @@ export function MonthlyGrid({ months, currency }: { months: Map<string, number>;
                     </td>
                   );
                 })}
-                <td className={cn("h-10 rounded-md border bg-card px-2 text-right font-mono font-semibold tabular", pnlText(total))}>
+                <td data-label="Total" data-wide className={cn("h-10 rounded-md border bg-card px-2 text-right font-mono font-semibold tabular", pnlText(total))}>
                   {formatMoney(total, currency, { sign: true, compact: Math.abs(total) >= 100_000 })}
                 </td>
               </tr>

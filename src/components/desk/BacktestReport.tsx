@@ -221,7 +221,7 @@ export default function BacktestReport({ result, localTime }: { result: Backtest
 
       <h2 className="mb-2 mt-8 text-[13px] font-semibold text-mute">{t("bt.lastTrades")}</h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-[14px] tabular-nums">
+        <table className="table-cards w-full text-left text-[14px] tabular-nums [--cards-cols:3] sm:min-w-[560px]">
           <thead className="text-[13px] text-mute">
             <tr>
               <th className="py-1 font-normal">{t("bt.entryTime")}</th>
@@ -241,13 +241,13 @@ export default function BacktestReport({ result, localTime }: { result: Backtest
               .map((tr) => (
                 <tr key={`${tr.entryTime}-${tr.entry}`} className="border-t border-line">
                   <td className="py-1.5">{fmtTime(tr.entryTime, localTime)}</td>
-                  <td className={tr.dir === "bull" ? "text-jade" : "text-coral"}>{t(tr.dir === "bull" ? "scan.buy" : "scan.sell")}</td>
-                  <td>{tr.grade}</td>
-                  <td>{fmt(tr.entry, digits)}</td>
-                  <td>{fmt(tr.stop, digits)}</td>
-                  <td>{fmt(tr.target, digits)}</td>
-                  <td className="text-mute">{tr.exitReason ? t(`bt.exit.${tr.exitReason}`) : "—"}</td>
-                  <td className={`text-right font-semibold ${tr.resultR > 0 ? "text-jade" : tr.resultR < 0 ? "text-coral" : "text-mute"}`}>
+                  <td data-label={t("bt.side")} className={tr.dir === "bull" ? "text-jade" : "text-coral"}>{t(tr.dir === "bull" ? "scan.buy" : "scan.sell")}</td>
+                  <td data-label={t("bt.grade")}>{tr.grade}</td>
+                  <td data-label={t("row.entry")}>{fmt(tr.entry, digits)}</td>
+                  <td data-label={t("row.stop")}>{fmt(tr.stop, digits)}</td>
+                  <td data-label={t("row.target")}>{fmt(tr.target, digits)}</td>
+                  <td data-label={t("bt.exit")} className="text-mute">{tr.exitReason ? t(`bt.exit.${tr.exitReason}`) : "—"}</td>
+                  <td data-label={t("bt.result")} className={`text-right font-semibold ${tr.resultR > 0 ? "text-jade" : tr.resultR < 0 ? "text-coral" : "text-mute"}`}>
                     {fmtR(tr.resultR)}
                   </td>
                 </tr>

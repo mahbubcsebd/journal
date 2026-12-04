@@ -216,6 +216,57 @@
   }
 }
 
+/* Phones: a wide data table turns into a list of cards. Add `table-cards` to the
+   table and `data-label` to each value cell; a cell without a label is a full-width
+   title. `--cards-cols` sets values per row, `--cards-pad` the outer padding. */
+@media (max-width: 639px) {
+  .table-cards,
+  .table-cards tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .table-cards thead {
+    display: none;
+  }
+  .table-cards tbody {
+    display: grid;
+    gap: 0.5rem;
+    padding: var(--cards-pad, 0);
+  }
+  .table-cards tr {
+    display: grid;
+    grid-template-columns: repeat(var(--cards-cols, 2), minmax(0, 1fr));
+    gap: 0.625rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: color-mix(in oklch, var(--muted) 35%, transparent);
+    padding: 0.75rem;
+  }
+  .table-cards :is(td, tbody th) {
+    display: block;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-cards :is(td, tbody th):not([data-label]),
+  .table-cards [data-wide] {
+    grid-column: 1 / -1;
+  }
+  .table-cards [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }

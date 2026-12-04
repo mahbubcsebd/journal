@@ -60,7 +60,7 @@ function KindTable({ cells, t }: { cells: Record<string, RateCell>; t: T }) {
   const rows = Object.entries(cells).sort((a, b) => b[1].n - a[1].n);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+      <table className="table-cards w-full text-[13px] tabular-nums [--cards-cols:3] sm:min-w-[560px]">
         <thead>
           <tr className="text-left text-[12px] text-mute">
             <th className="py-1.5 pr-3 font-semibold">{t("rzr.kind")}</th>
@@ -80,18 +80,18 @@ function KindTable({ cells, t }: { cells: Record<string, RateCell>; t: T }) {
             return (
               <tr key={key} className={`border-t border-line ${small ? "text-mute" : ""}`} title={small ? t("rzr.small", { n: MIN_SAMPLE }) : undefined}>
                 <td className="py-1.5 pr-3 font-semibold">{label}</td>
-                <td className={`py-1.5 pr-3 ${key.endsWith("support") ? "text-jade" : "text-coral"}`}>{side}</td>
-                <td className="py-1.5 pr-3 text-right">{c.n}</td>
-                <td className="py-1.5 pr-3 text-right">
+                <td data-label={t("rzr.side")} className={`py-1.5 pr-3 ${key.endsWith("support") ? "text-jade" : "text-coral"}`}>{side}</td>
+                <td data-label={t("rzr.touches")} className="py-1.5 pr-3 text-right">{c.n}</td>
+                <td data-label={t("rzr.reacted")} className="py-1.5 pr-3 text-right">
                   <span className="font-semibold">{pct(c.reactions / Math.max(1, c.n))}</span>{" "}
                   <span className="text-[12px] text-mute">
                     {pct(c.low)}–{pct(c.high)}
                   </span>
                 </td>
-                <td className="py-1.5 pr-3 text-right">{pct(c.reactedTwo / Math.max(1, c.n))}</td>
-                <td className="py-1.5 pr-3 text-right">{pct(c.depthMedian)}</td>
-                <td className="py-1.5 pr-3 text-right">{c.runMedian.toFixed(1)}</td>
-                <td className="py-1.5 text-right">{c.reactions ? pct(c.sweepReverse / c.reactions) : "–"}</td>
+                <td data-label={t("rzr.twoAtr")} className="py-1.5 pr-3 text-right">{pct(c.reactedTwo / Math.max(1, c.n))}</td>
+                <td data-label={t("rzr.depth")} className="py-1.5 pr-3 text-right">{pct(c.depthMedian)}</td>
+                <td data-label={t("rzr.run2")} className="py-1.5 pr-3 text-right">{c.runMedian.toFixed(1)}</td>
+                <td data-label={t("rzr.sweep")} className="py-1.5 text-right">{c.reactions ? pct(c.sweepReverse / c.reactions) : "–"}</td>
               </tr>
             );
           })}

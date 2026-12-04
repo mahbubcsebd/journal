@@ -11,18 +11,18 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <FadeIn className="mb-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
-      <div className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
+    <FadeIn className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6 sm:gap-4 print:hidden">
+      <div className="grid min-w-0 gap-1">
+        <h1 className="text-[22px] font-semibold tracking-tight sm:text-2xl">
           <T>{title}</T>
         </h1>
         {description && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground sm:text-sm">
             <T>{description}</T>
           </p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </FadeIn>
   );
 }

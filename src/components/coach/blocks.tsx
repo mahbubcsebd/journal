@@ -161,7 +161,7 @@ function TableView({ block }: { block: TableBlock }) {
     <figure className="my-3 overflow-hidden rounded-xl border bg-card shadow-soft">
       {block.title && <figcaption className="border-b px-4 py-2.5 text-sm font-medium">{block.title}</figcaption>}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={cn("w-full text-sm", block.columns.length > 3 && "table-cards [--cards-pad:0.75rem]")}>
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
               {block.columns.map((c, i) => (
@@ -179,6 +179,7 @@ function TableView({ block }: { block: TableBlock }) {
                   return (
                     <td
                       key={ci}
+                      data-label={ci > 0 ? block.columns[ci] : undefined}
                       className={cn(
                         "px-3 py-2 align-top",
                         money.has(ci) && "text-right font-mono tabular whitespace-nowrap",

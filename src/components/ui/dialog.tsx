@@ -51,6 +51,9 @@ function DialogContent({
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl border bg-card p-6 shadow-pop outline-none",
           "data-[state=open]:animate-[dialog-in_200ms_cubic-bezier(0.16,1,0.3,1)] data-[state=closed]:animate-[dialog-out_120ms_ease-in]",
+          // Phones: every popup is an app-style bottom sheet.
+          "max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
+          "max-sm:data-[state=open]:animate-[sheet-in-bottom_260ms_cubic-bezier(0.16,1,0.3,1)] max-sm:data-[state=closed]:animate-[sheet-out-bottom_180ms_ease-in]",
           className,
         )}
         {...props}

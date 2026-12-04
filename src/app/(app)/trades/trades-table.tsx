@@ -79,10 +79,10 @@ export function TradesTable({ rows, filters, timezone, total, pageSize, hasAccou
 
   return (
     <Card className="overflow-hidden">
-      {/* Phones: each trade as a tappable card (an app list, not a shrunk table). */}
-      <ul className="divide-y sm:hidden">
+      {/* Phones and tablets: each trade as a tappable card (an app list, not a shrunk table). */}
+      <ul className="divide-y md:grid md:grid-cols-2 md:divide-y-0 lg:hidden">
         {rows.map((t) => (
-          <li key={t.id}>
+          <li key={t.id} className="min-w-0 md:border-b md:odd:border-r">
             <Link href={`/trades/${t.id}`} className="block px-4 py-3 transition-colors active:bg-muted/60">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -134,19 +134,19 @@ export function TradesTable({ rows, filters, timezone, total, pageSize, hasAccou
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[960px] text-sm">
+      <div className="@container hidden overflow-x-auto lg:block">
+        <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <SortHead label="Date" sort="date" filters={filters} className="pl-5" />
               <th className="px-3 py-2.5 font-medium">Symbol</th>
-              <th className="px-3 py-2.5 font-medium">Account</th>
+              <th className="hidden px-3 py-2.5 font-medium @5xl:table-cell">Account</th>
               <SortHead label="Size" sort="volume" filters={filters} className="text-right" />
-              <th className="px-3 py-2.5 text-right font-medium">Entry → Exit</th>
+              <th className="hidden px-3 py-2.5 text-right font-medium @6xl:table-cell">Entry → Exit</th>
               <th className="px-3 py-2.5 text-right font-medium">Pips</th>
               <SortHead label="R" sort="r" filters={filters} className="text-right" />
-              <SortHead label="Duration" sort="duration" filters={filters} className="text-right" />
-              <th className="px-3 py-2.5 font-medium">Tags</th>
+              <SortHead label="Duration" sort="duration" filters={filters} className="hidden text-right @4xl:table-cell" />
+              <th className="hidden px-3 py-2.5 font-medium @5xl:table-cell">Tags</th>
               <SortHead label="Net P&L" sort="pnl" filters={filters} className="pr-5 text-right" />
             </tr>
           </thead>
@@ -176,14 +176,14 @@ export function TradesTable({ rows, filters, timezone, total, pageSize, hasAccou
                     <Badge variant={t.side === "LONG" ? "profit" : "loss"}>{t.side === "LONG" ? "Long" : "Short"}</Badge>
                   </div>
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="hidden px-3 py-2.5 @5xl:table-cell">
                   <span className="inline-flex max-w-[140px] items-center gap-1.5 truncate text-muted-foreground">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: t.accountColor }} />
                     {t.accountName}
                   </span>
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular">{t.volume.toFixed(2)}</td>
-                <td className="px-3 py-2.5 text-right font-mono text-[13px] whitespace-nowrap text-muted-foreground tabular">
+                <td className="hidden px-3 py-2.5 text-right font-mono text-[13px] whitespace-nowrap text-muted-foreground tabular @6xl:table-cell">
                   {formatPrice(t.openPrice)} → {formatPrice(t.closePrice)}
                 </td>
                 <td
@@ -195,8 +195,8 @@ export function TradesTable({ rows, filters, timezone, total, pageSize, hasAccou
                   {t.pips == null ? "—" : t.pips.toFixed(1)}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono tabular">{t.rMultiple == null ? "—" : `${t.rMultiple.toFixed(2)}R`}</td>
-                <td className="px-3 py-2.5 text-right text-muted-foreground tabular">{formatDuration(t.durationSec)}</td>
-                <td className="px-3 py-2.5">
+                <td className="hidden px-3 py-2.5 text-right text-muted-foreground tabular @4xl:table-cell">{formatDuration(t.durationSec)}</td>
+                <td className="hidden px-3 py-2.5 @5xl:table-cell">
                   <div className="flex max-w-[180px] flex-wrap gap-1">
                     {t.setupName && <Badge variant="brand">{t.setupName}</Badge>}
                     {t.tags.slice(0, 3).map((g) => (

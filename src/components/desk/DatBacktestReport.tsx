@@ -14,18 +14,19 @@ const pf = (s: BacktestStats) => (s.profitFactor === null ? "–" : s.profitFact
 const tone = (r: number) => (r > 0 ? "text-jade" : r < 0 ? "text-coral" : "");
 
 function StatsRow({ label, s, recent }: { label: string; s: BacktestStats; recent?: BacktestStats }) {
+  const t = useT();
   return (
     <tr className="border-t border-line">
       <th scope="row" className="py-2 pr-3 text-left font-medium">
         {label}
       </th>
-      <td className="px-2 text-right">{s.trades}</td>
-      <td className="px-2 text-right">{pct(s.winRate)}</td>
-      <td className={`px-2 text-right ${tone(s.totalR)}`}>{fmtR(s.totalR)}</td>
-      <td className={`px-2 text-right ${tone(s.expectancy)}`}>{fmtR(s.expectancy)}</td>
-      <td className="px-2 text-right">{pf(s)}</td>
-      <td className="px-2 text-right text-coral">{s.maxDrawdownR.toFixed(1)} R</td>
-      {recent && <td className={`pl-2 text-right ${tone(recent.totalR)}`}>{fmtR(recent.totalR)}</td>}
+      <td data-label={t("bt.dat.col.trades")} className="px-2 text-right">{s.trades}</td>
+      <td data-label={t("bt.dat.col.win")} className="px-2 text-right">{pct(s.winRate)}</td>
+      <td data-label={t("bt.dat.col.total")} className={`px-2 text-right ${tone(s.totalR)}`}>{fmtR(s.totalR)}</td>
+      <td data-label={t("bt.dat.col.exp")} className={`px-2 text-right ${tone(s.expectancy)}`}>{fmtR(s.expectancy)}</td>
+      <td data-label={t("bt.dat.col.pf")} className="px-2 text-right">{pf(s)}</td>
+      <td data-label={t("bt.dat.col.dd")} className="px-2 text-right text-coral">{s.maxDrawdownR.toFixed(1)} R</td>
+      {recent && <td data-label={t("bt.dat.col.recent")} className={`pl-2 text-right ${tone(recent.totalR)}`}>{fmtR(recent.totalR)}</td>}
     </tr>
   );
 }
@@ -56,7 +57,7 @@ export default function DatBacktestReport({ result }: { result: DatBacktestResul
       <section>
         <h2 className="mb-2 text-[13px] font-semibold text-mute">{t("bt.dat.compare")}</h2>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+          <table className="table-cards w-full text-[13px] tabular-nums [--cards-cols:3] sm:min-w-[560px]">
             <thead className="text-mute">
               <tr>
                 <th className="py-1.5 text-left font-medium">{t("bt.dat.col.rule")}</th>
@@ -82,7 +83,7 @@ export default function DatBacktestReport({ result }: { result: DatBacktestResul
       <section>
         <h2 className="mb-2 text-[13px] font-semibold text-mute">{t("bt.dat.byPattern")}</h2>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-[13px] tabular-nums">
+          <table className="table-cards w-full text-[13px] tabular-nums [--cards-cols:3] sm:min-w-[520px]">
             <thead className="text-mute">
               <tr>
                 <th className="py-1.5 text-left font-medium">{t("bt.dat.col.pattern")}</th>

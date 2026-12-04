@@ -33,6 +33,8 @@ src/components/ui (shadcn/ui pattern, Radix + cmdk): button, card, badge, input,
 
 - Language: write UI text in English and translate with `t()` — `useT()` / `<T>` in client components (cookie `jr_locale`), `getT()` in server components inside Suspense; Bangla strings live in `src/lib/i18n.ts` (missing ones fall back to English). `PageHeader` translates itself.
 
+- Responsive tables: below 640px a wide table becomes cards via `table-cards` (globals.css) + `data-label` on value cells (unlabelled cell = card title, `data-wide` = full row, `--cards-cols`, `--cards-pad`); put any `min-w-*` behind `sm:`. The trades table shows cards below lg and hides columns by container width (`@4xl`–`@6xl`) so laptops never scroll sideways. `DialogContent` is a bottom sheet on phones.
+
 ## Don'ts
 - No hardcoded hex/hsl colors in components; use tokens.
 - No color-only meaning for profit/loss (add sign/icon).

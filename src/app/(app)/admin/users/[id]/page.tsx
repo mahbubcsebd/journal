@@ -88,7 +88,7 @@ async function UserView({ params }: { params: PageProps<"/admin/users/[id]">["pa
       <Card className="overflow-hidden">
         <p className="border-b px-4 py-3 font-medium">Trading accounts</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="table-cards w-full text-sm [--cards-pad:0.75rem]">
             <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
               <tr>
                 {["Account", "Type", "Sync", "Last sync", "Balance", "Equity", "Trades", "Net P&L (closed, live)", "Open"].map((h, i) => (
@@ -114,18 +114,19 @@ async function UserView({ params }: { params: PageProps<"/admin/users/[id]">["pa
                       #{a.login} · {a.server}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                  <td data-label="Type" className="px-3 py-2.5 text-xs whitespace-nowrap">
                     {a.accountType} · {a.environment === "DEMO" ? "Demo" : "Real"}
                     {a.archived && " · archived"}
                   </td>
-                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">
+                  <td data-label="Sync" className="px-3 py-2.5 text-xs whitespace-nowrap">
                     {a.syncMethod} · {a.status.toLowerCase()}
                   </td>
-                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">{when(a.lastSyncAt)}</td>
-                  <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular">{a.balance == null ? "—" : formatMoney(a.balance, a.currency)}</td>
-                  <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular">{a.equity == null ? "—" : formatMoney(a.equity, a.currency)}</td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular">{a.stats?.trades ?? 0}</td>
+                  <td data-label="Last sync" className="px-3 py-2.5 text-xs whitespace-nowrap">{when(a.lastSyncAt)}</td>
+                  <td data-label="Balance" className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular">{a.balance == null ? "—" : formatMoney(a.balance, a.currency)}</td>
+                  <td data-label="Equity" className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular">{a.equity == null ? "—" : formatMoney(a.equity, a.currency)}</td>
+                  <td data-label="Trades" className="px-3 py-2.5 text-right font-mono tabular">{a.stats?.trades ?? 0}</td>
                   <td
+                    data-label="Net P&L (closed, live)"
                     className={cn(
                       "px-3 py-2.5 text-right font-mono whitespace-nowrap tabular",
                       (a.stats?.net ?? 0) > 0 ? "text-profit" : (a.stats?.net ?? 0) < 0 ? "text-loss" : "",
@@ -133,7 +134,7 @@ async function UserView({ params }: { params: PageProps<"/admin/users/[id]">["pa
                   >
                     {formatMoney(a.stats?.net ?? 0, a.currency, { sign: true })}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular">{a.openPositions?.length ?? 0}</td>
+                  <td data-label="Open" className="px-3 py-2.5 text-right font-mono tabular">{a.openPositions?.length ?? 0}</td>
                 </tr>
               ))}
             </tbody>

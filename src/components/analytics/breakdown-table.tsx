@@ -24,7 +24,7 @@ export function BreakdownTable({
   if (list.length === 0) return <p className="px-5 py-8 text-center text-sm text-muted-foreground">No data for this period.</p>;
   return (
     <div className="overflow-x-auto">
-      <table className={cn("w-full text-sm", compact ? "min-w-[360px]" : "min-w-[620px]")}>
+      <table className={cn("table-cards w-full text-sm [--cards-cols:3] [--cards-pad:0.75rem]", compact ? "sm:min-w-[360px]" : "sm:min-w-[620px]")}>
         <thead className="border-b text-left text-xs text-muted-foreground">
           <tr>
             <th className="py-2 pr-3 pl-5 font-medium">{label}</th>
@@ -41,20 +41,20 @@ export function BreakdownTable({
           {list.map((r) => (
             <tr key={r.key} className="border-b last:border-0">
               <td className="py-2.5 pr-3 pl-5 font-medium">{r.key}</td>
-              <td className="px-3 py-2.5 text-right tabular">{r.trades}</td>
-              <td className="px-3 py-2.5 text-right tabular">{r.winRate == null ? "—" : formatPercent(r.winRate, 0)}</td>
+              <td data-label="Trades" className="px-3 py-2.5 text-right tabular">{r.trades}</td>
+              <td data-label="Win rate" className="px-3 py-2.5 text-right tabular">{r.winRate == null ? "—" : formatPercent(r.winRate, 0)}</td>
               {!compact && (
                 <>
-                  <td className="px-3 py-2.5 text-right tabular">{r.profitFactor == null ? (r.grossProfit > 0 ? "∞" : "—") : r.profitFactor.toFixed(2)}</td>
-                  <td className={cn("px-3 py-2.5 text-right font-mono tabular", pnlText(r.expectancy))}>
+                  <td data-label="Profit factor" className="px-3 py-2.5 text-right tabular">{r.profitFactor == null ? (r.grossProfit > 0 ? "∞" : "—") : r.profitFactor.toFixed(2)}</td>
+                  <td data-label="Expectancy" className={cn("px-3 py-2.5 text-right font-mono tabular", pnlText(r.expectancy))}>
                     {formatMoney(r.expectancy, currency, { sign: true })}
                   </td>
-                  <td className="px-3 py-2.5 text-right tabular">{r.avgR == null ? "—" : `${r.avgR.toFixed(2)}R`}</td>
+                  <td data-label="Avg R" className="px-3 py-2.5 text-right tabular">{r.avgR == null ? "—" : `${r.avgR.toFixed(2)}R`}</td>
                 </>
               )}
-              {extra && <td className="px-3 py-2.5 text-right tabular">{extra.cell(r)}</td>}
-              <td className="py-2.5 pr-5 pl-3">
-                <div className="flex items-center justify-end gap-3">
+              {extra && <td data-label={extra.header} className="px-3 py-2.5 text-right tabular">{extra.cell(r)}</td>}
+              <td data-label="Net P&L" data-wide className="py-2.5 pr-5 pl-3">
+                <div className="flex items-center justify-start gap-3 sm:justify-end">
                   <div className={cn("relative hidden h-1.5 flex-1 rounded-full bg-muted", !compact && "sm:block")}>
                     <div
                       className="absolute inset-y-0 rounded-full"
@@ -66,7 +66,7 @@ export function BreakdownTable({
                     />
                     <div className="absolute inset-y-[-3px] left-1/2 w-px bg-muted-foreground/40" />
                   </div>
-                  <span className={cn("w-28 text-right font-mono font-semibold tabular", pnlText(r.net))}>
+                  <span className={cn("sm:w-28 sm:text-right font-mono font-semibold tabular", pnlText(r.net))}>
                     {formatMoney(r.net, currency, { sign: true })}
                   </span>
                 </div>

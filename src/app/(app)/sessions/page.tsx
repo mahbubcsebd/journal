@@ -169,7 +169,7 @@ async function Sessions({ searchParams }: { searchParams: PageProps<"/sessions">
 
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="table-cards w-full text-sm [--cards-cols:3] [--cards-pad:0.75rem]">
                   <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                     <tr>
                       {["Session", "Hours (UTC)", "Trades", "Win rate", "Net P&L", "Per trade", "Profit factor", "Avg hold", "Best symbol", "Worst symbol"].map((h, i) => (
@@ -192,7 +192,7 @@ async function Sessions({ searchParams }: { searchParams: PageProps<"/sessions">
               <p className="font-medium">{t("Session × weekday")}</p>
               <p className="mb-3 text-xs text-muted-foreground">Net P&amp;L. Find the exact day and session that costs you.</p>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-sm">
+                <table className="w-full text-sm sm:min-w-[520px]">
                   <thead>
                     <tr className="text-xs text-muted-foreground">
                       <th className="py-1.5 pr-2 text-left font-medium" />
@@ -219,7 +219,7 @@ async function Sessions({ searchParams }: { searchParams: PageProps<"/sessions">
                               <td key={d} className="p-0.5">
                                 <div
                                   className={cn(
-                                    "rounded-md px-1 py-2 text-center font-mono text-xs tabular",
+                                    "rounded-md px-0.5 py-2 text-center font-mono text-[11px] tabular sm:px-1 sm:text-xs",
                                     v > 0 ? "text-profit" : v < 0 ? "text-loss" : "text-muted-foreground",
                                   )}
                                   style={{
@@ -326,14 +326,14 @@ function SessionTableRow({ r, money }: { r: SessionRow; money: (v: number, sign?
         <span className="mr-2 inline-block size-2.5 rounded-sm align-middle" style={{ background: SESSION_COLOR[r.key] }} />
         <span className="font-medium">{r.label}</span>
       </td>
-      <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground tabular">{SESSION_HOURS_UTC[r.key]}</td>
-      <td className="px-3 py-2.5 text-right font-mono tabular">{r.trades}</td>
-      <td className="px-3 py-2.5 text-right font-mono tabular">{r.winRate == null ? "—" : formatPercent(r.winRate, 0)}</td>
-      <td className={cn("px-3 py-2.5 text-right font-mono font-semibold whitespace-nowrap tabular", tone(r.net))}>{r.trades ? money(r.net) : "—"}</td>
-      <td className={cn("px-3 py-2.5 text-right font-mono whitespace-nowrap tabular", tone(r.expectancy))}>{r.expectancy == null ? "—" : money(r.expectancy)}</td>
-      <td className="px-3 py-2.5 text-right font-mono tabular">{r.profitFactor == null ? "—" : r.profitFactor.toFixed(2)}</td>
-      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular">{formatDuration(r.avgHoldSec == null ? null : Math.round(r.avgHoldSec))}</td>
-      <td className="px-3 py-2.5 whitespace-nowrap">
+      <td data-label="Hours (UTC)" className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground tabular">{SESSION_HOURS_UTC[r.key]}</td>
+      <td data-label="Trades" className="px-3 py-2.5 text-right font-mono tabular">{r.trades}</td>
+      <td data-label="Win rate" className="px-3 py-2.5 text-right font-mono tabular">{r.winRate == null ? "—" : formatPercent(r.winRate, 0)}</td>
+      <td data-label="Net P&L" className={cn("px-3 py-2.5 text-right font-mono font-semibold whitespace-nowrap tabular", tone(r.net))}>{r.trades ? money(r.net) : "—"}</td>
+      <td data-label="Per trade" className={cn("px-3 py-2.5 text-right font-mono whitespace-nowrap tabular", tone(r.expectancy))}>{r.expectancy == null ? "—" : money(r.expectancy)}</td>
+      <td data-label="Profit factor" className="px-3 py-2.5 text-right font-mono tabular">{r.profitFactor == null ? "—" : r.profitFactor.toFixed(2)}</td>
+      <td data-label="Avg hold" className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular">{formatDuration(r.avgHoldSec == null ? null : Math.round(r.avgHoldSec))}</td>
+      <td data-label="Best symbol" className="px-3 py-2.5 whitespace-nowrap">
         {r.best ? (
           <>
             {r.best.symbol} <span className="font-mono text-xs text-profit tabular">{money(r.best.net)}</span>
@@ -342,7 +342,7 @@ function SessionTableRow({ r, money }: { r: SessionRow; money: (v: number, sign?
           "—"
         )}
       </td>
-      <td className="px-3 py-2.5 whitespace-nowrap">
+      <td data-label="Worst symbol" className="px-3 py-2.5 whitespace-nowrap">
         {r.worst ? (
           <>
             {r.worst.symbol} <span className="font-mono text-xs text-loss tabular">{money(r.worst.net)}</span>
