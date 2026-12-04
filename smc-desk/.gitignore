@@ -1,0 +1,16 @@
+node_modules
+.next
+dist
+out
+coverage
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+*.tsbuildinfo
+server/data
+HANDOFF.md
+playwright-report
+test-results
+blob-report

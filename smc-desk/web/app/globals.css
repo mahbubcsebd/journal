@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+  Palette: night water. Gold is reserved for liquidity (where the money rests),
+  jade and coral for direction, so colour always carries meaning.
+*/
+@theme {
+  --color-water: #0f1c24;
+  --color-hull: #15262f;
+  --color-deck: #1b313b;
+  --color-line: #27434e;
+  --color-ink: #e7eeea;
+  --color-mute: #8fa5a8;
+  --color-gold: #e5b84b;
+  --color-jade: #57bfa4;
+  --color-coral: #e57b63;
+  --font-sans: "Schibsted Grotesk Variable", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-water);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Thin scrollbar for the brief column */
+.brief-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-dot {
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}

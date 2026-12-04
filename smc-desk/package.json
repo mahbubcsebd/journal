@@ -1,0 +1,11 @@
+{
+  "name": "smc-desk",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix web install",
+    "server": "npm --prefix server start",
+    "web": "npm --prefix web run dev",
+    "build": "npm --prefix web run build"
+  }
+}
