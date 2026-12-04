@@ -49,6 +49,7 @@ export function DirBadge({ dir, size = "md" }: { dir: Dir; size?: "sm" | "md" })
 const TAG_CLASS = {
   mute: "border-line text-mute",
   gold: "border-gold/40 text-gold",
+  coral: "border-coral/40 text-coral",
 } as const;
 
 /** Small label chip (SMC, "Not proven yet"): never wraps inside. */

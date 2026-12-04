@@ -61,7 +61,7 @@ export default function UpcomingEntries({ entries, digits, localTime }: Props) {
                   <span className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="flex min-w-0 items-center gap-1.5 font-semibold text-ink">
                       <span className="truncate">{t(NAME[e.source])}</span>
-                      {e.untested && <Tag tone="gold">{t("lb.untested")}</Tag>}
+                      {e.source === "ny" ? <Tag tone="coral">{t("lb.loss")}</Tag> : e.untested && <Tag tone="gold">{t("lb.untested")}</Tag>}
                     </span>
                     <span className={`flex shrink-0 items-center gap-1.5 font-medium tabular-nums ${w.label}`}>
                       {e.when === "enter" && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-jade" />}

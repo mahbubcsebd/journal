@@ -51,7 +51,7 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
         <h2 id={`${id}-title`} className="flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-ink">
           {live && <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-jade" />}
           {t(`lb.title.${k}`)}
-          {k === "ny" && <Tag tone="gold">{t("lb.untested")}</Tag>}
+          {k === "ny" && <Tag tone="coral">{t("lb.loss")}</Tag>}
         </h2>
         <span className="text-[12px] tabular-nums text-mute">
           {t(`lb.window.${k}`, { from: clock(read.tradeFrom), to: clock(read.tradeTo) })}
