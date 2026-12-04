@@ -20,7 +20,11 @@ export const STYLE_PLAN_TF: Record<TradeStyle, TF> = { scalping: "M5", intraday:
  */
 export const STYLE_PROVEN: Record<TradeStyle, boolean> = { scalping: false, intraday: false, swing: false };
 
-/** London / New York breakouts (tested on M15; London also positive M5/H1) */
-export const STYLE_BREAKOUTS: Record<TradeStyle, boolean> = { scalping: false, intraday: true, swing: false };
+/**
+ * London / New York breakouts. The London breakout is positive on M5/M15/H1, so it
+ * runs in Scalping (M5) and Intraday (M15); Swing (H4) is above the breakout's ≤ H1
+ * window and stays off. Switch the chart to H1 (unlock the plan) for the H1 breakout.
+ */
+export const STYLE_BREAKOUTS: Record<TradeStyle, boolean> = { scalping: true, intraday: true, swing: false };
 
 export const isTradeStyle = (v: string): v is TradeStyle => (TRADE_STYLES as readonly string[]).includes(v);
