@@ -17,6 +17,7 @@ import { lightOf, type Light } from "@/lib/desk/useAlerts";
 import { useSymbolInfo } from "@/lib/desk/useSymbolInfo";
 import { FAR_RISK_MULT } from "@/lib/desk/setupReach";
 import PriceTiles from "./PriceTiles";
+import SniperPanel from "./SniperPanel";
 import { BOX, DIR_SECTION, DirBadge, Tag } from "./Chips";
 import { CheckRow, OpenPositionsList, Score, Section, ZoneDetail } from "./BriefSections";
 import PositionRiskBanner from "./PositionRiskBanner";
@@ -186,6 +187,8 @@ function SetupBlock({
           : t("lot.tooSmall", { money: fmt(riskMoney, 2) })}
         {!lot.exact && <span className="text-mute"> {t("lot.approx")}</span>}
       </p>
+
+      <SniperPanel setup={s} dir={s.dir} tf={tfLabel(analysis.tf)} htf={tfLabel(analysis.htf ?? "")} t={t} />
 
       <h2 className="mb-2 mt-6 text-[13px] font-semibold text-mute">{t("checks.count", { n: passed, m: s.checks.length })}</h2>
       <ul className="space-y-1.5">
