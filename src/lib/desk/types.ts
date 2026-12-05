@@ -348,7 +348,7 @@ export interface BacktestResult {
 }
 
 // ---- D.A.T backtest ------------------------------------------------------------
-export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned' | 'fvgLevel' | 'breakout' | 'nyBreakout';
+export type DatVariantKey = 'dat' | 'trigger' | 'smcLimit' | 'smcZone' | 'smcCandle' | 'smcAligned' | 'fvgLevel' | 'breakout' | 'nyBreakout' | 'silverBullet';
 
 export interface DatBacktestTrade extends BacktestTrade {
   /** candlestick pattern that triggered the entry */
@@ -393,6 +393,8 @@ export interface DatBacktestResult {
   smcAligned?: DatVariantResult;
   /** video D.A.T rule: aligned M15 FVG with a key level inside, 1:3 target (missing from an old server) */
   fvgLevel?: DatVariantResult;
+  /** ICT Silver Bullet (NY 10–11 ET FVG retrace), mechanical, not proven yet (missing from an old server) */
+  silverBullet?: DatVariantResult;
 }
 
 // ---- Journal -----------------------------------------------------------------

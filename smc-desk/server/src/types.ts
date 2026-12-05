@@ -401,6 +401,8 @@ export interface DatBacktestResult {
   breakout: DatVariantResult;
   /** New York breakout of the London session range, a non-SMC benchmark */
   nyBreakout: DatVariantResult;
+  /** ICT Silver Bullet (NY 10–11 ET FVG retrace), mechanical — not proven yet */
+  silverBullet?: DatVariantResult;
 }
 
 // ---- Journal -----------------------------------------------------------------
