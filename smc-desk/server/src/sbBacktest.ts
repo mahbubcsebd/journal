@@ -13,10 +13,11 @@
  * Prints the Silver Bullet next to the London breakout (the one proven edge) on the
  * SAME candles, so the two are directly comparable. Copy the numbers back to compare.
  */
+import 'dotenv/config';
 import { londonBreakout, nyBreakout } from './breakout.js';
 import { silverBullet } from './analysis/silverBullet.js';
 import { createProvider } from './providers/index.js';
-import { HISTORY, syncCandles } from './stream.js';
+import { syncCandles } from './stream.js';
 import type { BacktestConfig, BacktestStats, DatVariantResult, TF } from './types.js';
 import { TIMEFRAMES } from './types.js';
 
@@ -33,7 +34,7 @@ const config: Partial<BacktestConfig> = {
   commissionR: Number(arg('commission', '0')),
   killzone: flag('killzone'),
 };
-const count = Number(arg('count', String(HISTORY)));
+const count = Number(arg('count', '20000'));
 
 const pad = (s: string | number, n: number) => String(s).padStart(n);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -58,7 +59,7 @@ async function main() {
   const provider = createProvider();
   console.log(`\nSilver Bullet backtest — ${symbol}  (source: ${provider.name}, spread: ${config.spread}, commission: ${config.commissionR}R${config.killzone ? ', killzone only' : ''})`);
   if (provider.name === 'mock') {
-    console.log('WARNING: DATA_SOURCE is "mock" (random candles). Set DATA_SOURCE=mt5 with the bridge running for a real verdict.\n');
+    throw new Error('DATA_SOURCE is "mock" (random candles). Set DATA_SOURCE=mt5 with the bridge running.');
   }
 
   for (const tf of tfs) {

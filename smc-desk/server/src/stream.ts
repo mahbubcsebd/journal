@@ -22,7 +22,8 @@ export async function syncCandles(
 ): Promise<Candle[]> {
   const cached = loadCandles(symbol, tf, limit);
   const fresh = await provider.getCandles(symbol, tf, limit);
-  if (fresh.length > 1) saveCandles(symbol, tf, fresh.slice(0, -1));
+  // Random mock candles must never overwrite the cached real history.
+  if (provider.name !== 'mock' && fresh.length > 1) saveCandles(symbol, tf, fresh.slice(0, -1));
   return mergeCandles(cached, fresh, limit);
 }
 
@@ -211,7 +212,7 @@ export class Stream {
       this.evalAlerts(k);
       return;
     }
-    if (last) saveCandles(this.symbol, this.tf, [last]);
+    if (last && this.provider.name !== 'mock') saveCandles(this.symbol, this.tf, [last]);
     this.candles.push(k);
     if (this.candles.length > HISTORY + 500) this.candles.splice(0, 500);
     this.broadcast({ type: 'tick', symbol: this.symbol, tf: this.tf, candle: k });
