@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized, wsTokenUser } from './access.js';
 import { londonBreakout, nyBreakout } from './breakout.js';
 import { silverBullet } from './analysis/silverBullet.js';
+import { forwardLondon, LONDON_FORWARD_SINCE } from './forwardPaper.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, getDb, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
@@ -202,6 +203,18 @@ app.get('/api/backtest/dat', async (req, res) => {
       datRuns.set(key, result);
     }
     res.json(result);
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
+// Forward paper performance of the London breakout (the one proven edge) since go-live.
+app.get('/api/forward', async (req, res) => {
+  const q = parseInput(schemas.forwardQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  const { symbol, tf, since, spread, commissionR } = q.data;
+  try {
+    res.json(await forwardLondon(provider, symbol, tf, since ?? LONDON_FORWARD_SINCE, { spread, commissionR }));
   } catch (err) {
     fail(res, 502, err);
   }

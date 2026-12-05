@@ -72,6 +72,14 @@ export function makeServerSchemas(symbols: readonly string[]) {
     sniperOnly: optionalBool,
   });
 
+  const forwardQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+    tf: tfSchema.default('M15'),
+    since: z.coerce.number().int().min(0).optional(),
+    spread: optionalNonNegative(1000),
+    commissionR: optionalNonNegative(2),
+  });
+
   const scanQuery = z.strictObject({
     tfs: z
       .string()
@@ -202,6 +210,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     analysisQuery,
     reactionQuery,
     backtestQuery,
+    forwardQuery,
     scanQuery,
     tradeIdParams,
     createTradeBody,

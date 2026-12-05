@@ -8,6 +8,7 @@ import type { Emotion, JournalAnalytics as JournalAnalyticsData, JournalTrade, T
 import { useNowSec } from "@/lib/desk/useNews";
 import { notifyJournalChanged } from "@/lib/desk/useRiskGuard";
 import ConditionStats from "./ConditionStats";
+import ForwardPanel from "./ForwardPanel";
 import JournalAnalytics from "./JournalAnalytics";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
 import { Combobox } from "@/components/ui/combobox";
@@ -276,6 +277,10 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
               {t("journal.export")}
             </button>
           )}
+        </div>
+
+        <div className="mt-6">
+          <ForwardPanel />
         </div>
 
         {error && <p className="mt-6 text-coral">{error}</p>}

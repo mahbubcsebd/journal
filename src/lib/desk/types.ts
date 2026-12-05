@@ -367,6 +367,19 @@ export interface DatVariantResult {
   trades: DatBacktestTrade[];
 }
 
+/** Forward paper performance of the London breakout since a go-live date (engine /api/forward). */
+export interface ForwardReport {
+  symbol: string;
+  tf: TF;
+  since: number;
+  from: number;
+  to: number;
+  candles: number;
+  spread: number;
+  commissionR: number;
+  result: DatVariantResult;
+}
+
 export interface DatBacktestResult {
   symbol: string;
   tf: TF;
