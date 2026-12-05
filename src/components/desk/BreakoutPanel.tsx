@@ -5,6 +5,7 @@ import { isBreakoutLive, type SessionBreakout } from "@/lib/desk/londonBreakout"
 import { useT } from "@/lib/desk/settings";
 import { BOX, BOX_TONE, DIR_SECTION, DirBadge, Tag, type Tone } from "./Chips";
 import { TradePlan } from "./ConfirmEntryPanel";
+import LondonForwardLine from "./LondonForwardLine";
 import { CopyTile } from "./PriceTiles";
 import { buttonClass } from "./ui";
 
@@ -101,6 +102,7 @@ export default function BreakoutPanel({ symbol, read, digits, localTime, blocked
           </>
         ))}
       <p className="mt-3 text-[12px] text-mute">{t(`lb.hint.${k}`)}</p>
+      {k === "london" && <LondonForwardLine symbol={symbol} />}
     </section>
   );
 }
