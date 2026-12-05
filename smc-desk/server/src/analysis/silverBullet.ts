@@ -21,7 +21,10 @@ import { utcOffset } from './sessions.js';
  *   5. One setup per day; anything open at EXIT is closed at market.
  *
  * The entry level (CE), fixed-R target and displacement-direction bias are the simplest
- * faithful choices; they are NOT yet proven on real data — run the backtest before trusting it.
+ * faithful choices. VERDICT (real XAUUSD, spread 0.2, 2026-12-05): no edge — M5 −3.5R
+ * (31 trades, PF 0.84), M15 −4.8R (42 trades, PF 0.79), both recent windows negative.
+ * Kept as a research/backtest strategy only; it is never used in the live brief or alerts,
+ * and it is not tuned further (adding an HTF filter did not change the conclusion for SMC).
  */
 
 const DAY = 86_400;
