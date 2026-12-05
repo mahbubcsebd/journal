@@ -8,7 +8,8 @@
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "sb": "tsx src/sbBacktest.ts"
+    "sb": "tsx src/sbBacktest.ts",
+    "robust": "tsx src/robustBacktest.ts"
   },
   "dependencies": {
     "@google/genai": "^3.2.0",

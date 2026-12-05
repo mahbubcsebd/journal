@@ -31,6 +31,13 @@ test('New York breakout trades the London range in the New York window (winter: 
   assert.equal(r.trades[0].stop, 101);
 });
 
+test('targetR option changes the reward target', () => {
+  // entry 103, stop 101 (mid of 100–102 Asia), risk 2 → 2R = 107, 3R = 109; last candle hits 110.
+  const base = [...asia, h(7, 101, 103.2, 101, 103), h(8, 103, 104, 102.5, 103.5), h(9, 103.5, 110, 103, 109.5)];
+  assert.equal(londonBreakout(base, 'H1', { targetR: 2 }).trades[0].resultR, 2);
+  assert.equal(londonBreakout(base, 'H1', { targetR: 3 }).trades[0].resultR, 3);
+});
+
 test('skips timeframes above H1', () => {
   assert.equal(londonBreakout(asia, 'H4').stats.trades, 0);
 });

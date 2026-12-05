@@ -14,8 +14,8 @@ import { TF_SECONDS } from './types.js';
 
 const DAY = 86_400;
 const HOUR = 3_600;
-const EXIT_HOUR_UTC = 21;
-const TARGET_R = 2;
+const DEFAULT_EXIT_HOUR_UTC = 21;
+const DEFAULT_TARGET_R = 2;
 /** Above H1 a London session has too few candles to break out on. */
 const MAX_TF_SEC = HOUR;
 const RECENT_SPLIT = 0.7;
@@ -29,15 +29,15 @@ interface Range {
 
 type Signal = Parameters<typeof openAtMarket>[0];
 
-function signalFor(k: Candle, r: Range): Signal | null {
+function signalFor(k: Candle, r: Range, targetR: number): Signal | null {
   const long = k.close > r.high;
   if (!long && !(k.close < r.low)) return null;
   const stop = (r.high + r.low) / 2;
   const risk = Math.abs(k.close - stop);
-  const target = long ? k.close + TARGET_R * risk : k.close - TARGET_R * risk;
+  const target = long ? k.close + targetR * risk : k.close - targetR * risk;
   // openAtMarket reads only time/high/low of the trigger; a breakout has no candle pattern.
   const trigger = { kind: 'breakout', dir: long ? 'bull' : 'bear', time: k.time, high: k.high, low: k.low, factors: [], atArea: false } as unknown as PatternContext;
-  return { plan: { entry: k.close, stop, target, rr: TARGET_R }, dir: long ? 'bull' : 'bear', trigger, signalTime: k.time };
+  return { plan: { entry: k.close, stop, target, rr: targetR }, dir: long ? 'bull' : 'bear', trigger, signalTime: k.time };
 }
 
 function closeAtMarket(open: OpenTradeState, k: Candle, config: BacktestConfig): DatBacktestTrade {
@@ -63,12 +63,21 @@ function closeAtMarket(open: OpenTradeState, k: Candle, config: BacktestConfig):
   };
 }
 
-export function londonBreakout(candles: readonly Candle[], tf: TF, options: { config?: Partial<BacktestConfig> } = {}): DatVariantResult {
+/** Sweep knobs for the robustness runner; both default to the proven settings (2R, 21:00 UTC exit). */
+export interface BreakoutOptions {
+  config?: Partial<BacktestConfig>;
+  /** reward:risk target multiple (default 2) */
+  targetR?: number;
+  /** UTC hour at which a still-open trade is closed at market (default 21) */
+  exitHour?: number;
+}
+
+export function londonBreakout(candles: readonly Candle[], tf: TF, options: BreakoutOptions = {}): DatVariantResult {
   return sessionBreakout(candles, tf, 'asia', 'london', options);
 }
 
 /** New York breakout of the London session range (London 07–10 local), signal in New York 07–10 local. */
-export function nyBreakout(candles: readonly Candle[], tf: TF, options: { config?: Partial<BacktestConfig> } = {}): DatVariantResult {
+export function nyBreakout(candles: readonly Candle[], tf: TF, options: BreakoutOptions = {}): DatVariantResult {
   return sessionBreakout(candles, tf, 'london', 'newyork', options);
 }
 
@@ -78,9 +87,11 @@ function sessionBreakout(
   tf: TF,
   rangeSession: SessionKey,
   tradeSession: SessionKey,
-  options: { config?: Partial<BacktestConfig> } = {},
+  options: BreakoutOptions = {},
 ): DatVariantResult {
   const config: BacktestConfig = { ...DEFAULT_BACKTEST_CONFIG, ...options.config };
+  const targetR = options.targetR ?? DEFAULT_TARGET_R;
+  const exitHour = options.exitHour ?? DEFAULT_EXIT_HOUR_UTC;
   const recentFrom = candles[Math.floor(candles.length * RECENT_SPLIT)]?.time ?? 0;
   const trades: DatBacktestTrade[] = [];
   if (TF_SECONDS[tf] > MAX_TF_SEC) return variantResult(trades, 0, recentFrom);
@@ -117,10 +128,10 @@ function sessionBreakout(
     if (session === rangeSession) {
       range = { ...range, high: Math.max(range.high, k.high), low: Math.min(range.low, k.low) };
     } else if (session === tradeSession && !open && !range.traded && range.high > range.low) {
-      next = signalFor(k, range);
+      next = signalFor(k, range, targetR);
       if (next) {
         range = { ...range, traded: true };
-        exitAt = start + EXIT_HOUR_UTC * HOUR;
+        exitAt = start + exitHour * HOUR;
       }
     }
   }
