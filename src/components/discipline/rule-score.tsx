@@ -250,7 +250,7 @@ async function SectionInner({ user, accountIds }: { user: User; accountIds: stri
                         <Link href={`/trades/${trade.id}`} className={cn("font-medium hover:underline", log.verdict === "stop" && "text-loss")}>
                           {t.took}
                           {trade.status === "CLOSED" && trade.net != null && (
-                            <span className={cn("ml-1 font-mono tabular", trade.net >= 0 ? "text-profit" : "text-loss")}>{formatMoney(trade.net, d.currency, { sign: true })}</span>
+                            <span className={cn("ml-1 font-mono tabular", trade.net >= 0 ? "text-profit" : "text-loss")}>{formatMoney(trade.net, trade.currency, { sign: true })}</span>
                           )}
                         </Link>
                       ) : (

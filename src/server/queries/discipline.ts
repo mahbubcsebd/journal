@@ -80,8 +80,9 @@ export async function getPlanVsActual(userId: string, limit = 12) {
   if (!logs.length) return [];
   const oldest = logs[logs.length - 1].createdAt;
   const trades = await db
-    .select({ id: trade.id, symbol: trade.symbol, side: trade.side, accountId: trade.accountId, openTime: trade.openTime, net: trade.netPnl, status: trade.status, sl: trade.sl, volume: trade.volume })
+    .select({ id: trade.id, symbol: trade.symbol, side: trade.side, accountId: trade.accountId, openTime: trade.openTime, net: trade.netPnl, status: trade.status, sl: trade.sl, volume: trade.volume, currency: tradingAccount.currency })
     .from(trade)
+    .innerJoin(tradingAccount, eq(tradingAccount.id, trade.accountId))
     .where(and(eq(trade.userId, userId), gte(trade.openTime, oldest), lte(trade.openTime, new Date(Date.now() + 60_000))));
   const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(M|C|PRO|ECN|RAW)$/, "");
   return logs.map((l) => {
