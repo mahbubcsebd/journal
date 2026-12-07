@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "sb": "tsx src/sbBacktest.ts",
-    "robust": "tsx src/robustBacktest.ts"
+    "robust": "tsx src/robustBacktest.ts",
+    "swing": "tsx src/swingBacktest.ts"
   },
   "dependencies": {
     "@google/genai": "^3.2.0",
