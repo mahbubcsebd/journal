@@ -1,10 +1,13 @@
 import "server-only";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { APICallError, jsonSchema, type LanguageModel, type ModelMessage, stepCountIs, streamText, tool, type ToolSet } from "ai";
 import type { z } from "zod";
 
 /**
- * Minimal Gemini REST client (no SDK). The key is sent in the
- * `x-goog-api-key` header; `GEMINI_BASE_URL` exists so tests can point at a
- * local mock server.
+ * Gemini client. Structured-output / JSON calls use a minimal REST client (the
+ * key is sent in the `x-goog-api-key` header; `GEMINI_BASE_URL` points tests at
+ * a local mock). The streaming chat (`chatWithTools`) uses the Vercel AI SDK
+ * (`@ai-sdk/google`) over the same `GEMINI_API_KEY`.
  */
 export class AiError extends Error {
   constructor(
@@ -109,66 +112,6 @@ export async function callGemini(body: Record<string, unknown>, budgetMs = 50_00
 
 /** Wait this long for a streamed answer to start; the stream itself may take longer. */
 const STREAM_START_MS = 18_000;
-
-/**
- * Streamed call: same fallbacks, then the answer's parts arrive as server-sent
- * events. Text is passed to `onText` as it comes; all parts are returned.
- */
-export async function streamGemini(
-  body: Record<string, unknown>,
-  onText: (t: string) => void,
-  budgetMs = 50_000,
-): Promise<{ parts: GeminiPart[] } & AiMeta> {
-  const started = Date.now();
-  const { res, ...used } = await openGemini(body, budgetMs, true);
-  const parts: GeminiPart[] = [];
-  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = "";
-  const left = () => budgetMs - (Date.now() - started);
-  const handle = (line: string) => {
-    if (!line.startsWith("data:")) return;
-    const json = line.slice(5).trim();
-    if (!json || json === "[DONE]") return;
-    let chunk: GeminiReply;
-    try {
-      chunk = JSON.parse(json) as GeminiReply;
-    } catch {
-      return;
-    }
-    if (chunk.promptFeedback?.blockReason) throw new AiError("Gemini declined to answer this request.", "BAD_RESPONSE");
-    for (const p of chunk.candidates?.[0]?.content?.parts ?? []) {
-      parts.push(p);
-      if (p.text && !p.thought && !p.functionCall) onText(p.text);
-    }
-  };
-  for (;;) {
-    const timer = new Promise<never>((_, rej) =>
-      setTimeout(() => rej(new AiError("Gemini stopped answering midway. Please try again.", "UNAVAILABLE")), Math.max(1_000, Math.min(STREAM_START_MS, left()))),
-    );
-    const { value, done } = await Promise.race([reader.read(), timer]);
-    if (done) break;
-    buf += value;
-    let i: number;
-    while ((i = buf.indexOf("\n")) >= 0) {
-      handle(buf.slice(0, i).replace(/\r$/, ""));
-      buf = buf.slice(i + 1);
-    }
-  }
-  if (buf.trim()) handle(buf.trim());
-  return { parts: mergeText(parts), ...used };
-}
-
-/** Streams split text into many parts; join neighbours (keeping signatures and calls). */
-function mergeText(parts: GeminiPart[]) {
-  const out: GeminiPart[] = [];
-  for (const p of parts) {
-    const prev = out[out.length - 1];
-    const plain = (x: GeminiPart) => x.text != null && !x.functionCall && !x.thought;
-    if (prev && plain(prev) && plain(p) && !p.thoughtSignature) prev.text += p.text!;
-    else out.push({ ...p });
-  }
-  return out;
-}
 
 async function openGemini(body: Record<string, unknown>, budgetMs: number, stream: boolean): Promise<{ res: Response } & AiMeta> {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -283,9 +226,94 @@ export async function generateJsonWithMeta<T>(opts: {
 
 export type ToolDeclaration = { name: string; description: string; parameters?: Record<string, unknown> };
 
+/** The AI SDK's Google provider, keyed off the same GEMINI_API_KEY the REST client uses. */
+function googleProvider() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new AiError("AI isn't set up yet. Add GEMINI_API_KEY to the server environment.", "NOT_CONFIGURED");
+  const base = process.env.GEMINI_BASE_URL?.replace(/\/$/, "");
+  return createGoogleGenerativeAI({ apiKey, ...(base ? { baseURL: `${base}/v1beta` } : {}) });
+}
+
+/** Gemini tool schemas use UPPERCASE JSON-Schema types; the AI SDK wants standard lowercase. */
+function normalizeSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(normalizeSchema);
+  if (node && typeof node === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      out[k] = k === "type" && typeof v === "string" ? v.toLowerCase() : normalizeSchema(v);
+    }
+    return out;
+  }
+  return node;
+}
+
+/** Convert our Gemini-shaped tool declarations into AI SDK tools backed by `runTool`. */
+function toAiTools(decls: ToolDeclaration[], runTool: (name: string, args: Record<string, unknown>) => Promise<unknown>): ToolSet {
+  const tools: ToolSet = {};
+  for (const d of decls) {
+    const schema = normalizeSchema(d.parameters ?? { type: "object", properties: {} }) as Record<string, unknown>;
+    tools[d.name] = tool({
+      description: d.description,
+      inputSchema: jsonSchema(schema),
+      execute: async (args) => {
+        try {
+          return await runTool(d.name, (args ?? {}) as Record<string, unknown>);
+        } catch (e) {
+          console.error(`[ai] tool ${d.name} failed`, e);
+          return { error: e instanceof Error ? e.message : "Tool failed" };
+        }
+      },
+    });
+  }
+  return tools;
+}
+
+/** Our stored history (Gemini shape) → AI SDK model messages, carrying any attached images. */
+function toModelMessages(history: GeminiContent[]): ModelMessage[] {
+  const out: ModelMessage[] = [];
+  for (const c of history) {
+    const role = c.role === "model" ? "assistant" : "user";
+    const text = c.parts
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+    const images = c.parts.filter((p) => p.inlineData);
+    if (role === "user" && images.length) {
+      const content: ({ type: "text"; text: string } | { type: "file"; mediaType: string; data: string })[] = images.map((p) => ({
+        type: "file",
+        mediaType: p.inlineData!.mimeType,
+        data: p.inlineData!.data,
+      }));
+      if (text) content.push({ type: "text", text });
+      out.push({ role: "user", content });
+    } else if (text) {
+      out.push({ role, content: text } as ModelMessage);
+    }
+  }
+  return out;
+}
+
+/** Map an AI SDK / provider error to our AiError codes. */
+function mapAiError(e: unknown): AiError {
+  if (e instanceof AiError) return e;
+  if (APICallError.isInstance(e)) {
+    const status = e.statusCode ?? 0;
+    const msg = e.message.slice(0, 300);
+    if (status === 429) throw new AiError(`Gemini's rate limit was reached. Wait a minute and try again. (${msg})`, "RATE_LIMITED");
+    if (status === 401 || status === 403) throw new AiError(`Google rejected the Gemini API key: ${msg}`, "BAD_KEY");
+    return new AiError(`Gemini is unavailable right now (${status}): ${msg}`, "UNAVAILABLE");
+  }
+  return new AiError(e instanceof Error ? e.message : "Gemini is unavailable right now. Please try again.", "UNAVAILABLE");
+}
+
+const isRetryable = (e: unknown) => APICallError.isInstance(e) && (e.isRetryable || TRY_NEXT.has(e.statusCode ?? 0));
+
 /**
- * Chat with function calling: the model may call tools (run on our server
- * against the user's own data) several times before writing its answer.
+ * Chat with function calling, on the Vercel AI SDK: the model may call tools
+ * (run on our server against the user's own data) several times before writing
+ * its answer. Text streams as it is written and each tool as it is called.
+ * `model` can be injected in tests; production uses the Gemini provider with
+ * the configured model, falling back to the next model on a pre-stream failure.
  */
 export async function chatWithTools(opts: {
   system: string;
@@ -296,76 +324,62 @@ export async function chatWithTools(opts: {
   budgetMs?: number;
   /** Stream: text as it is written, and each tool as it is called. */
   onEvent?: (e: { type: "text"; text: string } | { type: "tool"; name: string }) => void;
+  /** Tests inject a mock model; omitted in production. */
+  model?: LanguageModel;
 }): Promise<{ text: string; toolsUsed: string[] } & AiMeta> {
-  const contents = [...opts.history];
-  const toolsUsed: string[] = [];
-  const started = Date.now();
+  const messages = toModelMessages(opts.history);
+  const tools = toAiTools(opts.tools, opts.runTool);
   const budget = opts.budgetMs ?? 100_000;
-  let meta: AiMeta | null = null;
-  // While streaming, the reader sees text from every step, so that is what is saved.
-  let streamed = "";
-  for (let step = 0; step < (opts.maxSteps ?? 6); step++) {
-    const left = budget - (Date.now() - started);
-    if (left < 8_000) break;
-    const last = step === (opts.maxSteps ?? 6) - 1 || left < 25_000;
-    const body = {
-      systemInstruction: { parts: [{ text: opts.system }] },
-      contents,
-      // On the last step, no more tools: the model must answer.
-      ...(last ? {} : { tools: [{ functionDeclarations: opts.tools }] }),
-      generationConfig: { temperature: 0.5, maxOutputTokens: 8192 },
-    };
-    const onEvent = opts.onEvent;
-    let parts: GeminiPart[];
-    if (onEvent) {
-      const r = await streamGemini(
-        body,
-        (t) => {
-          streamed += t;
-          onEvent({ type: "text", text: t });
-        },
-        left - 5_000,
-      );
-      parts = r.parts;
-      meta = { endpoint: r.endpoint, model: r.model };
-    } else {
-      const { reply, ...used } = await callGemini(body, Math.min(50_000, left - 5_000));
-      meta = used;
-      parts = reply.candidates?.[0]?.content?.parts ?? [];
-    }
-    const used = meta;
-    const calls = parts.filter((p) => p.functionCall);
-    if (calls.length === 0) {
-      const text = parts
-        .filter((p) => !p.thought && p.text)
-        .map((p) => p.text)
-        .join("")
-        .trim();
-      if (!text) throw new AiError("Gemini returned an empty answer. Try again.", "BAD_RESPONSE");
-      return { text: onEvent ? streamed.trim() : text, toolsUsed, ...used };
-    }
-    if (onEvent && streamed && !streamed.endsWith("\n\n")) {
-      streamed += "\n\n";
-      onEvent({ type: "text", text: "\n\n" });
-    }
-    // Keep the model's turn as-is (thought signatures included), then answer each call.
-    contents.push({ role: "model", parts });
-    const responses: GeminiPart[] = [];
-    for (const c of calls) {
-      const name = c.functionCall!.name;
-      toolsUsed.push(name);
-      opts.onEvent?.({ type: "tool", name });
-      let result: unknown;
-      try {
-        result = await opts.runTool(name, c.functionCall!.args ?? {});
-      } catch (e) {
-        console.error(`[ai] tool ${name} failed`, e);
-        result = { error: e instanceof Error ? e.message : "Tool failed" };
+  const modelIds = opts.model ? [null] : [...new Set([aiModel(), ...FALLBACK_MODELS])];
+  const provider = opts.model ? null : googleProvider();
+
+  let lastErr: unknown;
+  for (let i = 0; i < modelIds.length; i++) {
+    const last = i === modelIds.length - 1;
+    const modelId = modelIds[i];
+    const model = opts.model ?? provider!(modelId!);
+    const toolsUsed: string[] = [];
+    let streamed = "";
+    let emitted = false;
+    try {
+      const result = streamText({
+        model,
+        system: opts.system,
+        messages,
+        tools,
+        stopWhen: stepCountIs(opts.maxSteps ?? 6),
+        temperature: 0.5,
+        maxOutputTokens: 8192,
+        abortSignal: AbortSignal.timeout(budget),
+      });
+      for await (const part of result.fullStream) {
+        if (part.type === "text-delta") {
+          emitted = true;
+          streamed += part.text;
+          opts.onEvent?.({ type: "text", text: part.text });
+        } else if (part.type === "start-step" && streamed && !streamed.endsWith("\n\n")) {
+          // A fresh step after text (e.g. tool round) reads better with a blank line.
+          streamed += "\n\n";
+          opts.onEvent?.({ type: "text", text: "\n\n" });
+        } else if (part.type === "tool-call") {
+          emitted = true;
+          toolsUsed.push(part.toolName);
+          opts.onEvent?.({ type: "tool", name: part.toolName });
+        } else if (part.type === "error") {
+          throw part.error;
+        }
       }
-      responses.push({ functionResponse: { name, response: { result } } });
+      const text = (streamed.trim() || (await result.text).trim()).trim();
+      if (!text) throw new AiError("Gemini returned an empty answer. Try again.", "BAD_RESPONSE");
+      return { text, toolsUsed, endpoint: "gemini-api", model: opts.model ? "mock" : modelId! };
+    } catch (e) {
+      lastErr = e;
+      if (!emitted && !last && isRetryable(e)) {
+        console.warn(`[ai] ${modelId} → ${(e as Error)?.message ?? e}; trying the next model`);
+        continue;
+      }
+      throw mapAiError(e);
     }
-    contents.push({ role: "user", parts: responses });
   }
-  if (!meta) throw new AiError("Gemini didn't answer in time. Please try again.", "UNAVAILABLE");
-  throw new AiError("This question needed too many lookups. Try asking something narrower.", "BAD_RESPONSE");
+  throw mapAiError(lastErr);
 }

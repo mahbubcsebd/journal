@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import type { ATrade } from "../analytics";
 import { buildReviewContext } from "./context";
 import { AiError, chatWithTools, generateJson, generateJsonWithMeta, resetModelCooldowns } from "./gemini";
@@ -142,40 +143,91 @@ describe("generateJson", () => {
   });
 });
 
-describe("chatWithTools streaming", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-    resetModelCooldowns();
+describe("chatWithTools streaming (AI SDK)", () => {
+  const fr = (unified: "stop" | "tool-calls" | "length" | "content-filter" | "error" | "interrupted" | "other") => ({ unified, raw: unified });
+  const mkUsage = (i: number, o: number) => ({
+    inputTokens: { total: i, noCache: i, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: o, text: o, reasoning: 0 },
   });
-  const sse = (...chunks: unknown[]) =>
-    new Response(chunks.map((c) => `data: ${JSON.stringify(c)}\r\n\r\n`).join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
 
   it("runs tools, then streams the answer text in pieces", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "k");
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        sse({ candidates: [{ content: { parts: [{ functionCall: { name: "get_x", args: { a: 1 } }, thoughtSignature: "s" }] } }] }),
-      )
-      .mockResolvedValueOnce(
-        sse(
-          { candidates: [{ content: { parts: [{ text: "Hello " }] } }] },
-          { candidates: [{ content: { parts: [{ text: "world" }] } }] },
-        ),
-      );
-    vi.stubGlobal("fetch", fetch);
+    let call = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        call++;
+        if (call === 1)
+          return {
+            stream: simulateReadableStream({
+              chunks: [
+                { type: "stream-start", warnings: [] },
+                { type: "tool-call", toolCallId: "t1", toolName: "get_x", input: '{"a":1}' },
+                { type: "finish", finishReason: fr("tool-calls"), usage: mkUsage(1, 1) },
+              ],
+            }),
+          };
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "stream-start", warnings: [] },
+              { type: "text-start", id: "0" },
+              { type: "text-delta", id: "0", delta: "Hello " },
+              { type: "text-delta", id: "0", delta: "world" },
+              { type: "text-end", id: "0" },
+              { type: "finish", finishReason: fr("stop"), usage: mkUsage(1, 2) },
+            ],
+          }),
+        };
+      },
+    });
     const events: unknown[] = [];
     const runTool = vi.fn(async () => ({ value: 42 }));
-    const r = await chatWithTools({ system: "s", history: [{ role: "user", parts: [{ text: "hi" }] }], tools: [], runTool, onEvent: (e) => events.push(e) });
+    const r = await chatWithTools({
+      system: "s",
+      history: [{ role: "user", parts: [{ text: "hi" }] }],
+      tools: [{ name: "get_x", description: "x", parameters: { type: "OBJECT", properties: { a: { type: "INTEGER" } } } }],
+      runTool,
+      model,
+      onEvent: (e) => events.push(e),
+    });
     expect(r.text).toBe("Hello world");
     expect(r.toolsUsed).toEqual(["get_x"]);
     expect(runTool).toHaveBeenCalledWith("get_x", { a: 1 });
     expect(events).toEqual([{ type: "tool", name: "get_x" }, { type: "text", text: "Hello " }, { type: "text", text: "world" }]);
-    expect(String(fetch.mock.calls[0][0])).toContain(":streamGenerateContent?alt=sse");
-    // Second call carries the model's turn (signature kept) and the tool result.
-    const body = JSON.parse(fetch.mock.calls[1][1].body as string);
-    expect(body.contents[1]).toEqual({ role: "model", parts: [{ functionCall: { name: "get_x", args: { a: 1 } }, thoughtSignature: "s" }] });
-    expect(body.contents[2].parts[0].functionResponse).toEqual({ name: "get_x", response: { result: { value: 42 } } });
+  });
+
+  it("converts attached images to multimodal parts and streams text", async () => {
+    const seen: ModelCall[] = [];
+    const model = new MockLanguageModelV4({
+      doStream: async (opts) => {
+        seen.push(opts.prompt);
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "stream-start", warnings: [] },
+              { type: "text-start", id: "0" },
+              { type: "text-delta", id: "0", delta: "ok" },
+              { type: "text-end", id: "0" },
+              { type: "finish", finishReason: fr("stop"), usage: mkUsage(1, 1) },
+            ],
+          }),
+        };
+      },
+    });
+    const r = await chatWithTools({
+      system: "s",
+      history: [{ role: "user", parts: [{ inlineData: { mimeType: "image/png", data: "QUJD" } }, { text: "what is this" }] }],
+      tools: [],
+      runTool: async () => ({}),
+      model,
+    });
+    expect(r.text).toBe("ok");
+    const userParts = seen[0].at(-1)!.content as { type: string }[];
+    // The attached image + the question become two content parts on the user turn.
+    expect(Array.isArray(userParts)).toBe(true);
+    expect(userParts).toHaveLength(2);
+    expect(userParts.some((p) => p.type === "file" || p.type === "image")).toBe(true);
+    expect(userParts.some((p) => p.type === "text")).toBe(true);
   });
 });
+
+type ModelCall = { role: string; content: unknown }[];
