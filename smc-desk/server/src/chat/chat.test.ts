@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { APICallError, RetryError } from 'ai';
 import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
-import { type ChatEvent, runAgent } from './agent.js';
+import { type ChatEvent, describeApiError, runAgent } from './agent.js';
 import { makeChatBody } from '../routesChat.js';
 import type { Analysis } from '../types.js';
 import { createChatLimiter } from './rateLimit.js';
@@ -172,6 +173,18 @@ describe('runAgent (AI SDK)', () => {
     });
     assert.equal(events.some((e) => e.type === 'error'), true);
     assert.equal(events.some((e) => e.type === 'done'), false);
+  });
+
+  it('describeApiError unwraps a RetryError to the underlying status message', () => {
+    const wrap = (status: number, message: string) =>
+      new RetryError({
+        message: `Failed after 3 attempts. Last error: ${message}`,
+        reason: 'maxRetriesExceeded',
+        errors: [new APICallError({ message, url: 'https://x', requestBodyValues: {}, statusCode: status, isRetryable: status >= 500 })],
+      });
+    assert.match(describeApiError(wrap(429, 'high demand')), /quota/i);
+    assert.match(describeApiError(wrap(401, 'API key not valid')), /key invalid or missing/i);
+    assert.doesNotMatch(describeApiError(wrap(503, 'high demand')), /Failed after/);
   });
 });
 

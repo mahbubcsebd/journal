@@ -149,6 +149,7 @@ async function generateViaSdk({
     prompt: contents,
     temperature: 0.2,
     maxOutputTokens: 450,
+    maxRetries: 0, // fail fast; the Brief surfaces a clean message via formatExplainError.
   });
   return text.trim();
 }

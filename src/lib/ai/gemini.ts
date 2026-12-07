@@ -1,6 +1,6 @@
 import "server-only";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { APICallError, jsonSchema, type LanguageModel, type ModelMessage, stepCountIs, streamText, tool, type ToolSet } from "ai";
+import { APICallError, jsonSchema, type LanguageModel, type ModelMessage, RetryError, stepCountIs, streamText, tool, type ToolSet } from "ai";
 import type { z } from "zod";
 
 /**
@@ -293,20 +293,27 @@ function toModelMessages(history: GeminiContent[]): ModelMessage[] {
   return out;
 }
 
+/** The AI SDK wraps an exhausted retry in RetryError; classify by the underlying cause. */
+const unwrap = (e: unknown): unknown => (RetryError.isInstance(e) ? (e.lastError ?? e) : e);
+
 /** Map an AI SDK / provider error to our AiError codes. */
 function mapAiError(e: unknown): AiError {
   if (e instanceof AiError) return e;
-  if (APICallError.isInstance(e)) {
-    const status = e.statusCode ?? 0;
-    const msg = e.message.slice(0, 300);
+  const err = unwrap(e);
+  if (APICallError.isInstance(err)) {
+    const status = err.statusCode ?? 0;
+    const msg = err.message.slice(0, 300);
     if (status === 429) throw new AiError(`Gemini's rate limit was reached. Wait a minute and try again. (${msg})`, "RATE_LIMITED");
     if (status === 401 || status === 403) throw new AiError(`Google rejected the Gemini API key: ${msg}`, "BAD_KEY");
     return new AiError(`Gemini is unavailable right now (${status}): ${msg}`, "UNAVAILABLE");
   }
-  return new AiError(e instanceof Error ? e.message : "Gemini is unavailable right now. Please try again.", "UNAVAILABLE");
+  return new AiError(err instanceof Error ? err.message : "Gemini is unavailable right now. Please try again.", "UNAVAILABLE");
 }
 
-const isRetryable = (e: unknown) => APICallError.isInstance(e) && (e.isRetryable || TRY_NEXT.has(e.statusCode ?? 0));
+const isRetryable = (e: unknown) => {
+  const err = unwrap(e);
+  return APICallError.isInstance(err) && (err.isRetryable || TRY_NEXT.has(err.statusCode ?? 0));
+};
 
 /**
  * Chat with function calling, on the Vercel AI SDK: the model may call tools
@@ -350,6 +357,8 @@ export async function chatWithTools(opts: {
         stopWhen: stepCountIs(opts.maxSteps ?? 6),
         temperature: 0.5,
         maxOutputTokens: 8192,
+        // We own the retry: fail fast on an overloaded model so our loop falls back to the next one.
+        maxRetries: 0,
         abortSignal: AbortSignal.timeout(budget),
       });
       for await (const part of result.fullStream) {

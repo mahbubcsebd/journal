@@ -1,4 +1,4 @@
-import { APICallError, jsonSchema, type LanguageModel, type ModelMessage, stepCountIs, streamText, tool, type ToolSet } from 'ai';
+import { APICallError, jsonSchema, type LanguageModel, type ModelMessage, RetryError, stepCountIs, streamText, tool, type ToolSet } from 'ai';
 import { CHAT_FALLBACK_MODEL, CHAT_MAX_TOKENS, CHAT_MODEL, MAX_TOOL_ROUNDS } from './config.js';
 import { GeminiApiError, getGeminiKey, googleProvider } from './gemini.js';
 import { type ChatContext, contextBlock, SYSTEM_PROMPT } from './prompt.js';
@@ -25,10 +25,14 @@ export interface AgentInput {
   model?: LanguageModel;
 }
 
+/** The AI SDK wraps an exhausted retry in RetryError; classify by the underlying cause. */
+const unwrap = (e: unknown): unknown => (RetryError.isInstance(e) ? (e.lastError ?? e) : e);
+
 /** Friendly message for the failures a user can act on; details stay in the server log. */
 export function describeApiError(e: unknown): string {
-  const status = APICallError.isInstance(e) ? (e.statusCode ?? 0) : e instanceof GeminiApiError ? e.status : 0;
-  if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID/i.test(String((e as Error)?.message))) {
+  const err = unwrap(e);
+  const status = APICallError.isInstance(err) ? (err.statusCode ?? 0) : err instanceof GeminiApiError ? err.status : 0;
+  if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID/i.test(String((err as Error)?.message))) {
     return 'AI key invalid or missing (server GEMINI_API_KEY).';
   }
   if (status === 429) return 'AI free quota hit. Wait a minute and try again.';
@@ -37,7 +41,10 @@ export function describeApiError(e: unknown): string {
 }
 
 const RETRYABLE_STATUS = new Set([429, 500, 503]);
-const isRetryable = (e: unknown) => APICallError.isInstance(e) && (e.isRetryable || RETRYABLE_STATUS.has(e.statusCode ?? 0));
+const isRetryable = (e: unknown) => {
+  const err = unwrap(e);
+  return APICallError.isInstance(err) && (err.isRetryable || RETRYABLE_STATUS.has(err.statusCode ?? 0));
+};
 
 /** Our tool declarations → AI SDK tools whose execute runs the existing runTool against the user's own data. */
 function toAiTools(env: ToolEnv): ToolSet {
@@ -90,6 +97,8 @@ export async function runAgent({ history, context, env, emit, signal, model }: A
         stopWhen: stepCountIs(MAX_TOOL_ROUNDS + 1),
         temperature: 0.5,
         maxOutputTokens: CHAT_MAX_TOKENS,
+        // We own the retry: fail fast on an overloaded model so we fall back to the next one.
+        maxRetries: 0,
         abortSignal: signal,
       });
       for await (const part of result.fullStream) {

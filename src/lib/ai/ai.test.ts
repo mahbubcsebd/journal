@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { APICallError, RetryError } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import type { ATrade } from "../analytics";
 import { buildReviewContext } from "./context";
@@ -193,6 +194,33 @@ describe("chatWithTools streaming (AI SDK)", () => {
     expect(r.toolsUsed).toEqual(["get_x"]);
     expect(runTool).toHaveBeenCalledWith("get_x", { a: 1 });
     expect(events).toEqual([{ type: "tool", name: "get_x" }, { type: "text", text: "Hello " }, { type: "text", text: "world" }]);
+  });
+
+  const apiError = (status: number, message: string) =>
+    new APICallError({ message, url: "https://x", requestBodyValues: {}, statusCode: status, isRetryable: status >= 500 || status === 429 });
+  const retryWrapped = (status: number, message: string) =>
+    new RetryError({ message: `Failed after 3 attempts. Last error: ${message}`, reason: "maxRetriesExceeded", errors: [apiError(status, message)] });
+
+  it("unwraps a RetryError (overload) to a clean UNAVAILABLE instead of the SDK's wrapper text", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw retryWrapped(503, "This model is currently experiencing high demand.");
+      },
+    });
+    await expect(
+      chatWithTools({ system: "s", history: [{ role: "user", parts: [{ text: "hi" }] }], tools: [], runTool: async () => ({}), model }),
+    ).rejects.toMatchObject({ code: "UNAVAILABLE" });
+  });
+
+  it("unwraps a RetryError (429) to RATE_LIMITED", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw retryWrapped(429, "Resource exhausted.");
+      },
+    });
+    await expect(
+      chatWithTools({ system: "s", history: [{ role: "user", parts: [{ text: "hi" }] }], tools: [], runTool: async () => ({}), model }),
+    ).rejects.toMatchObject({ code: "RATE_LIMITED" });
   });
 
   it("converts attached images to multimodal parts and streams text", async () => {
