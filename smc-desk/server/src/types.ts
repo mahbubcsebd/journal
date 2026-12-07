@@ -15,8 +15,18 @@ export const TF_SECONDS: Record<TF, number> = {
   MN1: 2592000, // nominal: calendar months vary
 };
 
+/** Structural higher timeframe used by backtests, walk-forward and alignment studies. Do NOT change without re-running backtests. */
 export const HTF: Record<TF, TF | null> = {
   M1: 'M15', M3: 'M15', M5: 'H1', M15: 'H4', M30: 'H4', H1: 'H4', H4: 'D1', D1: null, W1: null, MN1: null,
+};
+
+/**
+ * "One step up" higher timeframe shown to the user, mirroring the web split pane's DEFAULT_HTF
+ * (web/components/HtfPane.tsx). Used by the LIVE analysis/brief/chat paths so the higher timeframe
+ * the assistant cites matches the pane (M15 → H1, not H4). Backtests keep the structural HTF above.
+ */
+export const DISPLAY_HTF: Record<TF, TF | null> = {
+  M1: 'M15', M3: 'M15', M5: 'H1', M15: 'H1', M30: 'H4', H1: 'H4', H4: 'D1', D1: 'W1', W1: 'MN1', MN1: null,
 };
 
 export type Dir = 'bull' | 'bear';

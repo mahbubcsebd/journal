@@ -9,7 +9,7 @@ import { checkAndDispatchAlerts } from './priceAlerts.js';
 import { socketUser } from './users.js';
 import type { Provider } from './providers/index.js';
 import type { Analysis, Bias, Candle, ReactionBrief, ServerMessage, TF, Trend } from './types.js';
-import { HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
+import { DISPLAY_HTF, HTF, TF_SECONDS, TIMEFRAMES } from './types.js';
 
 export const HISTORY = Number(process.env.HISTORY ?? 3000);
 export { HTF };
@@ -160,7 +160,7 @@ export class Stream {
       this.readPeer(this.symbol, this.tf),
     ]);
     this.bias = bias;
-    const htf = HTF[this.tf];
+    const htf = DISPLAY_HTF[this.tf]; // live brief: user-facing higher timeframe (matches the split pane).
     const prev = this.analysis;
     const closed = this.candles.slice(0, -1);
     this.analysis = analyze(closed, {

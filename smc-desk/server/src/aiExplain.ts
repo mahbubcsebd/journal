@@ -1,4 +1,5 @@
-import { GoogleGenAI } from '@google/genai';
+import { generateText } from 'ai';
+import { googleProvider } from './chat/gemini.js';
 import type { Analysis, Bias, ExplainLang, ExplainResponse, ReactionBrief } from './types.js';
 
 export interface ExplainInput {
@@ -141,17 +142,15 @@ async function generateViaSdk({
   systemInstruction: string;
   contents: string;
 }): Promise<string> {
-  const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction,
-      temperature: 0.2,
-      maxOutputTokens: 450,
-    },
+  const google = googleProvider(apiKey);
+  const { text } = await generateText({
+    model: google(model),
+    system: systemInstruction,
+    prompt: contents,
+    temperature: 0.2,
+    maxOutputTokens: 450,
   });
-  return response.text?.trim() ?? '';
+  return text.trim();
 }
 
 /** Explains the current market setup in English or Bangla using Gemini, or reports unconfigured. */

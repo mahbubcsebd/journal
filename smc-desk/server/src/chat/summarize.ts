@@ -20,8 +20,8 @@ export function summarizeAnalysis(a: Analysis) {
     lastTime: a.lastTime,
     atr: a.atr,
     trend: a.trend,
-    htf: a.htf,
-    htfTrend: a.htfTrend,
+    // Secondary: the one-step-up timeframe for background/alignment only, never the headline.
+    higherTimeframe: a.htf ? { tf: a.htf, trend: a.htfTrend } : null,
     dealingRange: a.range,
     ote: a.ote,
     setup: a.setup,

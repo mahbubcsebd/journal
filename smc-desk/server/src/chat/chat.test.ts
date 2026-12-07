@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
+import { type ChatEvent, runAgent } from './agent.js';
 import { makeChatBody } from '../routesChat.js';
 import type { Analysis } from '../types.js';
 import { createChatLimiter } from './rateLimit.js';
@@ -88,6 +90,88 @@ describe('chat limiter', () => {
     check('a');
     check('b');
     assert.equal(check('c').allowed, false);
+  });
+});
+
+describe('runAgent (AI SDK)', () => {
+  const fr = (unified: 'stop' | 'tool-calls' | 'length' | 'content-filter' | 'error' | 'interrupted' | 'other') => ({ unified, raw: unified });
+  const use = (i: number, o: number) => ({
+    inputTokens: { total: i, noCache: i, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: o, text: o, reasoning: 0 },
+  });
+
+  it('runs a tool then streams the answer, mapping fullStream to ChatEvents', async () => {
+    let call = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        call++;
+        if (call === 1)
+          return {
+            stream: simulateReadableStream({
+              chunks: [
+                { type: 'stream-start', warnings: [] },
+                { type: 'tool-call', toolCallId: 't1', toolName: 'get_news', input: '{}' },
+                { type: 'finish', finishReason: fr('tool-calls'), usage: use(1, 1) },
+              ],
+            }),
+          };
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: 'stream-start', warnings: [] },
+              { type: 'text-start', id: '0' },
+              { type: 'text-delta', id: '0', delta: 'No ' },
+              { type: 'text-delta', id: '0', delta: 'red news.' },
+              { type: 'text-end', id: '0' },
+              { type: 'finish', finishReason: fr('stop'), usage: use(1, 2) },
+            ],
+          }),
+        };
+      },
+    });
+    const paths: string[] = [];
+    const events: ChatEvent[] = [];
+    await runAgent({
+      history: [{ role: 'user', content: 'any news?' }],
+      context: { symbol: 'XAUUSD', tf: 'M15' },
+      env: baseEnv(async (p) => {
+        paths.push(p);
+        return { events: [] };
+      }),
+      emit: (e) => events.push(e),
+      model,
+    });
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ['tool', 'text', 'text', 'done'],
+    );
+    assert.equal(events.find((e) => e.type === 'tool')?.name, 'get_news');
+    assert.equal(paths[0], '/api/news?symbol=XAUUSD');
+    const text = events.flatMap((e) => (e.type === 'text' ? [e.text] : [])).join('');
+    assert.equal(text, 'No red news.');
+  });
+
+  it('reports a content-filter block as an error event', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: 'stream-start', warnings: [] },
+            { type: 'finish', finishReason: fr('content-filter'), usage: use(1, 0) },
+          ],
+        }),
+      }),
+    });
+    const events: ChatEvent[] = [];
+    await runAgent({
+      history: [{ role: 'user', content: 'hi' }],
+      context: { symbol: 'XAUUSD', tf: 'M15' },
+      env: baseEnv(async () => ({})),
+      emit: (e) => events.push(e),
+      model,
+    });
+    assert.equal(events.some((e) => e.type === 'error'), true);
+    assert.equal(events.some((e) => e.type === 'done'), false);
   });
 });
 

@@ -7,7 +7,8 @@ import type { Provider } from './providers/index.js';
 import { buildBrief } from './reaction/live.js';
 import { ensureReactionModel } from './reaction/service.js';
 import { formatZodError, type makeServerSchemas } from './schemas.js';
-import { HISTORY, HTF, loadReactionInputs, syncCandles, type MarketHub } from './stream.js';
+import { HISTORY, loadReactionInputs, syncCandles, type MarketHub } from './stream.js';
+import { DISPLAY_HTF } from './types.js';
 
 export interface ExplainRouteDeps {
   app: Express;
@@ -60,7 +61,7 @@ export function registerExplainRoutes({ app, provider, hub, schemas }: ExplainRo
         return;
       }
 
-      const htf = HTF[tf];
+      const htf = DISPLAY_HTF[tf]; // user-facing higher timeframe (matches the split pane + chat).
       const [bias, reactionInputs] = await Promise.all([
         hub.getBias(symbol),
         loadReactionInputs(provider, symbol, tf).catch(() => null),

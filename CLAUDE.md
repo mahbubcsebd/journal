@@ -2,7 +2,7 @@
 Trading journal for Exness MT5 traders — auto-synced trades, P&L calendar, analytics, AI insights.
 
 ## Stack
-Next.js 16.4 (App Router), React 19.3, TypeScript, Tailwind v4, Motion, Radix/cva UI, Supabase Postgres + Drizzle ORM, Better Auth (email OTP), Nodemailer, Gemini, MetaApi, Recharts, Tiptap, zod. npm.
+Next.js 16.4 (App Router), React 19.3, TypeScript, Tailwind v4, Motion, Radix/cva UI, Supabase Postgres + Drizzle ORM, Better Auth (email OTP), Nodemailer, Gemini via Vercel AI SDK (`ai` + `@ai-sdk/google`), MetaApi, Recharts, Tiptap, zod. npm.
 
 ## Commands
 - dev: `npm run dev`

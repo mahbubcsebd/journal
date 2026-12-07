@@ -6,7 +6,8 @@ import type { Provider } from './providers/index.js';
 import { buildBrief } from './reaction/live.js';
 import { ensureReactionModel } from './reaction/service.js';
 import { formatZodError, type makeServerSchemas } from './schemas.js';
-import { HTF, loadReactionInputs, type MarketHub } from './stream.js';
+import { loadReactionInputs, type MarketHub } from './stream.js';
+import { DISPLAY_HTF } from './types.js';
 
 export interface ReactionRouteDeps {
   app: Express;
@@ -38,7 +39,7 @@ export function registerReactionRoutes({ app, provider, hub, schemas }: Reaction
         hub.getBias(symbol),
         hub.getPeerCandles(symbol, tf),
       ]);
-      const htf = HTF[tf];
+      const htf = DISPLAY_HTF[tf]; // user-facing higher timeframe (matches the split pane + chat).
       const analysis = analyze(inputs.candles, {
         symbol,
         tf,

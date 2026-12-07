@@ -28,7 +28,7 @@ import { HISTORY, HTF, MarketHub, type Stream, syncCandles } from './stream.js';
 import { datBacktest } from './datBacktest.js';
 import { ALIGN_MID_TF, ALIGN_TF, smcConfirmBacktest } from './smcConfirmBacktest.js';
 import type { DatBacktestResult, ScanRow, ServerMessage, TF } from './types.js';
-import { TIMEFRAMES } from './types.js';
+import { DISPLAY_HTF, TIMEFRAMES } from './types.js';
 import { attachUser, isOwner, OWNER, OWNER_USER_ID, setSocketUser, userOf } from './users.js';
 import { backtestWithWalkForward } from './walkForward.js';
 
@@ -134,7 +134,7 @@ app.get('/api/analysis', async (req, res) => {
       });
     }
     const bias = await hub.getBias(symbol);
-    const htf = HTF[tf];
+    const htf = DISPLAY_HTF[tf]; // user-facing "one step up" (matches the split pane); backtests use structural HTF.
     const checkWeights = loadCheckWeights(symbol, tf) ?? undefined;
     res.json({ analysis: analyze(all.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null, peerCandles, checkWeights }), bias });
   } catch (err) {
@@ -248,7 +248,7 @@ app.get('/api/scan', async (req, res) => {
       const digits = await provider.getDigits(symbol);
       for (const tf of tfs) {
         const candles = await provider.getCandles(symbol, tf, 800);
-        const htf = HTF[tf];
+        const htf = DISPLAY_HTF[tf]; // live scanner: match the user-facing higher timeframe used on the chart brief.
         const checkWeights = loadCheckWeights(symbol, tf) ?? undefined;
         const a = analyze(candles.slice(0, -1), { symbol, tf, htf, htfTrend: htf ? bias[htf] : null, checkWeights });
         const price = candles[candles.length - 1]?.close ?? a.lastClose;
