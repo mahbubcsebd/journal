@@ -160,9 +160,10 @@ function SetupBlock({
     <div className={`px-4 sm:px-5 py-6 ${far ? "" : DIR_SECTION[s.dir]}`}>
       {lightRow}
       <h1 className={`mt-2 text-[28px] font-semibold leading-tight tracking-tight ${far ? "text-mute" : ""}`}>
-        {t(long ? "setup.buy" : "setup.sell", { price: fmt(s.entry, digits) })}
+        {far ? t("setup.far") : t(long ? "setup.buy" : "setup.sell", { price: fmt(s.entry, digits) })}
       </h1>
       <p className={`mt-2 max-w-[44ch] ${far ? "text-ink" : "text-mute"}`}>{status}</p>
+      {far && <p className="mt-2 max-w-[44ch] text-[13px] text-mute">{t("setup.farHint")}</p>}
 
       <div className="mt-5">
         <PriceTiles
@@ -204,7 +205,7 @@ function SetupBlock({
           {t(riskGuard.cooldownHit && !riskGuard.lossLimitHit && !riskGuard.tradesLimitHit ? "riskGuard.cooldownBrief" : "riskGuard.briefNotice")}
         </p>
       )}
-      {!replay && (
+      {!replay && !far && (
         <button type="button" onClick={onSave} className={`${buttonClass} mt-5`}>
           {t("setup.save")}
         </button>
