@@ -17,6 +17,15 @@ import { TF_SECONDS } from './types.js';
  * own tests, so this asks the honest question for swing: does a higher-timeframe
  * breakout survive on real data, across symbols and across the out-of-sample
  * window — or is there simply no proven swing edge here?
+ *
+ * VERDICT 2026-12-07 (real MT5, H4 ~5y / D1 ~10y, lookbacks 10/20/55 × targets
+ * 1.5/2/3R, stop mid+opp, full + out-of-sample recent 30%, commission 0 and
+ * 0.05R): the edge survives ONLY on XAUUSD — both H4 and D1, every grid cell
+ * positive on both windows, still positive after commission. EURUSD and GBPUSD
+ * fail (no edge). So this is an XAUUSD-only, regime-dependent edge (gold's
+ * 2016–2026 uptrend; the oos window is itself a bull run; bear-regime and
+ * long/short split not isolated; D1 trades are few). Research only — NOT in the
+ * live brief; paper/forward the XAUUSD swing breakout before any live trust.
  */
 
 const RECENT_SPLIT = 0.7;
