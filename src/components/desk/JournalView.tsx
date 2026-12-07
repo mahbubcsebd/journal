@@ -9,6 +9,7 @@ import { useNowSec } from "@/lib/desk/useNews";
 import { notifyJournalChanged } from "@/lib/desk/useRiskGuard";
 import ConditionStats from "./ConditionStats";
 import ForwardPanel from "./ForwardPanel";
+import SwingForwardPanel from "./SwingForwardPanel";
 import JournalAnalytics from "./JournalAnalytics";
 import { EMOTIONS, todayUsage } from "./SaveTradeDialog";
 import { Combobox } from "@/components/ui/combobox";
@@ -279,8 +280,9 @@ export default function JournalView({ toast }: { toast(text: string): void }) {
           )}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 space-y-6">
           <ForwardPanel />
+          <SwingForwardPanel />
         </div>
 
         {error && <p className="mt-6 text-coral">{error}</p>}

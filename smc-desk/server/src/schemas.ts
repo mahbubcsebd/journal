@@ -80,6 +80,17 @@ export function makeServerSchemas(symbols: readonly string[]) {
     commissionR: optionalNonNegative(2),
   });
 
+  const swingForwardQuery = z.strictObject({
+    symbol: symbolSchema.default(defaultSymbol),
+    tf: tfSchema.default('H4'),
+    lookback: z.coerce.number().int().min(2).max(200).default(20),
+    targetR: z.coerce.number().finite().min(0.5).max(10).default(2),
+    stopMode: z.enum(['mid', 'opp']).default('mid'),
+    since: z.coerce.number().int().min(0).optional(),
+    spread: optionalNonNegative(1000),
+    commissionR: optionalNonNegative(2),
+  });
+
   const scanQuery = z.strictObject({
     tfs: z
       .string()
@@ -211,6 +222,7 @@ export function makeServerSchemas(symbols: readonly string[]) {
     reactionQuery,
     backtestQuery,
     forwardQuery,
+    swingForwardQuery,
     scanQuery,
     tradeIdParams,
     createTradeBody,

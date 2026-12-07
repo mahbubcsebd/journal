@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { ACCESS_KEY, accessWarnings, corsOptions, originAllowed, requireAccessKey, wsAuthorized, wsTokenUser } from './access.js';
 import { londonBreakout, nyBreakout } from './breakout.js';
 import { silverBullet } from './analysis/silverBullet.js';
-import { forwardLondon, LONDON_FORWARD_SINCE } from './forwardPaper.js';
+import { forwardLondon, forwardSwing, LONDON_FORWARD_SINCE, SWING_FORWARD_SINCE } from './forwardPaper.js';
 import { notifyFeed, telegramEnabled, watchList } from './alerts.js';
 import { analyze } from './analysis/engine.js';
 import { getBacktestRun, getDb, loadCheckWeights, saveBacktestRun, saveCheckWeights } from './db.js';
@@ -215,6 +215,18 @@ app.get('/api/forward', async (req, res) => {
   const { symbol, tf, since, spread, commissionR } = q.data;
   try {
     res.json(await forwardLondon(provider, symbol, tf, since ?? LONDON_FORWARD_SINCE, { spread, commissionR }));
+  } catch (err) {
+    fail(res, 502, err);
+  }
+});
+
+// Forward paper of the XAUUSD swing Donchian breakout (research edge — paper only, never a live signal).
+app.get('/api/forward/swing', async (req, res) => {
+  const q = parseInput(schemas.swingForwardQuery, req.query);
+  if (!q.ok) return fail(res, 400, q.error);
+  const { symbol, tf, lookback, targetR, stopMode, since, spread, commissionR } = q.data;
+  try {
+    res.json(await forwardSwing(provider, symbol, tf, since ?? SWING_FORWARD_SINCE, { lookback, targetR, stopMode, spread, commissionR }));
   } catch (err) {
     fail(res, 502, err);
   }

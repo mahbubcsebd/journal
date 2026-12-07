@@ -380,6 +380,12 @@ export interface ForwardReport {
   result: DatVariantResult;
 }
 
+export interface SwingForwardReport extends ForwardReport {
+  lookback: number;
+  targetR: number;
+  stopMode: "mid" | "opp";
+}
+
 export interface DatBacktestResult {
   symbol: string;
   tf: TF;
