@@ -87,10 +87,12 @@ async function EventView({ params }: { params: PageProps<"/news/[id]">["params"]
           const g = goldBias(e);
           if (!g) return null;
           return (
-            <div className="relative mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-3 text-sm">
-              <span className="font-medium">Gold (XAUUSD)</span>
-              <GoldSign event={e} />
-              <span className="min-w-0 flex-1 text-muted-foreground">{goldTitle(g)}</span>
+            <div className="relative mt-3 flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">Gold (XAUUSD)</span>
+                <GoldSign event={e} />
+              </div>
+              <span className="text-muted-foreground sm:min-w-0 sm:flex-1">{goldTitle(g)}</span>
             </div>
           );
         })()}
