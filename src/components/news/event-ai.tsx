@@ -172,11 +172,13 @@ export function EventAi({
                 {a.affected.map((s) => {
                   const d = DIR[s.direction];
                   return (
-                    <li key={s.symbol} className="flex items-start gap-3 px-3.5 py-2.5 text-sm">
-                      <span className="w-20 shrink-0 font-mono font-medium">{s.symbol}</span>
-                      <span className={cn("inline-flex w-28 shrink-0 items-center gap-1 font-medium", d.cls)}>
-                        <d.icon className="size-4" /> {d[lang]}
-                      </span>
+                    <li key={s.symbol} className="grid gap-1.5 px-3.5 py-2.5 text-sm sm:flex sm:items-start sm:gap-3">
+                      <div className="flex items-center gap-3 sm:contents">
+                        <span className="w-20 shrink-0 font-mono font-medium">{s.symbol}</span>
+                        <span className={cn("inline-flex w-28 shrink-0 items-center gap-1 font-medium", d.cls)}>
+                          <d.icon className="size-4" /> {d[lang]}
+                        </span>
+                      </div>
                       <span className="text-muted-foreground">{s.ifBetter}</span>
                     </li>
                   );
